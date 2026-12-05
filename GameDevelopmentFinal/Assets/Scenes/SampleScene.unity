@@ -1126,8 +1126,6 @@ MonoBehaviour:
   _turnDuration: 0.35
   _backTurnDuration: 0.55
   _inputBuffer: 0.1
-  _enableEdgePan: 1
-  _edgePanZone: 0.12
   _isMonitorOpen: 0
   _allowDirectKeyboardMonitorToggle: 0
 --- !u!1 &371130739
@@ -1622,27 +1620,15 @@ MonoBehaviour:
   _openLocalPosition: {x: 0, y: 4.5, z: 0}
   _closedLocalPosition: {x: 0, y: 1.4, z: 0}
   _hallwayLight: {fileID: 95372397}
-  _energyDrainLight: 1
   _isLightOn: 0
-  _energyMax: 100
-  _currentEnergy: 100
-  _energyDrainClosed: 1.6
-  _energyRegenOpen: 0
-  _rechargeDuringNight: 0
-  _regenDelay: 1.5
-  _minEnergyToClose: 5
-  _lockoutDuration: 3
   _durabilityMax: 100
   _currentDurability: 100
   _durabilityLossPerBlock: 3.5
   _durabilityLossPerCycle: 0.2
-  _closeDuration: 0.25
+  _baseCloseDuration: 0.25
   _openDuration: 0.35
   _closeSlamWindow: 0.1
   _state: 0
-  _isLockedOut: 0
-  _lockoutTimer: 0
-  _regenCooldownTimer: 0
 --- !u!4 &496344803
 Transform:
   m_ObjectHideFlags: 0
@@ -2639,7 +2625,6 @@ MonoBehaviour:
   _cameraShakeMagnitude: 6.5
   _spriteAnimationFps: 14
   _isJumpscarePlaying: 0
-  _showDeathScreen: 0
   _killerId: 
   _killerDisplayName: 
   _wasKillerNightmare: 0
@@ -2797,6 +2782,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Tylerland.Office.OfficeHUD
   _showHUD: 1
+  _showStageHintsOnHud: 0
   _showFpsCounter: 1
 --- !u!114 &1039931659
 MonoBehaviour:
@@ -2835,53 +2821,65 @@ MonoBehaviour:
   - roomId: CAM_01
     cameraName: CAM 01 - Erle the Eagle (Left / Sheriff)
     mapNormalizedPosition: {x: 0.08, y: 0.5}
-    emptyRoomSprite: {fileID: 0}
+    emptyRoomSprite: {fileID: 21300000, guid: b52892a073fbc6b429e0a4014bcb0417, type: 3}
+    stageBackdropMaskSprite: {fileID: 0}
+    brokenCameraSprite: {fileID: 0}
     animatronicPresentSprites:
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
+    - {fileID: 21300000, guid: 3e43f2c64e0f4b448978285fde986ae3, type: 3}
+    - {fileID: 21300000, guid: 425032ee913f37d4cb59f3d931f74650, type: 3}
+    - {fileID: 21300000, guid: 4376a5540a3e6e240af44741a82ac079, type: 3}
+    nightmarePresentSprites:
+    - {fileID: 21300000, guid: f8a62ef09e6b6b64bb9a0f2a833b8208, type: 3}
+    - {fileID: 21300000, guid: 958ca9cc9e355cd43b3ee2c8d3a6db25, type: 3}
+    - {fileID: 21300000, guid: 91bd73b91e743b5429b79f9c00bedfeb, type: 3}
     isAudioOnly: 0
     roomAudioClip: {fileID: 0}
   - roomId: CAM_02
     cameraName: CAM 02 - Tyler the Lion (Center / Main Stage)
     mapNormalizedPosition: {x: 0.5, y: 0.86}
-    emptyRoomSprite: {fileID: 0}
+    emptyRoomSprite: {fileID: 21300000, guid: 1c003267173e12c4b9242255f7e1d0cd, type: 3}
+    stageBackdropMaskSprite: {fileID: 21300000, guid: 1b4ce824b517f9f46a40d1caa3939576, type: 3}
+    brokenCameraSprite: {fileID: 21300000, guid: 7054e98ed3263ac44be728f0803032bc, type: 3}
     animatronicPresentSprites:
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
+    - {fileID: 21300000, guid: 6a016fd137851204fab32425838186fa, type: 3}
+    - {fileID: 21300000, guid: c632254599dce324eaa4067afb387671, type: 3}
+    - {fileID: 21300000, guid: fce6446f60245824bac08687dfa28e3d, type: 3}
+    nightmarePresentSprites:
+    - {fileID: 21300000, guid: 879ebf263d4139541ae2031fbd2d752a, type: 3}
+    - {fileID: 21300000, guid: fe8235b6530fa884a8f745ff19dc11ff, type: 3}
+    - {fileID: 21300000, guid: 6e1066504980aba4d973e9e6f087063d, type: 3}
     isAudioOnly: 0
     roomAudioClip: {fileID: 0}
   - roomId: CAM_03
     cameraName: CAM 03 - Orville the Orca (Right / Medical Bay)
     mapNormalizedPosition: {x: 0.92, y: 0.5}
-    emptyRoomSprite: {fileID: 0}
+    emptyRoomSprite: {fileID: 21300000, guid: e0494cea0cc58f24a88132f74304d53c, type: 3}
+    stageBackdropMaskSprite: {fileID: 0}
+    brokenCameraSprite: {fileID: 0}
     animatronicPresentSprites:
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
+    - {fileID: 21300000, guid: 0a269360f497ffb4996bdbc357d7ed0f, type: 3}
+    - {fileID: 21300000, guid: e5da92198e85cd1448fd39eb9480838b, type: 3}
+    - {fileID: 21300000, guid: f1dfc4f65bb861249848d55072c0de02, type: 3}
+    nightmarePresentSprites:
+    - {fileID: 21300000, guid: b1b518c2ba336794291d324644a316b2, type: 3}
+    - {fileID: 21300000, guid: 110db6d26bc5dd846b00b82558e5aa35, type: 3}
+    - {fileID: 21300000, guid: 9c68b1f8b857aa644bcc7877603e8e04, type: 3}
     isAudioOnly: 0
     roomAudioClip: {fileID: 0}
   - roomId: CAM_04
     cameraName: CAM 04 - Sandy the Snake (Rear / Maintenance)
     mapNormalizedPosition: {x: 0.5, y: 0.14}
-    emptyRoomSprite: {fileID: 0}
+    emptyRoomSprite: {fileID: 21300000, guid: eec52d8c024cd8540b218b9b08c19e03, type: 3}
+    stageBackdropMaskSprite: {fileID: 0}
+    brokenCameraSprite: {fileID: 0}
     animatronicPresentSprites:
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
-    - {fileID: 0}
+    - {fileID: 21300000, guid: 3e695c6c3e4d7b24fbc0555c5d7e9596, type: 3}
+    - {fileID: 21300000, guid: 9519484ab70453043884a673d5611ff5, type: 3}
+    - {fileID: 21300000, guid: 4cf801b5b06d7d34c9a45e9393590633, type: 3}
+    nightmarePresentSprites:
+    - {fileID: 21300000, guid: 63eab890971aaae449c253d028d8da69, type: 3}
+    - {fileID: 21300000, guid: 2abf47198ff2b1f4db4ce263607a2e14, type: 3}
+    - {fileID: 21300000, guid: 0df47479c0e6500409875470ceb82f4e, type: 3}
     isAudioOnly: 0
     roomAudioClip: {fileID: 0}
   _currentCameraIndex: 1
@@ -3627,6 +3625,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4649fd104abbe4d4bbcb7d53c666f33a, type: 2}
   - {fileID: 11400000, guid: 3e4f45b94cc010442af74ac2509fd979, type: 2}
   - {fileID: 11400000, guid: 676d1eebf621f5e4ab1774a3305932fb, type: 2}
+  - {fileID: 11400000, guid: 7c08f6bcdd8170e41b59dbc21535f876, type: 2}
   _economyConfig: {fileID: 11400000, guid: 52e96403f693b8c4e8f2827ea330f445, type: 2}
   _autoStartNight1OnPlay: 1
 --- !u!114 &1330870916
@@ -3677,12 +3676,15 @@ MonoBehaviour:
     unlockedLoreFlags: []
     settings:
       masterVolume: 1
+      voiceVolume: 1
       sfxVolume: 1
       musicVolume: 0.8
       brightness: 1
       subtitlesEnabled: 1
       reduceFlashing: 0
       screenShakeEnabled: 1
+      showFpsCounter: 1
+      fullscreen: 1
 --- !u!114 &1330870919
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3707,6 +3709,15 @@ MonoBehaviour:
     damageShark: 0
     damageEagle: 0
     damageSnake: 0
+    shotNightTyler: 0
+    shotNightShark: 0
+    shotNightEagle: 0
+    shotNightSnake: 0
+    damageDealtThisNight: 0
+    lateRepairKitUsedThisNight: 0
+    hasCompletedCreateSequence: 0
+    hasTrueVesselWeapon: 0
+    trueEndingCompleted: 0
     nightHistory: []
     rngSeed: 0
 --- !u!114 &1330870920
@@ -4132,27 +4143,15 @@ MonoBehaviour:
   _openLocalPosition: {x: 0, y: 4.5, z: 0}
   _closedLocalPosition: {x: 0, y: 1.4, z: 0}
   _hallwayLight: {fileID: 1072540681}
-  _energyDrainLight: 1
   _isLightOn: 0
-  _energyMax: 100
-  _currentEnergy: 100
-  _energyDrainClosed: 1.6
-  _energyRegenOpen: 0
-  _rechargeDuringNight: 0
-  _regenDelay: 1.5
-  _minEnergyToClose: 5
-  _lockoutDuration: 3
   _durabilityMax: 100
   _currentDurability: 100
   _durabilityLossPerBlock: 3.5
   _durabilityLossPerCycle: 0.2
-  _closeDuration: 0.25
+  _baseCloseDuration: 0.25
   _openDuration: 0.35
   _closeSlamWindow: 0.1
   _state: 0
-  _isLockedOut: 0
-  _lockoutTimer: 0
-  _regenCooldownTimer: 0
 --- !u!4 &1475358584
 Transform:
   m_ObjectHideFlags: 0
@@ -4304,27 +4303,15 @@ MonoBehaviour:
   _openLocalPosition: {x: 0, y: 4.5, z: 0}
   _closedLocalPosition: {x: 0, y: 1.4, z: 0}
   _hallwayLight: {fileID: 407866119}
-  _energyDrainLight: 1
   _isLightOn: 0
-  _energyMax: 100
-  _currentEnergy: 100
-  _energyDrainClosed: 1.6
-  _energyRegenOpen: 0
-  _rechargeDuringNight: 0
-  _regenDelay: 1.5
-  _minEnergyToClose: 5
-  _lockoutDuration: 3
   _durabilityMax: 100
   _currentDurability: 100
   _durabilityLossPerBlock: 3.5
   _durabilityLossPerCycle: 0.2
-  _closeDuration: 0.25
+  _baseCloseDuration: 0.25
   _openDuration: 0.35
   _closeSlamWindow: 0.1
   _state: 0
-  _isLockedOut: 0
-  _lockoutTimer: 0
-  _regenCooldownTimer: 0
 --- !u!4 &1551641332
 Transform:
   m_ObjectHideFlags: 0
@@ -5559,27 +5546,15 @@ MonoBehaviour:
   _openLocalPosition: {x: 0, y: 4.5, z: 0}
   _closedLocalPosition: {x: 0, y: 1.4, z: 0}
   _hallwayLight: {fileID: 940547521}
-  _energyDrainLight: 1
   _isLightOn: 0
-  _energyMax: 100
-  _currentEnergy: 100
-  _energyDrainClosed: 1.6
-  _energyRegenOpen: 0
-  _rechargeDuringNight: 0
-  _regenDelay: 1.5
-  _minEnergyToClose: 5
-  _lockoutDuration: 3
   _durabilityMax: 100
   _currentDurability: 100
   _durabilityLossPerBlock: 3.5
   _durabilityLossPerCycle: 0.2
-  _closeDuration: 0.25
+  _baseCloseDuration: 0.25
   _openDuration: 0.35
   _closeSlamWindow: 0.1
   _state: 0
-  _isLockedOut: 0
-  _lockoutTimer: 0
-  _regenCooldownTimer: 0
 --- !u!4 &2076761902
 Transform:
   m_ObjectHideFlags: 0

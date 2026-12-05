@@ -19,15 +19,15 @@ MonoBehaviour:
   targetDoorIndex: 2
   activeFromNight: 2
   passiveObserverBeforeActiveNight: 0
-  normalStageCount: 4
-  nightmareStageCount: 4
+  normalStageCount: 6
+  nightmareStageCount: 6
   cameraRouteIndices: 020000000200000002000000
-  retreatStageIndex: 0
-  attackWindowSeconds: 8
-  nightmareAttackWindowSeconds: 7
-  extraDurabilityLossOnBlock: 1.5
-  energyDrainOnNormalBlock: 6
-  energyDrainOnNightmareBlock: 12
+  retreatStageIndex: 1
+  attackWindowSeconds: 20
+  nightmareAttackWindowSeconds: 20
+  extraDurabilityLossOnBlock: 5
+  energyDrainOnNormalBlock: 0
+  energyDrainOnNightmareBlock: 0
   baseTickInterval: 5
   lateNightAIRamp: 3
   cameraBehavior: 2
@@ -46,10 +46,10 @@ MonoBehaviour:
   decoyShellSprite: {fileID: 0}
   emptyRoomSprite: {fileID: 0}
   doorwaySpritesByDamage:
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 21300000, guid: 2a0e2fa29e01ea64ca89025355d936f9, type: 3}
+  - {fileID: 21300000, guid: 24c6a002ac66e47498d9e5271d5a9d5e, type: 3}
+  - {fileID: 21300000, guid: 24c6a002ac66e47498d9e5271d5a9d5e, type: 3}
+  - {fileID: 21300000, guid: 24c6a002ac66e47498d9e5271d5a9d5e, type: 3}
   jumpscareFrames: []
   nightmareJumpscareFrames: []
   footstepSound: {fileID: 0}

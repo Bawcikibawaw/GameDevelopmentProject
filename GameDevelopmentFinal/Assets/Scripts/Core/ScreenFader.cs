@@ -47,12 +47,14 @@ namespace Tylerland.Core
             _canvasGroup = canvasObj.AddComponent<CanvasGroup>();
             _canvasGroup.alpha = 0f;
             _canvasGroup.blocksRaycasts = false;
+            _canvasGroup.interactable = false;
 
             var imageObj = new GameObject("FadeImage");
             imageObj.transform.SetParent(canvasObj.transform, false);
 
             _fadeImage = imageObj.AddComponent<Image>();
             _fadeImage.color = Color.black;
+            _fadeImage.raycastTarget = false;
 
             var rect = _fadeImage.rectTransform;
             rect.anchorMin = Vector2.zero;
@@ -85,7 +87,10 @@ namespace Tylerland.Core
         public IEnumerator FadeRoutine(float targetAlpha, float duration, Action onComplete)
         {
             EnsureCanvasSetup();
-            _canvasGroup.blocksRaycasts = targetAlpha > 0.01f;
+            bool shouldBlock = targetAlpha > 0.01f;
+            _canvasGroup.blocksRaycasts = shouldBlock;
+            _canvasGroup.interactable = shouldBlock;
+            if (_fadeImage != null) _fadeImage.raycastTarget = shouldBlock;
 
             float startAlpha = _canvasGroup.alpha;
             float elapsed = 0f;
@@ -93,6 +98,10 @@ namespace Tylerland.Core
             if (duration <= 0.001f)
             {
                 _canvasGroup.alpha = targetAlpha;
+                _canvasGroup.blocksRaycasts = shouldBlock;
+                _canvasGroup.interactable = shouldBlock;
+                if (_fadeImage != null) _fadeImage.raycastTarget = shouldBlock;
+                _currentFadeRoutine = null;
                 onComplete?.Invoke();
                 yield break;
             }
@@ -105,16 +114,26 @@ namespace Tylerland.Core
             }
 
             _canvasGroup.alpha = targetAlpha;
-            _canvasGroup.blocksRaycasts = targetAlpha > 0.01f;
-            onComplete?.Invoke();
+            _canvasGroup.blocksRaycasts = shouldBlock;
+            _canvasGroup.interactable = shouldBlock;
+            if (_fadeImage != null) _fadeImage.raycastTarget = shouldBlock;
             _currentFadeRoutine = null;
+            onComplete?.Invoke();
         }
 
         public void SetAlphaImmediate(float alpha)
         {
             EnsureCanvasSetup();
+            if (_currentFadeRoutine != null)
+            {
+                StopCoroutine(_currentFadeRoutine);
+                _currentFadeRoutine = null;
+            }
+            bool shouldBlock = alpha > 0.01f;
             _canvasGroup.alpha = alpha;
-            _canvasGroup.blocksRaycasts = alpha > 0.01f;
+            _canvasGroup.blocksRaycasts = shouldBlock;
+            _canvasGroup.interactable = shouldBlock;
+            if (_fadeImage != null) _fadeImage.raycastTarget = shouldBlock;
         }
     }
 }

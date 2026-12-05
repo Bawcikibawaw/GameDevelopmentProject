@@ -18,8 +18,8 @@ MonoBehaviour:
   tylerAILevel: 0
   sharkAILevel: 3
   eagleAILevel: 0
-  snakeAILevel: 3
+  snakeAILevel: 6
   bossActive: 0
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: Hello? Hello! Welcome to your new summer job at Tylerland...
+  phoneCallSubtitles: Uh, hey! Hey, you made it through night one! Glad you came back. So, uh, tonight Orville the Orca wakes up in the medical bay on your right. Checking his camera usually spooks him back, uh, mostly... though sometimes he lunges forward instead, so stay ready on that right door.
   muteAllowed: 1

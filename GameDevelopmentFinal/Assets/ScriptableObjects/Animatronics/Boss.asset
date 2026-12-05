@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Boss
   m_EditorClassIdentifier: Assembly-CSharp::Tylerland.Config.AnimatronicConfig
   animatronicId: boss
-  displayName: The Amalgam (True Final Boss)
+  displayName: Vessel (Night 6 Boss)
   formerRole: True Ending Culmination
   themeColor: {r: 0.75, g: 0.15, b: 0.9, a: 1}
   targetDoorIndex: 1
@@ -22,12 +22,12 @@ MonoBehaviour:
   normalStageCount: 4
   nightmareStageCount: 4
   cameraRouteIndices: 010000000100000001000000
-  retreatStageIndex: 1
-  attackWindowSeconds: 6
-  nightmareAttackWindowSeconds: 5.5
-  extraDurabilityLossOnBlock: 3.5
-  energyDrainOnNormalBlock: 8
-  energyDrainOnNightmareBlock: 12
+  retreatStageIndex: 0
+  attackWindowSeconds: 10
+  nightmareAttackWindowSeconds: 8
+  extraDurabilityLossOnBlock: 10
+  energyDrainOnNormalBlock: 0
+  energyDrainOnNightmareBlock: 0
   baseTickInterval: 4.5
   lateNightAIRamp: 3
   cameraBehavior: 0

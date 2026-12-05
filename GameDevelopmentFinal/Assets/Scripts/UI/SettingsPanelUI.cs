@@ -19,6 +19,12 @@ namespace Tylerland.UI
         private Slider _musicSlider;
         private Slider _brightnessSlider;
 
+        private Text _masterValLabel;
+        private Text _voiceValLabel;
+        private Text _sfxValLabel;
+        private Text _musicValLabel;
+        private Text _brightnessValLabel;
+
         private Toggle _subtitlesToggle;
         private Toggle _fullscreenToggle;
         private Toggle _fpsToggle;
@@ -54,10 +60,10 @@ namespace Tylerland.UI
             var audioHdr = TylerlandUIKit.CreateText(panel, "AUDIO & VOICE CHANNELS", 18, TylerlandUIKit.AccentCrimsonHover, TextAnchor.MiddleLeft, FontStyle.Bold);
             audioHdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
 
-            _masterSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Master Volume", 0f, 1f, AudioSettingsManager.MasterVolume, true, v => AudioSettingsManager.SetMasterVolume(v), out _);
-            _voiceSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Voice / Phone Volume", 0f, 1f, AudioSettingsManager.VoiceVolume, true, v => AudioSettingsManager.SetVoiceVolume(v), out _);
-            _sfxSlider = TylerlandUIKit.CreateLabeledSlider(panel, "SFX Volume", 0f, 1f, AudioSettingsManager.SfxVolume, true, v => AudioSettingsManager.SetSfxVolume(v), out _);
-            _musicSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Music / Ambience", 0f, 1f, AudioSettingsManager.MusicVolume, true, v => AudioSettingsManager.SetMusicVolume(v), out _);
+            _masterSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Master Volume", 0f, 1f, AudioSettingsManager.MasterVolume, true, v => AudioSettingsManager.SetMasterVolume(v), out _masterValLabel);
+            _voiceSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Voice / Phone Volume", 0f, 1f, AudioSettingsManager.VoiceVolume, true, v => AudioSettingsManager.SetVoiceVolume(v), out _voiceValLabel);
+            _sfxSlider = TylerlandUIKit.CreateLabeledSlider(panel, "SFX Volume", 0f, 1f, AudioSettingsManager.SfxVolume, true, v => AudioSettingsManager.SetSfxVolume(v), out _sfxValLabel);
+            _musicSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Music / Ambience", 0f, 1f, AudioSettingsManager.MusicVolume, true, v => AudioSettingsManager.SetMusicVolume(v), out _musicValLabel);
 
             // Quick Audio Test Row
             var testRow = new GameObject("AudioTestRow", typeof(RectTransform));
@@ -74,7 +80,7 @@ namespace Tylerland.UI
             var dispHdr = TylerlandUIKit.CreateText(panel, "DISPLAY & ACCESSIBILITY", 18, TylerlandUIKit.AccentCrimsonHover, TextAnchor.MiddleLeft, FontStyle.Bold);
             dispHdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
 
-            _brightnessSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Brightness", 0.7f, 1.3f, AudioSettingsManager.Brightness, true, v => AudioSettingsManager.SetBrightness(v), out _);
+            _brightnessSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Brightness", 0.7f, 1.3f, AudioSettingsManager.Brightness, true, v => AudioSettingsManager.SetBrightness(v), out _brightnessValLabel);
 
             // 2-Column Toggles Grid
             var toggleGrid = new GameObject("ToggleGrid", typeof(RectTransform));
@@ -113,6 +119,7 @@ namespace Tylerland.UI
 
             TylerlandUIKit.CreateButton(footer.transform, "✓ SAVE & BACK [ESC]", TylerlandUIKit.AccentEmerald, () =>
             {
+                AudioSettingsManager.FlushPendingSave();
                 SetVisible(false);
                 onClose?.Invoke();
             }, 52f, 20);
@@ -123,11 +130,11 @@ namespace Tylerland.UI
         public void RefreshControlsFromManager()
         {
             AudioSettingsManager.EnsureLoaded();
-            if (_masterSlider != null) _masterSlider.SetValueWithoutNotify(AudioSettingsManager.MasterVolume);
-            if (_voiceSlider != null) _voiceSlider.SetValueWithoutNotify(AudioSettingsManager.VoiceVolume);
-            if (_sfxSlider != null) _sfxSlider.SetValueWithoutNotify(AudioSettingsManager.SfxVolume);
-            if (_musicSlider != null) _musicSlider.SetValueWithoutNotify(AudioSettingsManager.MusicVolume);
-            if (_brightnessSlider != null) _brightnessSlider.SetValueWithoutNotify(AudioSettingsManager.Brightness);
+            SyncSlider(_masterSlider, _masterValLabel, AudioSettingsManager.MasterVolume);
+            SyncSlider(_voiceSlider, _voiceValLabel, AudioSettingsManager.VoiceVolume);
+            SyncSlider(_sfxSlider, _sfxValLabel, AudioSettingsManager.SfxVolume);
+            SyncSlider(_musicSlider, _musicValLabel, AudioSettingsManager.MusicVolume);
+            SyncSlider(_brightnessSlider, _brightnessValLabel, AudioSettingsManager.Brightness);
 
             if (_subtitlesToggle != null) _subtitlesToggle.SetIsOnWithoutNotify(AudioSettingsManager.SubtitlesEnabled);
             if (_fullscreenToggle != null) _fullscreenToggle.SetIsOnWithoutNotify(AudioSettingsManager.Fullscreen);
@@ -136,9 +143,16 @@ namespace Tylerland.UI
             if (_shakeToggle != null) _shakeToggle.SetIsOnWithoutNotify(AudioSettingsManager.ScreenShakeEnabled);
         }
 
+        private static void SyncSlider(Slider slider, Text valueLabel, float value)
+        {
+            if (slider != null) slider.SetValueWithoutNotify(value);
+            if (valueLabel != null) valueLabel.text = $"{Mathf.RoundToInt(value * 100f)}%";
+        }
+
         public void SetVisible(bool visible)
         {
             if (visible) RefreshControlsFromManager();
+            else AudioSettingsManager.FlushPendingSave();
             if (Root != null) Root.SetActive(visible);
         }
 

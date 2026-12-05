@@ -46,11 +46,22 @@ namespace Tylerland.Core
         public int damageEagle = 0;
         public int damageSnake = 0;
 
-        // Night on which each animatronic was shot (0 = never shot, 1..6 = permanent Nightmare since that night)
+        // Night on which each animatronic was shot (0 = never shot, 1..6 = Shattered on shot night, Nightmare on following nights)
         public int shotNightTyler = 0;
         public int shotNightShark = 0;
         public int shotNightEagle = 0;
         public int shotNightSnake = 0;
+
+        // Damage levels inflicted specifically during the currently active night (for nightly salary repair deductions & Soul Coins)
+        public int damageDealtThisNight = 0;
+
+        // GDD §7 N02 Late Repair Kit: usable once per night after 3 AM
+        public bool lateRepairKitUsedThisNight = false;
+
+        // GDD §8 Boss progression (reset on death / new run per p.39)
+        public bool hasCompletedCreateSequence = false;
+        public bool hasTrueVesselWeapon = false;
+        public bool trueEndingCompleted = false;
 
         public List<NightHistoryEntry> nightHistory = new List<NightHistoryEntry>();
         public int rngSeed;
@@ -70,6 +81,11 @@ namespace Tylerland.Core
             shotNightShark = 0;
             shotNightEagle = 0;
             shotNightSnake = 0;
+            damageDealtThisNight = 0;
+            lateRepairKitUsedThisNight = false;
+            hasCompletedCreateSequence = false;
+            hasTrueVesselWeapon = false;
+            trueEndingCompleted = false;
             nightHistory.Clear();
             rngSeed = newSeed;
         }
@@ -79,81 +95,101 @@ namespace Tylerland.Core
             return damageTyler + damageShark + damageEagle + damageSnake;
         }
 
+        private static int ResolveAnimatronicSlot(string animatronicId)
+        {
+            if (string.IsNullOrEmpty(animatronicId)) return -1;
+            if (animatronicId.Equals("tyler", StringComparison.OrdinalIgnoreCase)) return 0;
+            if (animatronicId.Equals("orville", StringComparison.OrdinalIgnoreCase) || animatronicId.Equals("shark", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (animatronicId.Equals("erle", StringComparison.OrdinalIgnoreCase) || animatronicId.Equals("eagle", StringComparison.OrdinalIgnoreCase)) return 2;
+            if (animatronicId.Equals("sandy", StringComparison.OrdinalIgnoreCase) || animatronicId.Equals("snake", StringComparison.OrdinalIgnoreCase)) return 3;
+            return -1;
+        }
+
         public int GetAnimatronicDamage(string animatronicId)
         {
-            if (string.IsNullOrEmpty(animatronicId)) return 0;
-            switch (animatronicId.ToLower())
+            switch (ResolveAnimatronicSlot(animatronicId))
             {
-                case "tyler": return damageTyler;
-                case "orville":
-                case "shark": return damageShark;
-                case "erle":
-                case "eagle": return damageEagle;
-                case "sandy":
-                case "snake": return damageSnake;
+                case 0: return damageTyler;
+                case 1: return damageShark;
+                case 2: return damageEagle;
+                case 3: return damageSnake;
                 default: return 0;
             }
         }
 
         public void SetAnimatronicDamage(string animatronicId, int level)
         {
-            if (string.IsNullOrEmpty(animatronicId)) return;
             level = Mathf.Clamp(level, 0, 3);
-            switch (animatronicId.ToLower())
+            switch (ResolveAnimatronicSlot(animatronicId))
             {
-                case "tyler": damageTyler = level; break;
-                case "orville":
-                case "shark": damageShark = level; break;
-                case "erle":
-                case "eagle": damageEagle = level; break;
-                case "sandy":
-                case "snake": damageSnake = level; break;
+                case 0: damageTyler = level; break;
+                case 1: damageShark = level; break;
+                case 2: damageEagle = level; break;
+                case 3: damageSnake = level; break;
             }
         }
 
-        public bool IsNightmareState(string animatronicId)
+        /// <summary>
+        /// True if this animatronic has been damaged by its special weapon at any point in the current run (Shattered OR Nightmare).
+        /// </summary>
+        public bool HasBeenShot(string animatronicId)
         {
-            return GetAnimatronicDamage(animatronicId) > 0 || GetShotNight(animatronicId) > 0;
+            return GetShotNight(animatronicId) > 0 || GetAnimatronicDamage(animatronicId) > 0;
         }
+
+        /// <summary>
+        /// GDD §2.3 & §4.1.3: True during the SAME night the animatronic was hit by its special weapon (Shattered intermediate state).
+        /// </summary>
+        public bool IsShatteredState(string animatronicId, int nightNumber)
+        {
+            int shotNight = GetShotNight(animatronicId);
+            return shotNight > 0 && nightNumber <= shotNight;
+        }
+
+        public bool IsShatteredState(string animatronicId) => IsShatteredState(animatronicId, currentNight);
+
+        /// <summary>
+        /// GDD §2.3 & §4.1.3: True starting on the FOLLOWING night after being hit (Nightmare form with unique gimmick).
+        /// </summary>
+        public bool IsNightmareState(string animatronicId, int nightNumber)
+        {
+            int shotNight = GetShotNight(animatronicId);
+            if (shotNight > 0) return nightNumber > shotNight;
+            return GetAnimatronicDamage(animatronicId) > 0;
+        }
+
+        public bool IsNightmareState(string animatronicId) => IsNightmareState(animatronicId, currentNight);
 
         public int GetShotNight(string animatronicId)
         {
-            if (string.IsNullOrEmpty(animatronicId)) return 0;
-            switch (animatronicId.ToLower())
+            switch (ResolveAnimatronicSlot(animatronicId))
             {
-                case "tyler": return shotNightTyler;
-                case "orville":
-                case "shark": return shotNightShark;
-                case "erle":
-                case "eagle": return shotNightEagle;
-                case "sandy":
-                case "snake": return shotNightSnake;
+                case 0: return shotNightTyler;
+                case 1: return shotNightShark;
+                case 2: return shotNightEagle;
+                case 3: return shotNightSnake;
                 default: return 0;
             }
         }
 
         public void MarkShotOnNight(string animatronicId, int nightNumber)
         {
-            if (string.IsNullOrEmpty(animatronicId)) return;
             nightNumber = Mathf.Max(1, nightNumber);
-            switch (animatronicId.ToLower())
+            switch (ResolveAnimatronicSlot(animatronicId))
             {
-                case "tyler":
+                case 0:
                     if (shotNightTyler <= 0) shotNightTyler = nightNumber;
                     if (damageTyler <= 0) damageTyler = 1;
                     break;
-                case "orville":
-                case "shark":
+                case 1:
                     if (shotNightShark <= 0) shotNightShark = nightNumber;
                     if (damageShark <= 0) damageShark = 1;
                     break;
-                case "erle":
-                case "eagle":
+                case 2:
                     if (shotNightEagle <= 0) shotNightEagle = nightNumber;
                     if (damageEagle <= 0) damageEagle = 1;
                     break;
-                case "sandy":
-                case "snake":
+                case 3:
                     if (shotNightSnake <= 0) shotNightSnake = nightNumber;
                     if (damageSnake <= 0) damageSnake = 1;
                     break;
@@ -161,18 +197,17 @@ namespace Tylerland.Core
         }
 
         /// <summary>
-        /// Permanent Nightmare escalation bonus:
-        /// Once shot on night S, the animatronic stays in permanent Nightmare Mode for the entire 5-night cycle
-        /// and its aggressiveness grows drastically faster every subsequent night (+2 same night, +4, +7, +10, +13...).
+        /// Shattered / Nightmare escalation bonus:
+        /// On shot night (Shattered): +2 AI aggression. On subsequent nights (Nightmare): +4, +7, +10, +13...
         /// </summary>
-        public int GetNightmareNightBonus(string animatronicId, int currentNight)
+        public int GetNightmareNightBonus(string animatronicId, int nightNumber)
         {
             int shotNight = GetShotNight(animatronicId);
             if (shotNight <= 0)
             {
-                return IsNightmareState(animatronicId) ? 4 : 0;
+                return GetAnimatronicDamage(animatronicId) > 0 ? 4 : 0;
             }
-            int nightsSinceShot = Mathf.Max(0, currentNight - shotNight);
+            int nightsSinceShot = Mathf.Max(0, nightNumber - shotNight);
             return nightsSinceShot == 0 ? 2 : (1 + nightsSinceShot * 3);
         }
 
@@ -182,9 +217,9 @@ namespace Tylerland.Core
         }
 
         /// <summary>
-        /// GDD §4.1.2 & §4.7 True Ending Rule:
+        /// GDD §4.6 & §6 True Ending Rule:
         /// Returns true if all FOUR regular animatronics (Tyler, Orville, Sandy, Erle)
-        /// have been transformed into their Nightmare forms within the SAME run.
+        /// have reached their Nightmare forms (shot on earlier nights) within the SAME run.
         /// </summary>
         public bool AllFourNightmaresActive =>
             IsNightmareState("tyler") && IsNightmareState("orville") && IsNightmareState("erle") && IsNightmareState("sandy");
@@ -197,7 +232,7 @@ namespace Tylerland.Core
     public class RunManager : Singleton<RunManager>
     {
         [Header("Run Configuration")]
-        [Tooltip("Standard 5-night shift cycle (extends to Night 6 True Boss if all 4 Nightmares are active)")]
+        [Tooltip("Standard 5-night shift cycle (extends to Night 6 Vessel & Night 7 True Vessel if all 4 Nightmares are encountered)")]
         [SerializeField] private int _totalNights = 5;
 
         [Tooltip("Default Economy config for salary and repair calculations")]
@@ -208,13 +243,23 @@ namespace Tylerland.Core
 
         public RunState State => _runState;
         public int CurrentNight => _runState.currentNight;
-        public int TotalNights => _runState.AllFourNightmaresActive ? Mathf.Max(_totalNights, 6) : _totalNights;
+        public int TotalNights => _runState.AllFourNightmaresActive ? Mathf.Max(_totalNights, 7) : _totalNights;
         public int Money => _runState.money;
         public EconomyConfig Economy => _economyConfig;
+
+        public bool HasElectricBaton =>
+            ShopCatalog.TryGetBestOwned(_runState.upgrades, ShopItemFamily.N04_ElectricBaton, out _, out _);
+
+        public bool HasAvailableLateRepairKit =>
+            !_runState.lateRepairKitUsedThisNight &&
+            ShopCatalog.TryGetBestOwned(_runState.upgrades, ShopItemFamily.N02_LateRepairKit, out _, out _);
+
+        private static readonly string[] AllSpecialWeapons = { "Electric Gun", "Shotgun", "Harpoon", "Spiked Mace" };
 
         protected override void Awake()
         {
             base.Awake();
+            if (IsDuplicateInstance) return;
             if (_runState.rngSeed == 0)
             {
                 StartNewRun();
@@ -223,17 +268,100 @@ namespace Tylerland.Core
 
         private void Start()
         {
+            GameEvents.OnNightStarted += HandleNightStarted;
             GameEvents.OnNightCompleted += HandleNightCompleted;
             GameEvents.OnPlayerDied += HandlePlayerDied;
             GameEvents.OnRunReset += HandleRunReset;
+
+            // Ensure permanently unlocked weapons are restored even if MetaProgressionManager woke up after RunManager.Awake()
+            RestoreUnlockedWeaponsFromMeta();
         }
 
         protected override void OnDestroy()
         {
             base.OnDestroy();
+            GameEvents.OnNightStarted -= HandleNightStarted;
             GameEvents.OnNightCompleted -= HandleNightCompleted;
             GameEvents.OnPlayerDied -= HandlePlayerDied;
             GameEvents.OnRunReset -= HandleRunReset;
+        }
+
+        private void RestoreUnlockedWeaponsFromMeta()
+        {
+            if (!MetaProgressionManager.HasInstance) return;
+            for (int i = 0; i < AllSpecialWeapons.Length; i++)
+            {
+                string w = AllSpecialWeapons[i];
+                if (MetaProgressionManager.Instance.HasUnlockedSoulItem(w)
+                    && !_runState.weaponsOwned.Contains(w)
+                    && !_runState.weaponsUsed.Contains(w))
+                {
+                    _runState.weaponsOwned.Add(w);
+                }
+            }
+        }
+
+        private void HandleNightStarted(int nightNumber)
+        {
+            _runState.damageDealtThisNight = 0;
+            _runState.lateRepairKitUsedThisNight = false;
+
+            // GDD §4.1.2 & §8 Night 6: Separate refresh of all 4 special weapon uses specifically for Vessel boss fight
+            if (nightNumber == 6)
+            {
+                RefreshWeaponsForNight6Vessel();
+            }
+            else if (nightNumber >= 7)
+            {
+                // Night 7 Final Boss Weapon ('Soul Breaker') automatically unlocks for True Vessel
+                _runState.hasTrueVesselWeapon = true;
+                if (!_runState.weaponsOwned.Contains(Tylerland.Animatronics.SpecialWeaponSystem.FinalBossWeaponId))
+                {
+                    _runState.weaponsOwned.Add(Tylerland.Animatronics.SpecialWeaponSystem.FinalBossWeaponId);
+                }
+            }
+
+            if (nightNumber == 1 && MetaProgressionManager.HasInstance)
+            {
+                MetaProgressionManager.Instance.UnlockLoreFlag("CODEX_NIGHT_1");
+            }
+        }
+
+        /// <summary>
+        /// GDD §6 & §8 Night 6: Refreshes all 4 special weapon uses specifically for the Vessel encounter.
+        /// </summary>
+        public void RefreshWeaponsForNight6Vessel()
+        {
+            _runState.weaponsUsed.Clear();
+            _runState.weaponsOwned.Clear();
+            for (int i = 0; i < AllSpecialWeapons.Length; i++)
+            {
+                _runState.weaponsOwned.Add(AllSpecialWeapons[i]);
+            }
+            Debug.LogWarning("[RunManager] Night 6 Vessel: Refreshed all 4 Special Weapons!");
+        }
+
+        public void ConsumeElectricBaton()
+        {
+            for (int i = _runState.upgrades.Count - 1; i >= 0; i--)
+            {
+                if (_runState.upgrades[i].StartsWith("N04_", StringComparison.OrdinalIgnoreCase))
+                {
+                    _runState.upgrades.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+
+        public bool TryConsumeLateRepairKit(out float restoreFraction)
+        {
+            restoreFraction = 0f;
+            if (_runState.lateRepairKitUsedThisNight) return false;
+            if (!ShopCatalog.TryGetBestOwned(_runState.upgrades, ShopItemFamily.N02_LateRepairKit, out restoreFraction, out _))
+                return false;
+
+            _runState.lateRepairKitUsedThisNight = true;
+            return true;
         }
 
         #region Run Controls
@@ -246,27 +374,15 @@ namespace Tylerland.Core
             int seed = UnityEngine.Random.Range(100000, 999999);
             _runState.Reset(seed);
             UnityEngine.Random.InitState(seed);
+            ShopCatalog.ResetNormalMarketCycle();
 
             // Restore 1 use of every permanently unlocked special weapon from MetaProgressionManager
             if (MetaProgressionManager.HasInstance)
             {
-                string[] allWeapons = { "Electric Gun", "Shotgun", "Harpoon", "Spiked Mace" };
-                foreach (var w in allWeapons)
-                {
-                    if (MetaProgressionManager.Instance.HasUnlockedSoulItem(w))
-                    {
-                        _runState.weaponsOwned.Add(w);
-                    }
-                }
-
-                // Permanent Soul Coin Shop bonus: starting shift stipend
-                if (MetaProgressionManager.Instance.HasUnlockedSoulItem("SOUL_START_CASH"))
-                {
-                    _runState.money += 100;
-                }
+                RestoreUnlockedWeaponsFromMeta();
             }
 
-            Debug.Log($"[RunManager] New 5-night run started. RNG Seed={seed}, Night={_runState.currentNight}, Restored Weapons={_runState.weaponsOwned.Count}, Cash=${_runState.money}");
+            Debug.Log($"[RunManager] New run started. RNG Seed={seed}, Night={_runState.currentNight}, Restored Weapons={_runState.weaponsOwned.Count}");
         }
 
         /// <summary>
@@ -349,21 +465,26 @@ namespace Tylerland.Core
         {
             int current = _runState.GetAnimatronicDamage(animatronicId);
             int updated = Mathf.Clamp(current + levels, 0, 3);
-            _runState.SetAnimatronicDamage(animatronicId, updated);
-            Debug.Log($"[RunManager] {animatronicId} damage increased to level {updated}/3");
+            int applied = updated - current;
+            if (applied > 0)
+            {
+                _runState.SetAnimatronicDamage(animatronicId, updated);
+                _runState.damageDealtThisNight += applied;
+            }
+            Debug.Log($"[RunManager] {animatronicId} damage increased to level {updated}/3 (this night: {_runState.damageDealtThisNight})");
         }
 
         public void MarkAnimatronicShot(string animatronicId, int nightNumber)
         {
             _runState.MarkShotOnNight(animatronicId, nightNumber);
-            Debug.LogWarning($"[RunManager] {animatronicId} SHOT on Night {nightNumber}! PERMANENT NIGHTMARE MODE active for remainder of this 5-night cycle.");
+            Debug.LogWarning($"[RunManager] {animatronicId} SHOT on Night {nightNumber}! Shattered for tonight, Nightmare active starting Night {nightNumber + 1}.");
         }
         #endregion
 
         #region Event Callbacks
         private void HandleNightCompleted(int night)
         {
-            int damageThisNight = _runState.GetTotalDamageDealt();
+            int damageThisNight = _runState.damageDealtThisNight;
 
             // Calculate salary if Economy config is assigned
             SalaryBreakdown breakdown;

@@ -19,17 +19,17 @@ MonoBehaviour:
   targetDoorIndex: 3
   activeFromNight: 1
   passiveObserverBeforeActiveNight: 0
-  normalStageCount: 4
-  nightmareStageCount: 4
+  normalStageCount: 5
+  nightmareStageCount: 5
   cameraRouteIndices: 030000000300000003000000
   retreatStageIndex: 0
-  attackWindowSeconds: 8
-  nightmareAttackWindowSeconds: 6
-  extraDurabilityLossOnBlock: 1.5
+  attackWindowSeconds: 15
+  nightmareAttackWindowSeconds: 8
+  extraDurabilityLossOnBlock: 0
   energyDrainOnNormalBlock: 0
-  energyDrainOnNightmareBlock: 12
-  baseTickInterval: 4.8
-  lateNightAIRamp: 3
+  energyDrainOnNightmareBlock: 0
+  baseTickInterval: 3.4
+  lateNightAIRamp: 5
   cameraBehavior: 3
   counterWeaponId: Spiked Mace
   cameraStageSprites:
@@ -46,10 +46,10 @@ MonoBehaviour:
   decoyShellSprite: {fileID: 0}
   emptyRoomSprite: {fileID: 0}
   doorwaySpritesByDamage:
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 21300000, guid: d4066db473f34234992fdd3141fc543b, type: 3}
+  - {fileID: 21300000, guid: f7907ba64cd5bf34e884c98268318ba7, type: 3}
+  - {fileID: 21300000, guid: f7907ba64cd5bf34e884c98268318ba7, type: 3}
+  - {fileID: 21300000, guid: f7907ba64cd5bf34e884c98268318ba7, type: 3}
   jumpscareFrames: []
   nightmareJumpscareFrames: []
   footstepSound: {fileID: 0}

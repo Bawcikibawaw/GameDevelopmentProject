@@ -55,6 +55,8 @@ namespace Tylerland.Core
 
             // Only tick if gameplay is active and game is not paused (Time.timeScale > 0)
             if (Time.timeScale <= 0f) return;
+            if (Tylerland.Office.QteSystem.HasInstance && Tylerland.Office.QteSystem.Instance.IsQteActive) return;
+            if (Tylerland.Animatronics.JumpscareManager.HasInstance && Tylerland.Animatronics.JumpscareManager.Instance.IsJumpscarePlaying) return;
 
             // Advance time
             float hourDelta = Time.deltaTime / _activeSecondsPerHour;
@@ -109,12 +111,51 @@ namespace Tylerland.Core
             _hourBlendFactor = 0f;
         }
 
+        /// <summary>
+        /// Debug/Testing helper: immediately advances the shift clock to 6:00 AM and completes the night.
+        /// </summary>
+        public void SkipTo6AM()
+        {
+            if (!_isClockRunning && (!GameFlowManager.HasInstance || GameFlowManager.Instance.CurrentState != GameState.NightActive))
+                return;
+            _currentHourProgress = _nightEndHour - _nightStartHour;
+            _currentHourIndex = _nightEndHour;
+            _hourBlendFactor = 1f;
+            GameEvents.TriggerHourChanged(6, 1f);
+            CompleteNight();
+        }
+
+        /// <summary>
+        /// Debug/Testing helper: advances the shift clock forward by +1 game hour (great for testing 3 AM Repair Kit & Night 7 hourly phases).
+        /// </summary>
+        public void SkipOneHour()
+        {
+            if (!_isClockRunning && (!GameFlowManager.HasInstance || GameFlowManager.Instance.CurrentState != GameState.NightActive))
+                return;
+            int nextHour = Mathf.Min(_currentHourIndex + 1, _nightEndHour);
+            _currentHourProgress = nextHour;
+            _currentHourIndex = nextHour;
+            _hourBlendFactor = Mathf.Clamp01(_currentHourProgress / (_nightEndHour - _nightStartHour));
+            int displayHour = _currentHourIndex == 0 ? 12 : _currentHourIndex;
+            GameEvents.TriggerHourChanged(displayHour, _hourBlendFactor);
+            if (_currentHourIndex >= _nightEndHour)
+            {
+                CompleteNight();
+            }
+        }
+
         private void CompleteNight()
         {
             _isClockRunning = false;
             _currentHourProgress = _nightEndHour - _nightStartHour;
             _currentHourIndex = _nightEndHour;
             _hourBlendFactor = 1f;
+
+            // GDD §8 Night 7 (True Vessel): Reaching 6:00 AM with < 4 critical hits loses the fight!
+            if (Tylerland.Animatronics.BossController.HasInstance && Tylerland.Animatronics.BossController.Instance.DidTrueVesselFailBy6AM())
+            {
+                return;
+            }
 
             Debug.Log("[NightClock] 6:00 AM! Shift survived!");
             int nightNumber = RunManager.HasInstance ? RunManager.Instance.CurrentNight : 1;

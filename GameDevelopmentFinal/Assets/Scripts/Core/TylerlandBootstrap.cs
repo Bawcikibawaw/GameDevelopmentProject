@@ -39,11 +39,13 @@ namespace Tylerland.Core
         protected override void Awake()
         {
             base.Awake();
+            if (IsDuplicateInstance) return;
             AudioSettingsManager.EnsureLoaded();
         }
 
         private void Start()
         {
+            if (IsDuplicateInstance) return;
             GameEvents.OnNightStarted += HandleNightStarted;
             SceneManager.sceneLoaded += HandleSceneLoaded;
 
@@ -90,7 +92,16 @@ namespace Tylerland.Core
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (scene.name == "MainMenu") return;
+            if (scene.name == "MainMenu")
+            {
+                Time.timeScale = 1f;
+                AudioListener.pause = false;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                if (GameFlowManager.HasInstance) GameFlowManager.Instance.ResetScreenFadeImmediate();
+                Tylerland.UI.TylerlandUIKit.EnsureEventSystem();
+                return;
+            }
 
             EnsureOfficeSceneUIPresent();
 
@@ -117,10 +128,14 @@ namespace Tylerland.Core
         {
             if (SceneManager.GetActiveScene().name == "MainMenu") return;
 
+            // Always guarantee an active EventSystem exists in the newly loaded scene
+            Tylerland.UI.TylerlandUIKit.EnsureEventSystem();
+
             var pauseUI = FindFirstObjectByType<Tylerland.UI.PauseMenuUI>();
             var betweenUI = FindFirstObjectByType<Tylerland.UI.BetweenNightsUI>();
+            var qteSys = FindFirstObjectByType<Tylerland.Office.QteSystem>();
 
-            if (pauseUI == null || betweenUI == null)
+            if (pauseUI == null || betweenUI == null || qteSys == null)
             {
                 var uiRoot = GameObject.Find("[OFFICE_UI]");
                 if (uiRoot == null)
@@ -129,6 +144,7 @@ namespace Tylerland.Core
                 }
                 if (pauseUI == null) uiRoot.AddComponent<Tylerland.UI.PauseMenuUI>();
                 if (betweenUI == null) uiRoot.AddComponent<Tylerland.UI.BetweenNightsUI>();
+                if (qteSys == null) uiRoot.AddComponent<Tylerland.Office.QteSystem>();
             }
         }
 
@@ -177,9 +193,9 @@ namespace Tylerland.Core
         [ContextMenu("Auto-Find & Assign Config Assets")]
         public void AutoFindAndAssignConfigs()
         {
-            // Find Night configs
+            // Find Night configs (Nights 1 through 7)
             List<NightConfig> list = new List<NightConfig>();
-            for (int i = 1; i <= 6; i++)
+            for (int i = 1; i <= 7; i++)
             {
                 var cfg = AssetDatabase.LoadAssetAtPath<NightConfig>($"Assets/ScriptableObjects/Nights/Night_{i}.asset");
                 if (cfg != null)

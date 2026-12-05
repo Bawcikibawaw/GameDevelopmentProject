@@ -99,8 +99,8 @@ namespace Tylerland.Office
         [Tooltip("Color tint of the corridor when the 'F' Hallway Light is OFF")]
         [SerializeField] private Color _corridorDarkTint = new Color(0.18f, 0.20f, 0.26f, 1.0f);
 
-        [Tooltip("Color tint of the doorway animatronic silhouette when the 'F' Hallway Light is OFF (visible silhouette in doorway!)")]
-        [SerializeField] private Color _animatronicSilhouetteTint = new Color(0.55f, 0.58f, 0.68f, 1.0f);
+        [Tooltip("Color tint of the doorway animatronic when the 'F' Hallway Light is OFF (completely hidden — alpha 0)")]
+        [SerializeField] private Color _animatronicSilhouetteTint = new Color(0f, 0f, 0f, 0f);
 
         [Tooltip("Color tint of the corridor & blindspot animatronic when the 'F' Hallway Light is ON")]
         [SerializeField] private Color _corridorLitTint = Color.white;
@@ -111,31 +111,116 @@ namespace Tylerland.Office
         [Tooltip("Ambient brightness of the 4 inner office walls")]
         [SerializeField] private Color _officeInteriorTint = new Color(0.88f, 0.88f, 0.94f, 1.0f);
 
+        public static OfficeArtManager Instance { get; private set; }
         public DirectionalWallArtSlot[] WallSlots => _wallSlots;
+
+        // =========================================================================
+        // CENTRAL OFFICE (ORIGINAL 10x10 4-DIRECTION ROOM — UNCHANGED)
+        // + 4 DARK INTERMEDIATE ROOMS (3-DIRECTION DEPTH ROOMS BEHIND EACH ARCHWAY)
+        // =========================================================================
+        public static readonly Vector3[] OfficeWallPositions =
+        {
+            new Vector3(-4.82f, 1.75f,  0.00f), // 0: Left (Erle)
+            new Vector3( 0.00f, 1.75f,  4.82f), // 1: Center (Tyler)
+            new Vector3( 4.82f, 1.75f,  0.00f), // 2: Right (Orville)
+            new Vector3( 0.00f, 1.75f, -4.82f)  // 3: Rear (Sandy)
+        };
+
+        public static readonly Quaternion[] OfficeWallRotations =
+        {
+            Quaternion.Euler(0f, -90f, 0f),
+            Quaternion.Euler(0f,   0f, 0f),
+            Quaternion.Euler(0f,  90f, 0f),
+            Quaternion.Euler(0f, 180f, 0f)
+        };
+
+        public static readonly Vector3[] CardinalDirections =
+        {
+            Vector3.left,    // 0: Left (Erle)
+            Vector3.forward, // 1: Center (Tyler)
+            Vector3.right,   // 2: Right (Orville)
+            Vector3.back     // 3: Rear (Sandy)
+        };
+
+        // Dark Room spatial constants (extending from d=4.85m to d=10.10m beyond each Central Office archway)
+        public const float DarkRoomStartDist = 4.85f;
+        public const float DarkRoomFrontWallDist = 10.10f;
+        public const float DarkRoomHalfWidth = 2.55f;
+        public const float DarkRoomCameraStandDist = 5.45f; // Standing inside entrance looking down 4.65m of depth
+        public const float DarkRoomDoorShutterDist = 10.18f;
+        public const float DarkRoomAnimatronicDist = 8.65f;
+        public const float DarkRoomCorridorDist = 10.32f;
+        public const float DarkRoomCorridorY = 1.52f;
+        public static readonly Vector2 DarkRoomCorridorSize = new Vector2(3.15f, 3.55f);
+
+        public static Vector3 GetDarkRoomCameraPosition(int doorIndex)
+        {
+            int idx = Mathf.Clamp(doorIndex, 0, 3);
+            Vector3 dir = CardinalDirections[idx];
+            return new Vector3(dir.x * DarkRoomCameraStandDist, 1.60f, dir.z * DarkRoomCameraStandDist);
+        }
+
+        private class DarkRoomVisualSet
+        {
+            public SpriteRenderer leftWall;
+            public SpriteRenderer rightWall;
+            public SpriteRenderer frontWall;
+            public SpriteRenderer floor;
+            public SpriteRenderer ceiling;
+        }
+
+        private readonly DarkRoomVisualSet[] _darkRooms = new DarkRoomVisualSet[4];
+        private readonly bool[] _lastLightStates = new bool[4];
+        private bool _lightingInitialized = false;
 
         private void OnEnable()
         {
+            Instance = this;
             EnsureFourSlotsInitialized();
-            ApplyAllArt();
+            if (!Application.isPlaying)
+            {
+                ApplyAllArt();
+            }
+            else
+            {
+                Tylerland.Core.GameEvents.OnAnimatronicStageChanged += HandleAnimatronicStageChanged;
+                Tylerland.Core.GameEvents.OnNightStarted += HandleNightStarted;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (Application.isPlaying)
+            {
+                Tylerland.Core.GameEvents.OnAnimatronicStageChanged -= HandleAnimatronicStageChanged;
+                Tylerland.Core.GameEvents.OnNightStarted -= HandleNightStarted;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
         }
 
         private void Awake()
         {
+            Instance = this;
             EnsureFourSlotsInitialized();
             if (Application.isPlaying)
             {
                 EnsureRuntime2DSpriteRenderersExist();
+                ApplyAllArt();
             }
-            ApplyAllArt();
         }
 
         private void Start()
         {
             if (Application.isPlaying)
             {
-                EnsureRuntime2DSpriteRenderersExist();
+                SyncDoorwayAnimatronicSprites();
+                _lightingInitialized = false;
+                UpdateCorridorLighting();
             }
-            ApplyAllArt();
         }
 
         private void OnValidate()
@@ -146,11 +231,18 @@ namespace Tylerland.Office
 
         private void Update()
         {
-            if (Application.isPlaying)
-            {
-                SyncDoorwayAnimatronicSprites();
-            }
+            if (!Application.isPlaying) return;
             UpdateCorridorLighting();
+        }
+
+        private void HandleAnimatronicStageChanged(string animatronicId, int oldStage, int newStage)
+        {
+            SyncDoorwayAnimatronicSprites();
+        }
+
+        private void HandleNightStarted(int night)
+        {
+            SyncDoorwayAnimatronicSprites();
         }
 
         private void EnsureFourSlotsInitialized()
@@ -236,39 +328,48 @@ namespace Tylerland.Office
             for (int i = 0; i < 4; i++)
             {
                 var slot = _wallSlots[i];
+                Vector3 dir = CardinalDirections[i];
+
                 if (slot.wallSpriteRenderer == null)
                 {
                     var wallObj = new GameObject($"Wall_2DSprite_{dirLabels[i]}");
                     wallObj.transform.SetParent(layerRoot, false);
-                    wallObj.transform.localPosition = wall2DPositions[i];
-                    wallObj.transform.localRotation = viewRotations[i];
                     slot.wallSpriteRenderer = wallObj.AddComponent<SpriteRenderer>();
                 }
+                // Keep Central Office walls strictly at their ORIGINAL 10x10 coordinates
+                slot.wallSpriteRenderer.transform.localPosition = OfficeWallPositions[i];
+                slot.wallSpriteRenderer.transform.localRotation = OfficeWallRotations[i];
                 slot.wallSpriteRenderer.sortingOrder = 10;
 
                 if (slot.blindspotAnimatronicRenderer == null)
                 {
                     var animObj = new GameObject($"Blindspot_Animatronic_2DSprite_{dirLabels[i]}");
                     animObj.transform.SetParent(layerRoot, false);
-                    animObj.transform.localPosition = animatronic2DPositions[i];
-                    animObj.transform.localRotation = viewRotations[i];
                     slot.blindspotAnimatronicRenderer = animObj.AddComponent<SpriteRenderer>();
                 }
-                slot.blindspotAnimatronicRenderer.sortingOrder = 4;
+                // Place breached animatronic inside the depth of the Dark Room!
+                slot.blindspotAnimatronicRenderer.transform.localPosition = new Vector3(dir.x * DarkRoomAnimatronicDist, 1.42f, dir.z * DarkRoomAnimatronicDist);
+                slot.blindspotAnimatronicRenderer.transform.localRotation = OfficeWallRotations[i];
+                slot.blindspotAnimatronicRenderer.sortingOrder = 6;
 
                 if (slot.corridorSpriteRenderer == null)
                 {
                     var corrObj = new GameObject($"Corridor_Backdrop_2DSprite_{dirLabels[i]}");
                     corrObj.transform.SetParent(layerRoot, false);
-                    corrObj.transform.localPosition = corridor2DPositions[i];
-                    corrObj.transform.localRotation = viewRotations[i];
                     slot.corridorSpriteRenderer = corrObj.AddComponent<SpriteRenderer>();
                 }
+                // Place corridor backdrop directly behind the Dark Room's far iron doorway so it fills the entire opening
+                slot.corridorSpriteRenderer.transform.localPosition = new Vector3(dir.x * DarkRoomCorridorDist, DarkRoomCorridorY, dir.z * DarkRoomCorridorDist);
+                slot.corridorSpriteRenderer.transform.localRotation = OfficeWallRotations[i];
                 slot.corridorSpriteRenderer.sortingOrder = 0;
+
+                // Ensure the 3-direction depth Dark Room chamber exists behind this archway
+                EnsureDarkRoomDepthChamber(layerRoot, i, dirLabels[i]);
             }
 
-            // Ensure the 4 physical in-world door and light button panels exist to the right of each doorway
+            // Ensure the 4 physical in-world door and light button panels exist inside each Dark Room beside the iron door
             DoorWallButtonPanel.EnsureAllFourButtonPanelsExist(layerRoot);
+            AlignDarkRoomDoorsAndPanels();
 
             // Ensure the tabletop prop child renderers exist under SecurityDesk_2DSprite
             EnsureDeskTabletopRenderersExist();
@@ -289,6 +390,18 @@ namespace Tylerland.Office
         /// with AnimatronicManager so that whenever an animatronic leaves its camera room,
         /// it is immediately visible standing in that doorway!
         /// </summary>
+        private static readonly string[] DoorOwnerIds = { "erle", "tyler", "orville", "sandy" };
+
+        private bool IsHallwayLightOn(int doorIndex)
+        {
+            if (DoorSystemManager.HasInstance)
+            {
+                var door = DoorSystemManager.Instance.GetDoor(doorIndex);
+                if (door != null) return door.IsLightOn;
+            }
+            return false;
+        }
+
         private void SyncDoorwayAnimatronicSprites()
         {
             if (!AnimatronicManager.HasInstance || _wallSlots == null) return;
@@ -302,6 +415,17 @@ namespace Tylerland.Office
                 if (attacker != null && attacker.Config != null)
                 {
                     Sprite targetSprite = attacker.Config.GetBlindspotSpriteForDamage(attacker.DamageLevel);
+
+                    // If Vessel / True Vessel Boss is mimicking this door, use the mimicked character's Nightmare doorway sprite
+                    if (targetSprite == null && attacker.AnimatronicId.Equals("boss", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var mimicked = AnimatronicManager.Instance.GetAnimatronic(DoorOwnerIds[i]);
+                        if (mimicked != null && mimicked.Config != null)
+                        {
+                            targetSprite = mimicked.Config.GetBlindspotSpriteForDamage(1);
+                        }
+                    }
+
                     if (targetSprite == null)
                     {
                         targetSprite = Procedural2DSpriteFactory.GetOrCreateAnimatronic2DSprite(
@@ -321,12 +445,17 @@ namespace Tylerland.Office
                             FitSpriteRendererToSize(slot.blindspotAnimatronicRenderer, slot.animatronicTargetSize);
                         }
                     }
-                    slot.blindspotAnimatronicRenderer.enabled = true;
+
+                    // Completely hidden (not even a shadow) unless the hallway flashlight is ON!
+                    bool lit = IsHallwayLightOn(i);
+                    slot.blindspotAnimatronicRenderer.enabled = lit && targetSprite != null;
+                    if (lit) slot.blindspotAnimatronicRenderer.color = _corridorLitTint;
                 }
                 else
                 {
                     slot.blindspotAnimatronicSprite = null;
                     slot.blindspotAnimatronicRenderer.sprite = null;
+                    slot.blindspotAnimatronicRenderer.enabled = false;
                 }
             }
         }
@@ -385,19 +514,13 @@ namespace Tylerland.Office
                         }
                     }
 
-                    // 2. Corridor Backdrop 2D Sprite
+                    // 2. Corridor Backdrop 2D Sprite (oversized slightly behind doorway so it fills the entire frame edge-to-edge)
                     if (slot.corridorSpriteRenderer != null)
                     {
                         Vector3 corrPos = slot.corridorSpriteRenderer.transform.localPosition;
-                        if (Mathf.Abs(corrPos.y - 1.29f) > 0.05f)
-                        {
-                            corrPos.y = 1.29f;
-                            slot.corridorSpriteRenderer.transform.localPosition = corrPos;
-                        }
-                        if (slot.corridorTargetSize.x > 2.8f || slot.corridorTargetSize.y > 3.6f || slot.corridorTargetSize.y < 3.2f)
-                        {
-                            slot.corridorTargetSize = new Vector2(2.54f, 3.30f);
-                        }
+                        corrPos.y = DarkRoomCorridorY;
+                        slot.corridorSpriteRenderer.transform.localPosition = corrPos;
+                        slot.corridorTargetSize = DarkRoomCorridorSize;
 
                         Sprite activeCorridor = slot.corridorBackdropSprite != null
                             ? slot.corridorBackdropSprite
@@ -432,13 +555,14 @@ namespace Tylerland.Office
                 }
             }
 
-            // 4. Desk 2D Sprite + Tabletop Props (Lamp, Clock, Plushie, CRT Monitor)
+            // 4. Desk 2D Sprite + Tabletop Props (Lamp, Clock, Plushie, CRT Monitor) — ORIGINAL CENTRAL OFFICE POSITION
             if (_deskSpriteRenderer != null)
             {
-                if (Mathf.Abs(_deskSpriteRenderer.transform.localPosition.x) < 0.5f)
+                if (Mathf.Abs(_deskSpriteRenderer.transform.localPosition.x) < 0.5f || _deskSpriteRenderer.transform.localPosition.z < 0f)
                 {
                     _deskSpriteRenderer.transform.localPosition = new Vector3(1.35f, 0.50f, 2.30f);
                 }
+                _deskSpriteRenderer.transform.localRotation = Quaternion.identity;
 
                 Sprite activeDesk = _deskSprite != null
                     ? _deskSprite
@@ -507,6 +631,206 @@ namespace Tylerland.Office
             {
                 var mr = _placeholder3DCeiling.GetComponent<MeshRenderer>();
                 if (mr != null) mr.enabled = false;
+            }
+
+            // Restore Central Office floor/ceiling to exact original center if shifted, and sync the 4 Dark Room depth chambers
+            if (_floorSpriteRenderer != null) _floorSpriteRenderer.transform.localPosition = new Vector3(0f, 0.01f, 0f);
+            if (_ceilingSpriteRenderer != null) _ceilingSpriteRenderer.transform.localPosition = new Vector3(0f, 3.39f, 0f);
+            AlignDarkRoomDoorsAndPanels();
+        }
+
+        /// <summary>
+        /// Builds a real 3D-depth Dark Intermediate Room extending behind each of the 4 Central Office archways.
+        /// Inside each Dark Room, the player sees 3 visible directions simultaneously (Left Wall, Center Far Iron Door Wall,
+        /// Right Wall) plus Floor and Ceiling with real perspective depth — and CANNOT turn their head in place.
+        /// </summary>
+        private void EnsureDarkRoomDepthChamber(Transform layerRoot, int doorIndex, string dirLabel)
+        {
+            string roomName = $"DarkRoom_DepthChamber_{doorIndex}_{dirLabel}";
+            Transform chamber = layerRoot.Find(roomName);
+            if (chamber == null)
+            {
+                var go = new GameObject(roomName);
+                go.transform.SetParent(layerRoot, false);
+                chamber = go.transform;
+            }
+
+            Vector3 dir = CardinalDirections[doorIndex];
+            Quaternion rot = OfficeWallRotations[doorIndex];
+            float roomLen = DarkRoomFrontWallDist - DarkRoomStartDist; // 5.25m deep
+            float midDist = (DarkRoomStartDist + DarkRoomFrontWallDist) * 0.5f; // 7.475m
+            float roomWidth = DarkRoomHalfWidth * 2f; // 5.10m wide
+
+            // Root the chamber at the mid-depth floor point, oriented facing outward along direction i
+            chamber.localPosition = new Vector3(dir.x * midDist, 0f, dir.z * midDist);
+            chamber.localRotation = rot;
+
+            var set = _darkRooms[doorIndex] ?? new DarkRoomVisualSet();
+            _darkRooms[doorIndex] = set;
+
+            // Use ONLY procedural placeholder sprites for the Dark Room depth chamber (never reusing office art)
+            Sprite frontWallSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomFrontWallPlaceholder(doorIndex);
+            Sprite sideWallSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomSideWallPlaceholder(doorIndex);
+            Sprite floorSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomFloorOrCeilingPlaceholder(isCeiling: false);
+            Sprite ceilSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomFloorOrCeilingPlaceholder(isCeiling: true);
+
+            // 1. Center / Far Front Wall (with natural doorway cutout for the iron door & dark corridor beyond)
+            set.frontWall = EnsureDarkRoomSurface(chamber, "DarkRoom_FrontWall",
+                new Vector3(0f, 1.75f, roomLen * 0.5f),
+                Quaternion.identity,
+                frontWallSpr,
+                new Vector2(9.40f, 3.50f),
+                sortingOrder: 5);
+
+            // 2. Left Side Wall (visible direction #1 on the left in perspective depth)
+            set.leftWall = EnsureDarkRoomSurface(chamber, "DarkRoom_LeftWall",
+                new Vector3(-DarkRoomHalfWidth, 1.75f, 0f),
+                Quaternion.Euler(0f, -90f, 0f),
+                sideWallSpr,
+                new Vector2(roomLen + 0.15f, 3.50f),
+                sortingOrder: 7);
+
+            // 3. Right Side Wall (visible direction #3 on the right in perspective depth)
+            set.rightWall = EnsureDarkRoomSurface(chamber, "DarkRoom_RightWall",
+                new Vector3(DarkRoomHalfWidth, 1.75f, 0f),
+                Quaternion.Euler(0f, 90f, 0f),
+                sideWallSpr,
+                new Vector2(roomLen + 0.15f, 3.50f),
+                sortingOrder: 7);
+
+            // 4. Dark Room Floor (real perspective depth lines)
+            set.floor = EnsureDarkRoomSurface(chamber, "DarkRoom_Floor",
+                new Vector3(0f, 0.01f, 0f),
+                Quaternion.Euler(90f, 0f, 0f),
+                floorSpr,
+                new Vector2(roomWidth + 0.25f, roomLen + 0.25f),
+                sortingOrder: 1);
+
+            // 5. Dark Room Ceiling
+            set.ceiling = EnsureDarkRoomSurface(chamber, "DarkRoom_Ceiling",
+                new Vector3(0f, 3.39f, 0f),
+                Quaternion.Euler(-90f, 0f, 0f),
+                ceilSpr,
+                new Vector2(roomWidth + 0.25f, roomLen + 0.25f),
+                sortingOrder: 1);
+
+            ApplyDarkRoomTint(doorIndex, isLightOn: false);
+        }
+
+        private static SpriteRenderer EnsureDarkRoomSurface(
+            Transform parent,
+            string childName,
+            Vector3 localPos,
+            Quaternion localRot,
+            Sprite sprite,
+            Vector2 targetSize,
+            int sortingOrder)
+        {
+            Transform t = parent.Find(childName);
+            if (t == null)
+            {
+                var go = new GameObject(childName);
+                go.transform.SetParent(parent, false);
+                t = go.transform;
+            }
+            t.localPosition = localPos;
+            t.localRotation = localRot;
+
+            var sr = t.GetComponent<SpriteRenderer>();
+            if (sr == null) sr = t.gameObject.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = sortingOrder;
+            if (sprite != null)
+            {
+                FitSpriteRendererToSize(sr, targetSize);
+            }
+            return sr;
+        }
+
+        private void ApplyDarkRoomTint(int doorIndex, bool isLightOn, float flicker = 1f)
+        {
+            if (doorIndex < 0 || doorIndex >= _darkRooms.Length) return;
+            var set = _darkRooms[doorIndex];
+            if (set == null) return;
+
+            Color darkWall = new Color(0.07f, 0.07f, 0.09f, 1f);
+            Color darkFloor = new Color(0.05f, 0.05f, 0.07f, 1f);
+            Color litWall = Color.Lerp(new Color(0.55f, 0.56f, 0.62f, 1f), new Color(0.95f, 0.95f, 0.98f, 1f), flicker);
+            Color litFloor = Color.Lerp(new Color(0.45f, 0.46f, 0.52f, 1f), new Color(0.86f, 0.86f, 0.90f, 1f), flicker);
+
+            Color wCol = isLightOn ? litWall : darkWall;
+            Color fCol = isLightOn ? litFloor : darkFloor;
+
+            if (set.frontWall != null) set.frontWall.color = wCol;
+            if (set.leftWall != null) set.leftWall.color = wCol;
+            if (set.rightWall != null) set.rightWall.color = wCol;
+            if (set.floor != null) set.floor.color = fCol;
+            if (set.ceiling != null) set.ceiling.color = fCol;
+        }
+
+        /// <summary>
+        /// Aligns each station's Iron Door Shutter, Blindspot Animatronic, Corridor Backdrop, and Wall Button Panel
+        /// to the Dark Room's far iron doorway so the player physically walks INTO the Dark Room without clipping the door.
+        /// Keeps all 4 Central Office walls strictly at their original 10x10 coordinates!
+        /// </summary>
+        public void AlignDarkRoomDoorsAndPanels()
+        {
+            if (_wallSlots != null)
+            {
+                for (int i = 0; i < 4 && i < _wallSlots.Length; i++)
+                {
+                    var slot = _wallSlots[i];
+                    if (slot == null) continue;
+                    Vector3 dir = CardinalDirections[i];
+
+                    if (slot.wallSpriteRenderer != null)
+                    {
+                        slot.wallSpriteRenderer.transform.localPosition = OfficeWallPositions[i];
+                        slot.wallSpriteRenderer.transform.localRotation = OfficeWallRotations[i];
+                    }
+                    if (slot.blindspotAnimatronicRenderer != null)
+                    {
+                        slot.blindspotAnimatronicRenderer.transform.localPosition = new Vector3(dir.x * DarkRoomAnimatronicDist, 1.42f, dir.z * DarkRoomAnimatronicDist);
+                        slot.blindspotAnimatronicRenderer.transform.localRotation = OfficeWallRotations[i];
+                    }
+                    if (slot.corridorSpriteRenderer != null)
+                    {
+                        slot.corridorSpriteRenderer.transform.localPosition = new Vector3(dir.x * DarkRoomCorridorDist, DarkRoomCorridorY, dir.z * DarkRoomCorridorDist);
+                        slot.corridorSpriteRenderer.transform.localRotation = OfficeWallRotations[i];
+                        slot.corridorTargetSize = DarkRoomCorridorSize;
+                        if (slot.corridorSpriteRenderer.sprite != null)
+                        {
+                            FitSpriteRendererToSize(slot.corridorSpriteRenderer, DarkRoomCorridorSize);
+                        }
+                    }
+                }
+            }
+
+            // Place the 4 moving Iron Door Shutters at each Dark Room's far doorway (10.18m)
+            var doors = FindObjectsByType<DoorController>(FindObjectsSortMode.None);
+            for (int i = 0; i < doors.Length; i++)
+            {
+                int idx = doors[i].DoorIndex;
+                if (idx >= 0 && idx < 4)
+                {
+                    Vector3 dir = CardinalDirections[idx];
+                    doors[i].transform.position = new Vector3(dir.x * DarkRoomDoorShutterDist, 0f, dir.z * DarkRoomDoorShutterDist);
+                }
+            }
+
+            // Place the 4 physical Red/White button panels inside each Dark Room beside its far iron door
+            Vector3 panelOffset = new Vector3(1.52f, -0.25f, -0.08f);
+            var panels = FindObjectsByType<DoorWallButtonPanel>(FindObjectsSortMode.None);
+            for (int i = 0; i < panels.Length; i++)
+            {
+                int idx = panels[i].DoorIndex;
+                if (idx >= 0 && idx < 4)
+                {
+                    Vector3 dir = CardinalDirections[idx];
+                    Vector3 farWallCenter = new Vector3(dir.x * DarkRoomFrontWallDist, 1.75f, dir.z * DarkRoomFrontWallDist);
+                    panels[i].transform.position = farWallCenter + OfficeWallRotations[idx] * panelOffset;
+                    panels[i].transform.rotation = OfficeWallRotations[idx];
+                }
             }
         }
 
@@ -652,7 +976,7 @@ namespace Tylerland.Office
         {
             if (_wallSlots == null) return;
 
-            for (int i = 0; i < _wallSlots.Length; i++)
+            for (int i = 0; i < _wallSlots.Length && i < 4; i++)
             {
                 var slot = _wallSlots[i];
                 if (slot == null) continue;
@@ -664,32 +988,49 @@ namespace Tylerland.Office
                     if (door != null) isLightOn = door.IsLightOn;
                 }
 
+                // Skip redundant renderer updates when light is OFF and unchanged from previous frame
+                if (_lightingInitialized && !isLightOn && !_lastLightStates[i])
+                {
+                    continue;
+                }
+                _lastLightStates[i] = isLightOn;
+
                 bool hasSeparateCorridorArt = slot.corridorBackdropSprite != null && slot.corridorLitSprite != null;
                 Color darkCorridorColor = hasSeparateCorridorArt ? new Color(0.85f, 0.86f, 0.92f, 1.0f) : _corridorDarkTint;
                 Color corridorColor = darkCorridorColor;
                 Color animatronicColor = _animatronicSilhouetteTint;
 
+                float flicker = 1f;
                 if (isLightOn)
                 {
-                    float flicker = 1f;
-                    if (_enableFluorescentFlicker && !Tylerland.Core.AudioSettingsManager.ReduceFlashing && Application.isPlaying)
+                    if (_enableFluorescentFlicker && !Tylerland.Core.AudioSettingsManager.ReduceFlashing)
                     {
                         flicker = (Mathf.PerlinNoise(Time.time * 24f, i * 10f) > 0.12f) ? 1f : 0.45f;
                     }
                     corridorColor = Color.Lerp(hasSeparateCorridorArt ? new Color(0.55f, 0.55f, 0.60f, 1f) : _corridorDarkTint, _corridorLitTint, flicker);
-                    animatronicColor = Color.Lerp(_animatronicSilhouetteTint, _corridorLitTint, flicker);
+                    animatronicColor = Color.Lerp(new Color(0.32f, 0.32f, 0.36f, 1f), _corridorLitTint, flicker);
                 }
+
+                // Illuminate or darken all 3 visible depth walls, floor, and ceiling of this station's Dark Room!
+                ApplyDarkRoomTint(i, isLightOn, flicker);
 
                 if (slot.corridorSpriteRenderer != null)
                 {
-                    Sprite targetCorridor = slot.corridorSpriteRenderer.sprite;
-                    if (isLightOn && slot.corridorLitSprite != null)
+                    // Use the custom hallway sprite (office.corridor.lit / office.corridor.dark) with placeholder fallback
+                    Sprite targetCorridor;
+                    if (isLightOn)
                     {
-                        targetCorridor = slot.corridorLitSprite;
+                        targetCorridor = slot.corridorLitSprite != null
+                            ? slot.corridorLitSprite
+                            : (slot.corridorBackdropSprite != null
+                                ? slot.corridorBackdropSprite
+                                : Procedural2DSpriteFactory.GetOrCreateDarkRoomLitCorridorPlaceholder(i));
                     }
-                    else if (slot.corridorBackdropSprite != null)
+                    else
                     {
-                        targetCorridor = slot.corridorBackdropSprite;
+                        targetCorridor = slot.corridorBackdropSprite != null
+                            ? slot.corridorBackdropSprite
+                            : slot.corridorSpriteRenderer.sprite;
                     }
 
                     if (targetCorridor != null && slot.corridorSpriteRenderer.sprite != targetCorridor)
@@ -697,20 +1038,29 @@ namespace Tylerland.Office
                         slot.corridorSpriteRenderer.sprite = targetCorridor;
                         FitSpriteRendererToSize(slot.corridorSpriteRenderer, slot.corridorTargetSize);
                     }
-                    slot.corridorSpriteRenderer.color = corridorColor;
+                    slot.corridorSpriteRenderer.color = isLightOn
+                        ? Color.Lerp(new Color(0.55f, 0.56f, 0.62f, 1f), Color.white, flicker)
+                        : new Color(0.08f, 0.08f, 0.10f, 1f);
                 }
 
-                if (slot.blindspotAnimatronicRenderer != null && slot.blindspotAnimatronicRenderer.sprite != null)
+                if (slot.blindspotAnimatronicRenderer != null)
                 {
-                    // Always visible in the doorway when present (silhouette in the dark, full color when 'F' light is on!)
-                    slot.blindspotAnimatronicRenderer.color = animatronicColor;
+                    // Animatronic in doorway is 100% invisible (not even a shadow) while hallway flashlight is OFF!
+                    bool hasAnim = slot.blindspotAnimatronicRenderer.sprite != null;
+                    slot.blindspotAnimatronicRenderer.enabled = isLightOn && hasAnim;
+                    if (isLightOn && hasAnim)
+                    {
+                        slot.blindspotAnimatronicRenderer.color = animatronicColor;
+                    }
                 }
             }
+
+            _lightingInitialized = true;
         }
 
         /// <summary>
         /// Sets the 2D animatronic sprite visible in the doorway blindspot for a given door index (0-3).
-        /// Pass null when the animatronic leaves the doorway.
+        /// Pass null when the animatronic leaves the doorway. Only rendered while that door's flashlight is ON.
         /// </summary>
         public void SetBlindspotAnimatronicSprite(int doorIndex, Sprite animatronicSprite)
         {
@@ -720,9 +1070,12 @@ namespace Tylerland.Office
             if (slot.blindspotAnimatronicRenderer != null)
             {
                 slot.blindspotAnimatronicRenderer.sprite = animatronicSprite;
+                bool lit = IsHallwayLightOn(doorIndex);
+                slot.blindspotAnimatronicRenderer.enabled = lit && animatronicSprite != null;
                 if (animatronicSprite != null)
                 {
                     FitSpriteRendererToSize(slot.blindspotAnimatronicRenderer, slot.animatronicTargetSize);
+                    if (lit) slot.blindspotAnimatronicRenderer.color = _corridorLitTint;
                 }
             }
         }

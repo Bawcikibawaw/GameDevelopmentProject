@@ -39,24 +39,45 @@ namespace Tylerland.Office
         public DoorPhysicalButton LightButton => _lightButton;
         public DoorPhysicalButton DoorButton => _doorButton;
 
+        private bool _lastVisibleState = true;
+        private bool _visibilityInitialized = false;
+
         private void OnEnable()
         {
             ApplyArt();
-        }
-
-        private void Awake()
-        {
-            ApplyArt();
-        }
-
-        private void Start()
-        {
-            ApplyArt();
+            _visibilityInitialized = false;
+            SyncDarkRoomVisibility();
         }
 
         private void OnValidate()
         {
             ApplyArt();
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying) return;
+            SyncDarkRoomVisibility();
+        }
+
+        /// <summary>
+        /// Keeps the physical Door & Flashlight buttons completely hidden unless the player
+        /// is actively looking through / standing inside this station's Dark Room.
+        /// </summary>
+        private void SyncDarkRoomVisibility()
+        {
+            bool shouldShow = !Application.isPlaying
+                || (PlayerViewController.HasInstance
+                    && PlayerViewController.Instance.IsAtDirectionalStation
+                    && (int)PlayerViewController.Instance.CurrentDirection == _doorIndex);
+
+            if (_visibilityInitialized && shouldShow == _lastVisibleState) return;
+            _visibilityInitialized = true;
+            _lastVisibleState = shouldShow;
+
+            if (_backplateRenderer != null) _backplateRenderer.enabled = shouldShow;
+            if (_lightButton != null) _lightButton.SetButtonVisible(shouldShow);
+            if (_doorButton != null) _doorButton.SetButtonVisible(shouldShow);
         }
 
         [ContextMenu("Apply Button Panel Sprites")]
@@ -194,34 +215,19 @@ namespace Tylerland.Office
                 }
             }
 
-            // Wall 2D positions & rotations (matching Build2DOfficeSpriteLayers)
-            Vector3[] wall2DPositions =
-            {
-                new Vector3(-4.82f, 1.75f, 0f),  // 0: Left (Erle)
-                new Vector3(0f, 1.75f, 4.82f),   // 1: Center (Tyler)
-                new Vector3(4.82f, 1.75f, 0f),   // 2: Right (Orville)
-                new Vector3(0f, 1.75f, -4.82f)   // 3: Rear (Sandy)
-            };
-
-            Quaternion[] viewRotations =
-            {
-                Quaternion.Euler(0, -90f, 0), // 0: Left
-                Quaternion.Euler(0, 0f, 0),   // 1: Center
-                Quaternion.Euler(0, 90f, 0),  // 2: Right
-                Quaternion.Euler(0, 180f, 0)  // 3: Rear
-            };
-
-            // Mounted to the right of the door (+1.35m in local X), eye level (-0.25m from wall center), in front of wall (-0.08m local Z)
-            Vector3 panelOffset = new Vector3(1.35f, -0.25f, -0.08f);
+            // Mounted inside each Dark Room beside its far iron door (+1.52m right of doorway, eye level)
+            Vector3 panelOffset = new Vector3(1.52f, -0.25f, -0.08f);
 
             for (int i = 0; i < 4; i++)
             {
                 if (!hasPanel[i])
                 {
-                    Vector3 worldPos = wall2DPositions[i] + viewRotations[i] * panelOffset;
-                    Quaternion worldRot = viewRotations[i];
+                    Vector3 dir = OfficeArtManager.CardinalDirections[i];
+                    Quaternion worldRot = OfficeArtManager.OfficeWallRotations[i];
+                    Vector3 farWallCenter = new Vector3(dir.x * OfficeArtManager.DarkRoomFrontWallDist, 1.75f, dir.z * OfficeArtManager.DarkRoomFrontWallDist);
+                    Vector3 worldPos = farWallCenter + worldRot * panelOffset;
                     Create(parent, i, worldPos, worldRot);
-                    Debug.Log($"[Office] Generated physical door button panel for door {i} to the right of the doorway.");
+                    Debug.Log($"[Office] Generated physical door button panel for Dark Room {i} beside its iron door.");
                 }
             }
         }

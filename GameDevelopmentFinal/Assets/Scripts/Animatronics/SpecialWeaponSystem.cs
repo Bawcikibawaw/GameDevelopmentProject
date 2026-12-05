@@ -17,9 +17,10 @@ namespace Tylerland.Animatronics
     /// </summary>
     public class SpecialWeaponSystem : Singleton<SpecialWeaponSystem>
     {
+        protected override bool PersistAcrossScenes => false;
         [Header("Settings")]
-        [Tooltip("If true, permanently unlocks all 4 weapons on Start for immediate playtesting")]
-        [SerializeField] private bool _unlockStarterWeaponsForTesting = true;
+        [Tooltip("Leave false for GDD progression (weapons unlock via Nights 1-4 character minigames). Enable only for quick sandbox testing.")]
+        [SerializeField] private bool _unlockStarterWeaponsForTesting = false;
 
         private string _lastStatusMessage = "";
         private float _statusMessageTimer = 0f;
@@ -56,21 +57,26 @@ namespace Tylerland.Animatronics
                 TryUseWeaponAtDoor(facedDoor);
             }
 
-            // 'G' Key (Testing): Permanently unlock & restore all 4 counter-weapons
+            // 'G' Key (Cheat): Permanently unlock & restore all 4 counter-weapons
             if (keyboard.gKey.wasPressedThisFrame)
             {
                 GrantAllWeapons();
-                ShowStatus("Unlocked & restored all 4 Special Weapons (Electric Gun, Shotgun, Harpoon, Spiked Mace)!");
+                ShowStatus("[CHEAT] Unlocked & restored all 4 Special Weapons (Electric Gun, Shotgun, Harpoon, Spiked Mace)!");
+                var overlay = FindFirstObjectByType<CoreDebugOverlay>();
+                if (overlay != null) overlay.ShowCheatToast("[CHEAT] Unlocked & Restored All 4 Weapons!");
             }
         }
+
+        public const string FinalBossWeaponId = "Soul Breaker";
+        private static readonly string[] AllWeapons = { "Electric Gun", "Shotgun", "Harpoon", "Spiked Mace" };
 
         [ContextMenu("Unlock & Grant All 4 Weapons")]
         public void GrantAllWeapons()
         {
             if (!RunManager.HasInstance) return;
-            string[] weapons = { "Electric Gun", "Shotgun", "Harpoon", "Spiked Mace" };
-            foreach (var w in weapons)
+            for (int i = 0; i < AllWeapons.Length; i++)
             {
+                string w = AllWeapons[i];
                 if (MetaProgressionManager.HasInstance)
                 {
                     MetaProgressionManager.Instance.UnlockSoulItem(w);
@@ -107,6 +113,42 @@ namespace Tylerland.Animatronics
         {
             if (!AnimatronicManager.HasInstance || !RunManager.HasInstance) return false;
 
+            // 30 Nov GDD: Weapons cannot be fired while wearing the Central Desk Mask or while seated at the Central Desk.
+            if (PlayerViewController.HasInstance)
+            {
+                if (PlayerViewController.Instance.IsMaskEquipped)
+                {
+                    ShowStatus("Remove your Mask [X] before firing a weapon!");
+                    return false;
+                }
+                if (!PlayerViewController.Instance.IsAtStation(doorIndex))
+                {
+                    ShowStatus("Move to the Directional Station [SHIFT / TAB] to fire at this doorway!");
+                    return false;
+                }
+            }
+
+            // GDD §8 Night 6 — Vessel Boss Fight: fire matching refreshed weapon to sever each of Vessel's 4 components
+            if (BossController.HasInstance && BossController.Instance.IsNight6VesselActive)
+            {
+                string neededWeapon = GetDefaultWeaponForDoor(doorIndex);
+                if (BossController.Instance.TryRemoveVesselComponent(doorIndex, neededWeapon, out string bossMsg))
+                {
+                    ShowStatus(bossMsg);
+                    return true;
+                }
+                ShowStatus(bossMsg);
+                return false;
+            }
+
+            // Night 7 — True Vessel Boss Fight: automatically uses the Night 7 Final Weapon ('Soul Breaker') at ANY doorway
+            if (BossController.HasInstance && BossController.Instance.IsNight7TrueVesselActive)
+            {
+                bool fired = BossController.Instance.TryFireSoulBreakerAtDoor(doorIndex, out string bossMsg);
+                ShowStatus(bossMsg);
+                return fired;
+            }
+
             var unit = AnimatronicManager.Instance.GetAnimatronicAtDoorBlindspot(doorIndex);
             if (unit == null)
             {
@@ -120,13 +162,13 @@ namespace Tylerland.Animatronics
 
             if (RunManager.Instance.State.HasUsedWeaponThisRun(requiredWeapon))
             {
-                ShowStatus($"{requiredWeapon} already spent for this 5-night cycle! Restores on next run.");
+                ShowStatus($"{requiredWeapon} already spent for this run! Restores next run (and refreshes for Night 6 Vessel).");
                 return false;
             }
 
-            if (RunManager.Instance.State.IsNightmareState(unit.AnimatronicId))
+            if (RunManager.Instance.State.HasBeenShot(unit.AnimatronicId))
             {
-                ShowStatus($"{unit.DisplayName} is already in PERMANENT NIGHTMARE MODE!");
+                ShowStatus($"{unit.DisplayName} is already damaged (Shattered / Nightmare)!");
                 return false;
             }
 
@@ -136,7 +178,7 @@ namespace Tylerland.Animatronics
                 return false;
             }
 
-            // 1. Consume the 1-per-5-night-cycle weapon use
+            // 1. Consume the 1-per-run weapon use
             RunManager.Instance.UseWeapon(requiredWeapon);
 
             // 2. Interrupt active kill countdown in AttackResolver
@@ -145,23 +187,18 @@ namespace Tylerland.Animatronics
                 AttackResolver.Instance.CancelThreatForAnimatronic(unit.AnimatronicId);
             }
 
-            // 3. Inflict damage & lock into PERMANENT Nightmare Mode with compounding per-night aggression
+            // 3. Inflict damage -> enters Shattered state tonight, Nightmare activates next night (GDD §2.3 & §4.1.3)
+            //    Soul Coin reward is awarded cleanly by MetaProgressionManager upon surviving the night (no double-award).
             int shotNight = RunManager.Instance.CurrentNight;
             RunManager.Instance.InflictDamage(unit.AnimatronicId, 1);
             RunManager.Instance.MarkAnimatronicShot(unit.AnimatronicId, shotNight);
             unit.OnHitBySpecialWeapon();
             unit.RecalculateEffectiveAI(NightClock.HasInstance ? NightClock.Instance.HourBlendFactor : 0f);
 
-            // 4. Award +1 Soul Coin
-            if (MetaProgressionManager.HasInstance)
-            {
-                MetaProgressionManager.Instance.AddSoulCoins(1);
-            }
-
-            string msg = $"⚡ Fired {requiredWeapon} (SPENT FOR RUN) at {unit.DisplayName}! PERMANENT NIGHTMARE MODE -> Aggression will surge every night!";
+            string msg = $"Fired {requiredWeapon} (SPENT FOR RUN) at {unit.DisplayName}! SHATTERED tonight -> NIGHTMARE on Night {shotNight + 1}!";
             if (RunManager.Instance.State.AllFourNightmaresActive)
             {
-                msg = "🔥 ALL 4 NIGHTMARES TRIGGERED IN THIS RUN! TRUE ENDING BOSS ROUTE UNLOCKED!";
+                msg = "ALL 4 NIGHTMARES ACTIVE IN THIS RUN! TRUE ENDING ROUTE UNLOCKED!";
             }
 
             ShowStatus(msg);

@@ -15,6 +15,8 @@ namespace Tylerland.Office
     /// </summary>
     public class DoorSystemManager : Singleton<DoorSystemManager>
     {
+        protected override bool PersistAcrossScenes => false;
+
         [Header("Door References (Left=0, Center=1, Right=2, Back=3)")]
         [Tooltip("The 4 DoorController instances in the scene")]
         [SerializeField] private DoorController[] _doors = new DoorController[4];
@@ -49,11 +51,7 @@ namespace Tylerland.Office
                 if (_doors[i] != null)
                 {
                     _doors[i].ApplyUpgradeModifiers();
-                    // Restore energy between nights; durability carries over unless repaired in Shop!
-                    if (!_doors[i].IsBroken)
-                    {
-                        _doors[i].ResetDoor();
-                    }
+                    _doors[i].ResetDoor();
                 }
             }
         }
@@ -97,66 +95,87 @@ namespace Tylerland.Office
 
         private void HandleDoorHotkeys()
         {
+            // Block door/flashlight/repair hotkeys while a QTE is running, monitor is raised, or player is masked/at central desk
+            if (QteSystem.HasInstance && QteSystem.Instance.IsQteActive) return;
+            if (CameraMonitorSystem.HasInstance && CameraMonitorSystem.Instance.IsMonitorRaised) return;
+            if (!PlayerViewController.HasInstance) return;
+
+            var pvc = PlayerViewController.Instance;
+            if (pvc.IsMaskEquipped || pvc.IsMovingStation || pvc.IsRotating) return;
+
             var keyboard = Keyboard.current;
-            bool k1 = false, k2 = false, k3 = false, k4 = false, kE = false, kF = false;
+            bool kE = false, kF = false, kR = false;
 
             if (keyboard != null)
             {
-                k1 = keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame;
-                k2 = keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame;
-                k3 = keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame;
-                k4 = keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame;
                 kE = keyboard.eKey.wasPressedThisFrame;
                 kF = keyboard.fKey.wasPressedThisFrame;
+                kR = keyboard.rKey.wasPressedThisFrame;
             }
 
 #if !ENABLE_INPUT_SYSTEM || ENABLE_LEGACY_INPUT_MANAGER
-            if (!k1 && (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))) k1 = true;
-            if (!k2 && (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))) k2 = true;
-            if (!k3 && (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))) k3 = true;
-            if (!k4 && (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4))) k4 = true;
             if (!kE && Input.GetKeyDown(KeyCode.E)) kE = true;
             if (!kF && Input.GetKeyDown(KeyCode.F)) kF = true;
+            if (!kR && Input.GetKeyDown(KeyCode.R)) kR = true;
 #endif
 
-            // Direct door hotkeys 1, 2, 3, 4
-            if (k1) ToggleDoor(0); // Left (Erle)
-            if (k2) ToggleDoor(1); // Center (Tyler)
-            if (k3) ToggleDoor(2); // Right (Orville)
-            if (k4) ToggleDoor(3); // Back (Sandy)
-
-            // Contextual 'E' key: Toggle the door you are currently looking at!
+            // GDD p.5: Local iron door ('E'), portable flashlight ('F'), and Late Repair Kit ('R') operate at a Directional Station
             if (_allowFacingInteraction && kE)
             {
-                if (PlayerViewController.HasInstance)
+                if (pvc.IsAtDirectionalStation)
                 {
-                    int facingIdx = (int)PlayerViewController.Instance.CurrentDirection;
-                    ToggleDoor(facingIdx);
+                    pvc.RegisterPlayerAction();
+                    ToggleDoor((int)pvc.CurrentDirection);
                 }
             }
 
-            // Contextual 'F' key: Toggle Hallway Blindspot Light (like FNAF 1)!
             if (kF)
             {
-                if (PlayerViewController.HasInstance)
-                {
-                    int facingIdx = (int)PlayerViewController.Instance.CurrentDirection;
-                    ToggleDoorLight(facingIdx);
-                }
+                pvc.ToggleFlashlight();
             }
+
+            // GDD p.7 & p.31 N02 Late Repair Kit ('R'): Restores an INTACT door once after 3 AM (never revives broken doors)
+            if (kR && pvc.IsAtDirectionalStation)
+            {
+                TryUseLateRepairKit((int)pvc.CurrentDirection);
+            }
+        }
+
+        public bool TryUseLateRepairKit(int doorIndex)
+        {
+            if (!RunManager.HasInstance || !NightClock.HasInstance) return false;
+            if (NightClock.Instance.CurrentHourProgress < 3.0f) return false;
+
+            var door = GetDoor(doorIndex);
+            if (door == null || door.IsBroken) return false; // Never consume kit on a broken door!
+
+            if (RunManager.Instance.TryConsumeLateRepairKit(out float restoreFraction))
+            {
+                if (PlayerViewController.HasInstance) PlayerViewController.Instance.RegisterPlayerAction();
+                return door.RestoreDurabilityPercent(restoreFraction);
+            }
+            return false;
         }
 
         public void ToggleDoorLight(int doorIndex)
         {
-            var door = GetDoor(doorIndex);
-            if (door != null)
+            // Fixed door lights removed (30 Nov 2026 GDD): wall light button activates the guard's portable flashlight at that station!
+            if (PlayerViewController.HasInstance)
             {
-                door.ToggleLight();
+                if (!PlayerViewController.Instance.IsAtStation(doorIndex)) return;
+                PlayerViewController.Instance.ToggleFlashlight();
             }
         }
 
         public void ToggleDoor(int doorIndex)
         {
+            if (PlayerViewController.HasInstance)
+            {
+                if (PlayerViewController.Instance.IsMaskEquipped || !PlayerViewController.Instance.IsAtStation(doorIndex))
+                    return;
+                PlayerViewController.Instance.RegisterPlayerAction();
+            }
+
             var door = GetDoor(doorIndex);
             if (door != null)
             {
@@ -179,6 +198,12 @@ namespace Tylerland.Office
             return door != null && door.IsClosed;
         }
 
+        public bool IsDoorBlocking(int doorIndex)
+        {
+            var door = GetDoor(doorIndex);
+            return door != null && door.IsBlocking;
+        }
+
         public bool TryBlockAnimatronic(int doorIndex, string animatronicId)
         {
             var door = GetDoor(doorIndex);
@@ -192,6 +217,21 @@ namespace Tylerland.Office
         [ContextMenu("Auto-Find Doors in Scene")]
         public void AutoFindDoorsIfEmpty()
         {
+            bool anyMissing = _doors == null || _doors.Length < 4;
+            if (!anyMissing)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    if (_doors[i] == null)
+                    {
+                        anyMissing = true;
+                        break;
+                    }
+                }
+            }
+            if (!anyMissing) return;
+
+            if (_doors == null || _doors.Length != 4) _doors = new DoorController[4];
             var foundDoors = FindObjectsByType<DoorController>(FindObjectsSortMode.None);
             foreach (var d in foundDoors)
             {

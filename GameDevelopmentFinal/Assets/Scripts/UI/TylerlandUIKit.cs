@@ -30,6 +30,13 @@ namespace Tylerland.UI
         private static Font _cachedFont;
         private static Sprite _whiteSprite;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetCachedResources()
+        {
+            _cachedFont = null;
+            _whiteSprite = null;
+        }
+
         public static Font DefaultFont
         {
             get
@@ -53,9 +60,9 @@ namespace Tylerland.UI
                 if (_whiteSprite == null)
                 {
                     var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                    Color[] cols = { Color.white, Color.white, Color.white, Color.white };
-                    tex.SetPixels(cols);
-                    tex.Apply();
+                    Color32[] cols = { new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255) };
+                    tex.SetPixels32(cols);
+                    tex.Apply(false, true);
                     _whiteSprite = Sprite.Create(tex, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f));
                 }
                 return _whiteSprite;
@@ -64,17 +71,47 @@ namespace Tylerland.UI
 
         public static void EnsureEventSystem()
         {
-            var es = Object.FindFirstObjectByType<EventSystem>();
-            if (es == null)
+            var all = Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            EventSystem primary = null;
+
+            for (int i = 0; i < all.Length; i++)
+            {
+                var candidate = all[i];
+                if (candidate == null || !candidate.gameObject.scene.IsValid()) continue;
+                if (primary == null)
+                {
+                    primary = candidate;
+                }
+                else
+                {
+                    // Remove duplicate EventSystems so pointer focus never splits
+                    Object.Destroy(candidate.gameObject);
+                }
+            }
+
+            if (primary == null)
             {
                 var go = new GameObject("EventSystem");
-                es = go.AddComponent<EventSystem>();
+                primary = go.AddComponent<EventSystem>();
                 go.AddComponent<InputSystemUIInputModule>();
             }
-            else if (es.GetComponent<InputSystemUIInputModule>() == null && es.GetComponent<BaseInputModule>() == null)
+            else
             {
-                es.gameObject.AddComponent<InputSystemUIInputModule>();
+                if (!primary.gameObject.activeSelf) primary.gameObject.SetActive(true);
+                if (!primary.enabled) primary.enabled = true;
+
+                var inputMod = primary.GetComponent<InputSystemUIInputModule>();
+                if (inputMod == null && primary.GetComponent<BaseInputModule>() == null)
+                {
+                    inputMod = primary.gameObject.AddComponent<InputSystemUIInputModule>();
+                }
+                if (inputMod != null && !inputMod.enabled)
+                {
+                    inputMod.enabled = true;
+                }
             }
+
+            EventSystem.current = primary;
         }
 
         public static Canvas CreateOverlayCanvas(string name, int sortingOrder, Transform parent = null)

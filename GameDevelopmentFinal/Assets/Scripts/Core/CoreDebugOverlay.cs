@@ -15,8 +15,30 @@ namespace Tylerland.Core
         [Tooltip("Whether the debug HUD box is displayed on screen")]
         [SerializeField] private bool _showOverlay = true;
 
+        private string _cheatToastMessage = "";
+        private float _cheatToastTimer = 0f;
+        private GUIStyle _toastStyle;
+
+        public void ShowCheatToast(string msg)
+        {
+            _cheatToastMessage = msg;
+            _cheatToastTimer = 2.5f;
+        }
+
+        private void Awake()
+        {
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            _showOverlay = false; // Press 'H' or 'O' anytime in builds to toggle the debug overlay
+#endif
+        }
+
         private void Update()
         {
+            if (_cheatToastTimer > 0f)
+            {
+                _cheatToastTimer = Mathf.Max(0f, _cheatToastTimer - Time.unscaledDeltaTime);
+            }
+
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
 
@@ -26,25 +48,36 @@ namespace Tylerland.Core
                 _showOverlay = !_showOverlay;
             }
 
-            // 'N': Force 6:00 AM Night Completion & Advance to Next Night
+            // Do not fire cheat hotkeys while paused
+            if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsPaused) return;
+
+            // 'N': Cheat — set shift clock to 6:00 AM and finish the active night cleanly
             if (keyboard.nKey.wasPressedThisFrame)
             {
-                Debug.Log("[DEBUG CHEAT] 'N' pressed: Forcing 6:00 AM Night Completion & Advancing Night!");
-                if (RunManager.HasInstance)
+                if (GameFlowManager.HasInstance && GameFlowManager.Instance.CurrentState == GameState.NightActive)
                 {
-                    int currentNight = RunManager.Instance.CurrentNight;
-                    GameEvents.TriggerNightCompleted(currentNight);
-                    RunManager.Instance.AdvanceToNextNight();
+                    Debug.Log("[DEBUG CHEAT] 'N' pressed: Setting clock to 6:00 AM to finish the night!");
+                    ShowCheatToast("[CHEAT] Skipping to 6:00 AM!");
+                    if (NightClock.HasInstance)
+                    {
+                        NightClock.Instance.SkipTo6AM();
+                    }
+                    else
+                    {
+                        int currentNight = RunManager.HasInstance ? RunManager.Instance.CurrentNight : 1;
+                        GameEvents.TriggerNightCompleted(currentNight);
+                    }
                 }
-                else
-                {
-                    GameEvents.TriggerNightCompleted(1);
-                }
+            }
 
-                if (NightClock.HasInstance)
+            // 'K': Cheat — skip +1 in-game hour (great for testing 3:00 AM Late Repair Kit & Night 7 hourly QTEs)
+            if (keyboard.kKey.wasPressedThisFrame)
+            {
+                if (GameFlowManager.HasInstance && GameFlowManager.Instance.CurrentState == GameState.NightActive && NightClock.HasInstance)
                 {
-                    NightClock.Instance.ResetClock();
-                    NightClock.Instance.StartClock();
+                    Debug.Log("[DEBUG CHEAT] 'K' pressed: Advancing shift clock by +1 hour!");
+                    NightClock.Instance.SkipOneHour();
+                    ShowCheatToast($"[CHEAT] Clock -> {NightClock.Instance.GetDisplayTimeString()}");
                 }
             }
 
@@ -54,6 +87,7 @@ namespace Tylerland.Core
                 if (RunManager.HasInstance)
                 {
                     RunManager.Instance.AddMoney(100);
+                    ShowCheatToast($"[CHEAT] +$100 Salary (Total: ${RunManager.Instance.Money})");
                     Debug.Log("[DEBUG CHEAT] 'M' pressed: Granted $100 run money!");
                 }
             }
@@ -64,30 +98,64 @@ namespace Tylerland.Core
                 if (MetaProgressionManager.HasInstance)
                 {
                     MetaProgressionManager.Instance.AddSoulCoins(5);
+                    ShowCheatToast($"[CHEAT] +5 Soul Coins (Total: {MetaProgressionManager.Instance.SoulCoins})");
                     Debug.Log("[DEBUG CHEAT] 'C' pressed: Granted 5 Soul Coins!");
                 }
             }
 
-            // 'J': Trigger Player Death (Jumpscare)
+            // 'J': Trigger Jumpscare from the animatronic on the currently faced side (Left=Erle, Center=Tyler, Right=Orville, Rear=Sandy)
             if (keyboard.jKey.wasPressedThisFrame)
             {
-                Debug.Log("[DEBUG CHEAT] 'J' pressed: Triggering jumpscare kill!");
-                GameEvents.TriggerJumpscare("tyler");
-                GameEvents.TriggerPlayerDied("tyler");
+                if (GameFlowManager.HasInstance && GameFlowManager.Instance.CurrentState == GameState.NightActive)
+                {
+                    string killerId = "tyler";
+                    if (BossController.HasInstance && BossController.Instance.IsBossActive)
+                    {
+                        killerId = "boss";
+                    }
+                    else if (Tylerland.Office.PlayerViewController.HasInstance)
+                    {
+                        switch (Tylerland.Office.PlayerViewController.Instance.CurrentDirection)
+                        {
+                            case Tylerland.Office.OfficeViewDirection.Left:   killerId = "erle"; break;
+                            case Tylerland.Office.OfficeViewDirection.Center: killerId = "tyler"; break;
+                            case Tylerland.Office.OfficeViewDirection.Right:  killerId = "orville"; break;
+                            case Tylerland.Office.OfficeViewDirection.Back:   killerId = "sandy"; break;
+                        }
+                    }
+                    Debug.Log($"[DEBUG CHEAT] 'J' pressed: Triggering jumpscare from faced side ({killerId})!");
+                    GameEvents.TriggerJumpscare(killerId);
+                }
             }
 
-            // 'R': Force Run Reset
-            if (keyboard.rKey.wasPressedThisFrame)
+            // 'F9': Force Run Reset (moved off 'R' so 'R' works for GDD N02 Late Repair Kit!)
+            if (keyboard.f9Key.wasPressedThisFrame)
             {
-                Debug.Log("[DEBUG CHEAT] 'R' pressed: Triggering full run reset!");
+                Debug.Log("[DEBUG CHEAT] 'F9' pressed: Triggering full run reset!");
+                ShowCheatToast("[CHEAT] Full Run Reset!");
                 GameEvents.TriggerRunReset();
             }
-
-            // Pause toggling (ESC / P) is now handled cleanly by Tylerland.UI.PauseMenuUI.
         }
 
         private void OnGUI()
         {
+            // Always show brief cheat confirmation toast even when debug overlay is hidden in builds
+            if (_cheatToastTimer > 0f && !string.IsNullOrEmpty(_cheatToastMessage))
+            {
+                if (_toastStyle == null)
+                {
+                    _toastStyle = new GUIStyle(GUI.skin.box)
+                    {
+                        fontSize = 16,
+                        fontStyle = FontStyle.Bold,
+                        alignment = TextAnchor.MiddleCenter
+                    };
+                    _toastStyle.normal.textColor = new Color(0.45f, 1f, 0.72f);
+                }
+                float w = 440f;
+                GUI.Box(new Rect((Screen.width - w) * 0.5f, 18f, w, 34f), _cheatToastMessage, _toastStyle);
+            }
+
             if (!_showOverlay) return;
 
             // Semi-transparent debug box
@@ -140,8 +208,10 @@ namespace Tylerland.Core
                             ? $"CAM {unit.CurrentCameraRoomIndex + 1:00} (Passive Observer)"
                             : $"CAM {unit.CurrentCameraRoomIndex + 1:00} (Stg {unit.CurrentStage + 1}/{unit.MaxStage})");
 
-                    string formStr = unit.IsNightmare ? "<color=#ff3366>NIGHTMARE</color>" : "Normal";
-                    if (!string.IsNullOrEmpty(unit.AnimatronicId) && unit.AnimatronicId.ToLowerInvariant().Contains("erle") && unit.IsNightmare)
+                    string formStr = unit.IsNightmare
+                        ? "<color=#ff3366>NIGHTMARE</color>"
+                        : (unit.IsShattered ? "<color=#ffaa33>SHATTERED</color>" : "Normal");
+                    if (unit.AnimatronicId.IndexOf("erle", System.StringComparison.OrdinalIgnoreCase) >= 0 && unit.IsNightmare)
                     {
                         formStr += unit.IsBadCopMode ? " (BadCop)" : " (GoodCop)";
                     }
@@ -151,7 +221,7 @@ namespace Tylerland.Core
             }
 
             GUILayout.Space(6);
-            GUILayout.Label("<color=cyan><b>Letter Cheats:</b>\n[T] Step Animatronics +1 Stage | [B] Summon to Faced Door\n[G] Unlock All 4 Weapons       | [Q] Fire Special Weapon\n[N] Win Night (6 AM)          | [J] Test Jumpscare\n[M] +$100  [C] +5 Coins        | [R] Reset  [P] Pause</color>");
+            GUILayout.Label("<color=cyan><b>Cheats (Editor & Build):</b>\n[N] Jump to 6:00 AM (Finish)  | [K] Skip +1 Hour\n[T] Advance Phase +1 Stage    | [B] Summon Faced to Hallway\n[Y] Summon ALL 4 to Hallways  | [G] Unlock All 4 Weapons\n[M] +$100  [C] +5 Coins       | [J] Jumpscare  [F9] Reset</color>");
 
             GUILayout.EndArea();
         }

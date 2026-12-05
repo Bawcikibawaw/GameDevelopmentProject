@@ -72,6 +72,7 @@ namespace Tylerland.Core
         protected override void Awake()
         {
             base.Awake();
+            if (IsDuplicateInstance) return;
             LoadFromDisk();
         }
 
@@ -224,11 +225,14 @@ namespace Tylerland.Core
                 _metaState.bestNightReached = night;
             }
 
-            // Award Soul Coins based on animatronic damage dealt (up to night cap)
+            // Award Soul Coins based on animatronic damage dealt THIS night (respecting EconomyConfig cap)
             if (RunManager.HasInstance)
             {
-                int damageDealt = RunManager.Instance.State.GetTotalDamageDealt();
-                int coins = Mathf.Min(damageDealt, 3); // 3 cap per night
+                int damageDealt = RunManager.Instance.State.damageDealtThisNight;
+                var eco = RunManager.Instance.Economy;
+                int perLevel = eco != null ? eco.soulCoinsPerDamageLevel : 1;
+                int nightCap = eco != null ? eco.soulCoinNightCap : 3;
+                int coins = Mathf.Min(damageDealt * perLevel, nightCap);
                 if (coins > 0)
                 {
                     AddSoulCoins(coins);
@@ -262,6 +266,7 @@ namespace Tylerland.Core
         protected override void OnApplicationQuit()
         {
             base.OnApplicationQuit();
+            AudioSettingsManager.FlushPendingSave();
             SaveToDisk();
         }
         #endregion

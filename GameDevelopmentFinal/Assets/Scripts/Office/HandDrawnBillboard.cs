@@ -16,10 +16,13 @@ namespace Tylerland.Office
         [Tooltip("Flip horizontally if the raw sprite was drawn facing the opposite direction")]
         [SerializeField] private bool _flipHorizontal = false;
 
+        private Camera _cachedCam;
+
         private void LateUpdate()
         {
-            var cam = Camera.main;
-            if (cam == null) return;
+            if (_cachedCam == null) _cachedCam = Camera.main;
+            if (_cachedCam == null) return;
+            var cam = _cachedCam;
 
             if (_lockYOnly)
             {

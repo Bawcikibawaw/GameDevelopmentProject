@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7c41f9e6d204a5381e7f2a9034b6c11, type: 3}
+  m_Name: ShopUIArtConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Tylerland.Config.ShopUIArtConfig
+  nightEndClipboard: {fileID: 21300000, guid: 6ee181ea1db73ba429d8427273f33b1e, type: 3}
+  nightEndPaycheckPaper: {fileID: 1639472972, guid: f02fee0dd1b4ec848afdebeae44940eb, type: 3}
+  nightEndForecastPaper: {fileID: 1639472972, guid: 17d765d56d67805428377522639870d9, type: 3}
+  nightEndRoutePaper: {fileID: 21300000, guid: c29cfe9fb87568e45a19f6329374fed6, type: 3}
+  normalShopBackground: {fileID: 21300000, guid: 955dbf63939530947bbfc49fae6c6635, type: 3}
+  normalShopForeground: {fileID: 21300000, guid: 7509bb00f174ba2419a63c3d254eb840, type: 3}
+  normalShopKeeper: {fileID: 21300000, guid: a93f48a131dd43041a4ad8c3bd6a1952, type: 3}
+  normalShopSign: {fileID: 21300000, guid: 98f1064c2d3a0644883ef03a7adb70ce, type: 3}
+  normalShopTipsJar: {fileID: 21300000, guid: ec7da97eb058ac64693026ee119adcd0, type: 3}
+  soulShopBackground: {fileID: 21300000, guid: 10917f953acb7ff47a4f1a60e41e115b, type: 3}
+  soulShopForeground: {fileID: 21300000, guid: 9a12292aedcaad743a64b43e0a682d1d, type: 3}
+  shopButtonTan: {fileID: -670055008, guid: a369d2e26aafe0f41a51775d21953649, type: 3}
+  shopButtonLavender: {fileID: 331695900, guid: a369d2e26aafe0f41a51775d21953649, type: 3}
+  shopButtonSoulDiamond: {fileID: 1003552549, guid: a369d2e26aafe0f41a51775d21953649, type: 3}

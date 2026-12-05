@@ -13,6 +13,7 @@ namespace Tylerland.Animatronics
     /// </summary>
     public class SnakeCameraManipulator : Singleton<SnakeCameraManipulator>
     {
+        protected override bool PersistAcrossScenes => false;
         [Header("Nightmare Sandy Interference Settings (GDD §4.4.4)")]
         [Tooltip("Maximum camera static noise boost when Nightmare Sandy approaches the Rear Door")]
         [Range(0f, 0.85f)]
@@ -30,6 +31,8 @@ namespace Tylerland.Animatronics
         [SerializeField] private float _spoofTimer = 0f;
         [SerializeField] private float _attemptTimer = 0f;
 
+        private AnimatronicUnit _cachedSandy;
+
         public bool IsFeedCurrentlySpoofed => _isFeedCurrentlySpoofed;
         public int SpoofedCameraIndex => _spoofedCameraIndex;
 
@@ -37,6 +40,8 @@ namespace Tylerland.Animatronics
         {
             GameEvents.OnAnimatronicStageChanged += HandleAnimatronicStageChanged;
             GameEvents.OnNightStarted += HandleNightStarted;
+            GameEvents.OnRunReset += HandleRunReset;
+            GameEvents.OnPlayerDied += HandlePlayerDied;
         }
 
         protected override void OnDestroy()
@@ -44,9 +49,35 @@ namespace Tylerland.Animatronics
             base.OnDestroy();
             GameEvents.OnAnimatronicStageChanged -= HandleAnimatronicStageChanged;
             GameEvents.OnNightStarted -= HandleNightStarted;
+            GameEvents.OnRunReset -= HandleRunReset;
+            GameEvents.OnPlayerDied -= HandlePlayerDied;
+        }
+
+        private AnimatronicUnit GetSandy()
+        {
+            if (_cachedSandy == null && AnimatronicManager.HasInstance)
+            {
+                _cachedSandy = AnimatronicManager.Instance.GetAnimatronic("sandy");
+            }
+            return _cachedSandy;
         }
 
         private void HandleNightStarted(int night)
+        {
+            ResetInterference();
+        }
+
+        private void HandleRunReset()
+        {
+            ResetInterference();
+        }
+
+        private void HandlePlayerDied(string killer)
+        {
+            ResetInterference();
+        }
+
+        private void ResetInterference()
         {
             ClearSpoof();
             if (CameraMonitorSystem.HasInstance)
@@ -58,14 +89,14 @@ namespace Tylerland.Animatronics
         private void HandleAnimatronicStageChanged(string animatronicId, int oldStage, int newStage)
         {
             if (string.IsNullOrEmpty(animatronicId)) return;
-            string lower = animatronicId.ToLower();
-            if (!lower.Contains("sandy") && !lower.Contains("snake")) return;
+            if (!animatronicId.Equals("sandy", System.StringComparison.OrdinalIgnoreCase)
+                && !animatronicId.Equals("snake", System.StringComparison.OrdinalIgnoreCase))
+                return;
 
-            if (!AnimatronicManager.HasInstance) return;
-            var sandy = AnimatronicManager.Instance.GetAnimatronic("sandy") ?? AnimatronicManager.Instance.GetAnimatronic("snake");
+            var sandy = GetSandy();
             if (sandy == null) return;
 
-            // GDD §4.4.2: Normal Sandy does NOT falsify or distort camera feeds!
+            // GDD §4.4.2: Normal and Shattered Sandy do NOT falsify or distort camera feeds; only Nightmare Sandy does!
             if (!sandy.IsNightmare)
             {
                 if (CameraMonitorSystem.HasInstance)
@@ -76,7 +107,12 @@ namespace Tylerland.Animatronics
             }
 
             float progress = sandy.MaxStage > 0 ? Mathf.Clamp01((float)newStage / sandy.MaxStage) : 0f;
-            float filterMult = (RunManager.HasInstance && RunManager.Instance.HasUpgrade("SIGNAL_FILTER")) ? 0.5f : 1.0f;
+            float reduction = 0f;
+            if (RunManager.HasInstance && Tylerland.Config.ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, Tylerland.Config.ShopItemFamily.N01_StaticFilter, out float n01, out _))
+                reduction += n01;
+            if (MetaProgressionManager.HasInstance && Tylerland.Config.ShopCatalog.TryGetBestOwned(MetaProgressionManager.Instance.State.unlockedSoulItems, Tylerland.Config.ShopItemFamily.S02_CleanSignal, out float s02, out _))
+                reduction += s02;
+            float filterMult = Mathf.Clamp(1f - reduction, 0.25f, 1.0f);
 
             float boost = progress * _maxStaticBoost * filterMult;
             if (CameraMonitorSystem.HasInstance)
@@ -100,8 +136,7 @@ namespace Tylerland.Animatronics
                 return;
             }
 
-            if (!AnimatronicManager.HasInstance) return;
-            var sandy = AnimatronicManager.Instance.GetAnimatronic("sandy") ?? AnimatronicManager.Instance.GetAnimatronic("snake");
+            var sandy = GetSandy();
 
             // Only Nightmare Sandy fabricates false camera evidence (§4.4.4)
             if (sandy == null || !sandy.IsNightmare || sandy.EffectiveAILevel <= 0 || sandy.CurrentStage < 1) return;

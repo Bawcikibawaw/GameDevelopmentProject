@@ -38,9 +38,24 @@ namespace Tylerland.Office
         private Vector3 _originalLocalPos;
         private bool _isPressedAnimRunning = false;
         private Camera _mainCam;
+        private DoorController _cachedDoor;
+        private int _lastPressFrame = -1;
+        private int _lastVisualStateKey = int.MinValue;
 
         public int DoorIndex => _doorIndex;
         public bool IsLightButton => _isLightButton;
+
+        public void SetButtonVisible(bool visible)
+        {
+            if (_buttonRenderer != null && _buttonRenderer.enabled != visible)
+            {
+                _buttonRenderer.enabled = visible;
+            }
+            if (_boxCollider != null && _boxCollider.enabled != visible)
+            {
+                _boxCollider.enabled = visible;
+            }
+        }
 
         public void Setup(int doorIndex, bool isLightButton, SpriteRenderer renderer = null)
         {
@@ -135,7 +150,7 @@ namespace Tylerland.Office
 
         private void OnMouseDown()
         {
-            // Unity standard click callback as robust fallback
+            // Unity standard click callback as fallback (deduplicated against HandleDirectRaycastInput)
             bool isMonitorBlocking = CameraMonitorSystem.HasInstance && CameraMonitorSystem.Instance.AnimProgress > 0.40f;
             if (isMonitorBlocking) return;
 
@@ -144,8 +159,30 @@ namespace Tylerland.Office
 
         public void TriggerPress()
         {
+            // Prevent double-firing when both InputSystem raycast and OnMouseDown trigger on the same click
+            if (_lastPressFrame == Time.frameCount) return;
+            _lastPressFrame = Time.frameCount;
+
             if (!GameStateRules.IsGameplayActive(GameFlowManager.HasInstance ? GameFlowManager.Instance.CurrentState : GameState.NightActive))
                 return;
+            if (Time.timeScale <= 0f) return;
+
+            // Only press physical door/light buttons when actually standing inside that Dark Room station;
+            // clicking from the Central Office walks the guard into the faced Dark Room instead.
+            if (PlayerViewController.HasInstance)
+            {
+                var pvc = PlayerViewController.Instance;
+                if (pvc.IsMaskEquipped || pvc.IsMovingStation || pvc.IsRotating) return;
+                if (!pvc.IsAtStation(_doorIndex))
+                {
+                    if (pvc.IsAtCentralOffice && (int)pvc.CurrentDirection == _doorIndex)
+                    {
+                        pvc.MoveToFacedStation();
+                    }
+                    return;
+                }
+            }
+
             if (_isLightButton)
             {
                 if (DoorSystemManager.HasInstance)
@@ -154,8 +191,7 @@ namespace Tylerland.Office
                 }
                 else
                 {
-                    var door = FindDoorByIndex(_doorIndex);
-                    door?.ToggleLight();
+                    GetDoorCached()?.ToggleLight();
                 }
             }
             else
@@ -166,10 +202,11 @@ namespace Tylerland.Office
                 }
                 else
                 {
-                    var door = FindDoorByIndex(_doorIndex);
-                    door?.ToggleDoor();
+                    GetDoorCached()?.ToggleDoor();
                 }
             }
+
+            UpdateVisuals(false);
 
             if (!_isPressedAnimRunning && gameObject.activeInHierarchy)
             {
@@ -196,18 +233,25 @@ namespace Tylerland.Office
             if (_buttonRenderer == null) return;
             if (_boxCollider == null) _boxCollider = GetComponent<BoxCollider>();
 
-            var door = Application.isPlaying && DoorSystemManager.HasInstance
-                ? DoorSystemManager.Instance.GetDoor(_doorIndex)
-                : FindDoorByIndex(_doorIndex);
-
+            var door = GetDoorCached();
             bool hasCustomSprite = _customDefaultSprite != null;
+
+            bool isLightOn = _isLightButton && door != null && door.IsLightOn;
+            bool isClosed = !_isLightButton && door != null && door.IsClosed;
+            bool isBrokenOrLocked = !_isLightButton && door != null && door.IsBroken;
+
+            // Fast-path skip when state has not changed and no pulsing animation is needed
+            int stateKey = (hasCustomSprite ? 8 : 0) | (isLightOn ? 4 : 0) | (isClosed ? 2 : 0) | (isBrokenOrLocked ? 1 : 0);
+            if (!force && !isBrokenOrLocked && stateKey == _lastVisualStateKey)
+            {
+                return;
+            }
+            _lastVisualStateKey = stateKey;
+
             Sprite prevSprite = _buttonRenderer.sprite;
 
             if (_isLightButton)
             {
-                // WHITE/GRAY BUTTON FOR LIGHT (top button)
-                bool isLightOn = door != null && door.IsLightOn;
-
                 if (hasCustomSprite)
                 {
                     _buttonRenderer.sprite = (isLightOn && _customActiveSprite != null) ? _customActiveSprite : _customDefaultSprite;
@@ -225,10 +269,6 @@ namespace Tylerland.Office
             }
             else
             {
-                // RED BUTTON FOR DOOR (bottom button)
-                bool isClosed = door != null && door.IsClosed;
-                bool isBrokenOrLocked = door != null && (door.IsBroken || door.IsLockedOut);
-
                 if (hasCustomSprite)
                 {
                     _buttonRenderer.sprite = (isClosed && _customActiveSprite != null) ? _customActiveSprite : _customDefaultSprite;
@@ -284,14 +324,25 @@ namespace Tylerland.Office
             }
         }
 
-        private DoorController FindDoorByIndex(int index)
+        private DoorController GetDoorCached()
         {
-            var doors = FindObjectsByType<DoorController>(FindObjectsSortMode.None);
-            for (int i = 0; i < doors.Length; i++)
+            if (Application.isPlaying && DoorSystemManager.HasInstance)
             {
-                if (doors[i].DoorIndex == index) return doors[i];
+                return DoorSystemManager.Instance.GetDoor(_doorIndex);
             }
-            return null;
+            if (_cachedDoor == null || _cachedDoor.DoorIndex != _doorIndex)
+            {
+                var doors = FindObjectsByType<DoorController>(FindObjectsSortMode.None);
+                for (int i = 0; i < doors.Length; i++)
+                {
+                    if (doors[i].DoorIndex == _doorIndex)
+                    {
+                        _cachedDoor = doors[i];
+                        break;
+                    }
+                }
+            }
+            return _cachedDoor;
         }
     }
 }

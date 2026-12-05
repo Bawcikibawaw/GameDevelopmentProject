@@ -25,6 +25,7 @@ namespace Tylerland.Animatronics
         [SerializeField] private int _effectiveAILevel = 0;
         [SerializeField] private int _currentStage = 0;
         [SerializeField] private int _damageLevel = 0;
+        [SerializeField] private bool _isShattered = false;
         [SerializeField] private bool _isNightmare = false;
         [SerializeField] private bool _isPassiveObserver = false;
         [SerializeField] private bool _preventAttacksRestOfNight = false;
@@ -32,6 +33,14 @@ namespace Tylerland.Animatronics
         [SerializeField] private bool _isAtDoorBlindspot = false;
         [SerializeField] private bool _isStalledByCamera = false;
         [SerializeField] private int _dynamicDoorOverride = -1;
+
+        private static readonly string[] TylerTaunts =
+        {
+            "\"You dare look upon a king?\"",
+            "\"Stay at your desk, little guard.\"",
+            "\"Your center door won't save you forever!\"",
+            "\"BOW BEFORE TYLER!\" *HEAVY METALLIC FOOTSTEPS*"
+        };
 
         [Header("Character-Specific GDD States (Read Only)")]
         [Tooltip("Tyler Nightmare (§4.2.5): True when Nightmare Tyler has destroyed his room camera (CAM 02)")]
@@ -41,18 +50,26 @@ namespace Tylerland.Animatronics
         [SerializeField] private bool _wasWatchedLastFrame = false;
         [SerializeField] private float _orvilleUnattendedTimer = 0f;
         [SerializeField] private bool _orvilleRetreatedAt30s = false;
+        private float _orvilleNightmareWatchTimer = 0f;
+        private float _orvilleNightmareCooldown = 0f;
+        private const float OrvilleNightmareWatchDelay = 1.0f;
 
         [Tooltip("Sandy Nightmare (§4.4.4): Tracks whether Nightmare Sandy has left a shed decoy shell in CAM 04")]
         [SerializeField] private bool _hasActiveDecoyShell = false;
         [SerializeField] private int _decoyStageIndex = 1;
+        private float _visibleTracesTimer = 0f;
+        private float _visibleTracesRevealRemaining = 0f;
 
         [Tooltip("Erle (§4.5.3 - §4.5.6): Identity scanner cooldown & Nightmare Good Cop / Bad Cop mode")]
         [SerializeField] private bool _isBadCopMode = false;
         [SerializeField] private float _erleModeSwitchTimer = 18f;
         [SerializeField] private float _erleScanCooldownTimer = 0f;
+        private bool _erleFalseAuthorityUsedThisNight = false;
+        private float _erleGraceTimer = 0f;
         [SerializeField] private string _statusCallout = "";
 
         private AudioSource _audioSource;
+        private AudioSource _sandyHissLoopSource;
 
         public AnimatronicConfig Config => _config;
         public string AnimatronicId => _config != null ? _config.animatronicId : "unknown";
@@ -74,7 +91,9 @@ namespace Tylerland.Animatronics
         }
 
         public int DamageLevel => _damageLevel;
+        public bool IsShattered => _isShattered;
         public bool IsNightmare => _isNightmare;
+        public bool IsDamagedForm => _isShattered || _isNightmare;
         public bool IsPassiveObserver => _isPassiveObserver;
         public bool IsPassiveObserverOnly => _isPassiveObserver;
         public bool IsTemporarilyNeutralizedTonight => _preventAttacksRestOfNight;
@@ -84,6 +103,7 @@ namespace Tylerland.Animatronics
         public bool HasActiveDecoyShell => _hasActiveDecoyShell;
         public int DecoyStageIndex => _decoyStageIndex;
         public int DecoyShellStage => _decoyStageIndex;
+        public bool IsNightmareSilhouetteRevealed => _visibleTracesRevealRemaining > 0f;
         public bool IsBadCopMode => _isBadCopMode;
         public string StatusCallout => _statusCallout;
         public string LastVoiceLine => _statusCallout;
@@ -112,11 +132,14 @@ namespace Tylerland.Animatronics
         private void OnEnable()
         {
             GameEvents.OnDoorClosed += HandleDoorClosed;
+            GameEvents.OnDoorOpened += HandleDoorOpened;
         }
 
         private void OnDisable()
         {
+            StopSandyNightmareHissLoop();
             GameEvents.OnDoorClosed -= HandleDoorClosed;
+            GameEvents.OnDoorOpened -= HandleDoorOpened;
         }
 
         /// <summary>
@@ -124,6 +147,7 @@ namespace Tylerland.Animatronics
         /// </summary>
         public void Initialize(AnimatronicConfig config, int startingAILevel, int currentNight = 1)
         {
+            StopSandyNightmareHissLoop();
             _config = config;
             _currentNight = Mathf.Max(1, currentNight);
             _baseAILevel = Mathf.Clamp(startingAILevel, 0, 20);
@@ -135,16 +159,22 @@ namespace Tylerland.Animatronics
             _wasWatchedLastFrame = false;
             _orvilleUnattendedTimer = 0f;
             _orvilleRetreatedAt30s = false;
+            _orvilleNightmareWatchTimer = 0f;
+            _orvilleNightmareCooldown = 0f;
             _hasActiveDecoyShell = false;
+            _visibleTracesTimer = 0f;
+            _visibleTracesRevealRemaining = 0f;
             _isBadCopMode = false;
             _erleModeSwitchTimer = 18f;
             _erleScanCooldownTimer = 0f;
+            _erleFalseAuthorityUsedThisNight = false;
+            _erleGraceTimer = 0f;
             _statusCallout = "";
 
             RefreshDamageAndNightmareState();
 
-            // GDD §4.1 & §4.2.2: Tyler is passive Nights 1-3 UNLESS permanently enraged into Nightmare Mode!
-            if (_config != null && _config.passiveObserverBeforeActiveNight && currentNight < _config.activeFromNight && !_isNightmare)
+            // GDD §4.1 & §4.2.2: Tyler is passive Nights 1-3 UNLESS Shattered/Nightmare!
+            if (_config != null && _config.passiveObserverBeforeActiveNight && currentNight < _config.activeFromNight && !_isNightmare && !_isShattered)
             {
                 _isPassiveObserver = true;
                 _baseAILevel = 0;
@@ -153,7 +183,7 @@ namespace Tylerland.Animatronics
             else
             {
                 _isPassiveObserver = false;
-                if (_isNightmare && _baseAILevel <= 0)
+                if ((_isNightmare || _isShattered) && _baseAILevel <= 0)
                 {
                     _baseAILevel = 2;
                 }
@@ -174,28 +204,20 @@ namespace Tylerland.Animatronics
         {
             if (RunManager.HasInstance && _config != null)
             {
-                _damageLevel = RunManager.Instance.State.GetAnimatronicDamage(_config.animatronicId);
-                _isNightmare = RunManager.Instance.State.IsNightmareState(_config.animatronicId);
+                var st = RunManager.Instance.State;
+                _damageLevel = st.GetAnimatronicDamage(_config.animatronicId);
+                _isShattered = st.IsShatteredState(_config.animatronicId, _currentNight);
+                _isNightmare = st.IsNightmareState(_config.animatronicId, _currentNight);
             }
             else
             {
                 _damageLevel = 0;
+                _isShattered = false;
                 _isNightmare = false;
             }
 
-            // GDD §4.2.5: Nightmare Tyler destroys his own camera!
-            if (_config != null && _config.cameraBehavior == CameraStallBehavior.TylerDestroysCameraInNightmare)
-            {
-                _isCameraDestroyed = _isNightmare;
-                if (_isCameraDestroyed)
-                {
-                    _statusCallout = "NIGHTMARE: Camera Destroyed (Track by Sound!)";
-                }
-            }
-            else
-            {
-                _isCameraDestroyed = false;
-            }
+            // 30 Nov GDD (p. 25): Nightmare Tyler uses the Obedience Two-Command System instead of destroying CAM 02.
+            _isCameraDestroyed = false;
         }
 
         /// <summary>
@@ -204,59 +226,59 @@ namespace Tylerland.Animatronics
         public void RefreshDamageState() => RefreshDamageAndNightmareState();
 
         /// <summary>
-        /// GDD §4.1.2 & §4.2.4: Called when hit by this character's counter-weapon at the doorway.
-        /// Executes the dual reaction rule:
-        /// 1. Form Change: Increases DamageLevel, triggers Nightmare appearance / damaged sprites / crack overlays.
-        /// 2. Location Change: Immediately relocates away from the doorway back into its room retreat anchor stage!
+        /// GDD §2.3 & §4.1.3: Called when hit by this character's counter-weapon at the doorway.
+        /// Interrupts the current attack, immediately shifts into the more aggressive Shattered state
+        /// for the rest of this night (does NOT disable the character or activate Nightmare gimmicks yet),
+        /// and schedules Nightmare transformation for the following night.
         /// </summary>
         public void OnHitBySpecialWeapon()
         {
             RefreshDamageAndNightmareState();
 
-            // GDD §4.2.4: Shotgun hit on Tyler breaks part of his head, interrupts his attack, and prevents another Tyler attack that night!
-            if (_config != null && _config.cameraBehavior == CameraStallBehavior.TylerDestroysCameraInNightmare)
+            if (_config != null)
             {
-                _preventAttacksRestOfNight = true;
-                _statusCallout = "NIGHTMARE TRIGGERED (Damaged Form + Relocated back to room; CAM 02 Destroyed!)";
-            }
-            else if (_config != null && _config.cameraBehavior == CameraStallBehavior.ErleScannerAndGoodBadCop)
-            {
-                _isBadCopMode = false;
-                _statusCallout = "NIGHTMARE: Good Cop ('Howdy, partner!') - Relocated to Room Anchor 1";
-            }
-            else if (_config != null && _config.cameraBehavior == CameraStallBehavior.OrvilleProbabilisticAndReversal)
-            {
-                _orvilleUnattendedTimer = 0f;
-                _orvilleRetreatedAt30s = false;
-                _statusCallout = "NIGHTMARE: Watching CAM 03 Advances Him! - Relocated to Room Anchor 1";
-            }
-            else if (_config != null && _config.cameraBehavior == CameraStallBehavior.SandyNightmareDecoys)
-            {
-                _statusCallout = "NIGHTMARE: 5 Stages + Decoy Shells (8s Door Window) - Relocated to Room Anchor 1";
+                switch (_config.cameraBehavior)
+                {
+                    case CameraStallBehavior.TylerDestroysCameraInNightmare:
+                        _statusCallout = "SHATTERED: Head Casing Damaged — Attacks More Aggressively! (Nightmare Next Night)";
+                        break;
+                    case CameraStallBehavior.ErleScannerAndGoodBadCop:
+                        _isBadCopMode = false;
+                        _statusCallout = "SHATTERED: Wings Scorched — Attacks More Aggressively! (Nightmare Next Night)";
+                        break;
+                    case CameraStallBehavior.OrvilleProbabilisticAndReversal:
+                        _orvilleUnattendedTimer = 0f;
+                        _orvilleRetreatedAt30s = false;
+                        _statusCallout = "SHATTERED: Harpoon Lodged — Attacks More Aggressively! (Nightmare Next Night)";
+                        break;
+                    case CameraStallBehavior.SandyNightmareDecoys:
+                        _statusCallout = "SHATTERED: Limbs Damaged — Attacks More Aggressively! (Nightmare Next Night)";
+                        break;
+                }
             }
 
-            Debug.Log($"[Animatronic AI] 💥 {DisplayName} DAMAGED! (1) Form Change: Damage Level {_damageLevel} (Nightmare={_isNightmare}), (2) Location Change: Relocated from Door {TargetDoorIndex + 1} back to Stage 1.");
-            ForceRetreatToStage(0);
+            Debug.Log($"[Animatronic AI] {DisplayName} HIT BY SPECIAL WEAPON! Entered SHATTERED form (Damage={_damageLevel}, Nightmare activates next night) and relocated to Phase 2.");
+            ForceRetreatToStage(Mathf.Min(1, MaxStage - 1));
         }
 
         public void RecalculateEffectiveAI(float hourBlendFactor)
         {
-            if ((_baseAILevel <= 0 && !_isNightmare) || _isPassiveObserver)
+            if ((_baseAILevel <= 0 && !_isNightmare && !_isShattered) || _isPassiveObserver)
             {
                 _effectiveAILevel = 0;
                 return;
             }
 
             int rampBonus = _config != null ? Mathf.FloorToInt(hourBlendFactor * _config.lateNightAIRamp) : 0;
-            int nightmareBonus = 0;
-            if (_isNightmare)
+            int damageFormBonus = 0;
+            if (_isNightmare || _isShattered)
             {
-                nightmareBonus = RunManager.HasInstance
+                damageFormBonus = RunManager.HasInstance
                     ? RunManager.Instance.State.GetNightmareNightBonus(AnimatronicId, _currentNight)
-                    : 4;
+                    : (_isNightmare ? 4 : 2);
             }
 
-            _effectiveAILevel = Mathf.Clamp(_baseAILevel + rampBonus + nightmareBonus, 0, 20);
+            _effectiveAILevel = Mathf.Clamp(_baseAILevel + rampBonus + damageFormBonus, 0, 20);
         }
 
         private void Update()
@@ -264,21 +286,57 @@ namespace Tylerland.Animatronics
             if (_config == null) return;
 
             var flowState = GameFlowManager.HasInstance ? GameFlowManager.Instance.CurrentState : GameState.NightActive;
-            if (!GameStateRules.IsGameplayActive(flowState) || Time.timeScale <= 0f) return;
+            if (!GameStateRules.IsGameplayActive(flowState) || Time.timeScale <= 0f)
+            {
+                StopSandyNightmareHissLoop();
+                return;
+            }
+            if (QteSystem.HasInstance && QteSystem.Instance.IsQteActive)
+            {
+                StopSandyNightmareHissLoop();
+                return;
+            }
 
             // Passive observer (Tyler on Nights 1-3) or neutralized for the rest of tonight
-            if (_isPassiveObserver || _preventAttacksRestOfNight || _effectiveAILevel <= 0) return;
+            if (_isPassiveObserver || _preventAttacksRestOfNight || _effectiveAILevel <= 0)
+            {
+                StopSandyNightmareHissLoop();
+                return;
+            }
+
+            // GDD N13 Long Sleep: Delays Normal Tyler's activation by +0.25h..+2.0h in-game hours
+            if (_config.cameraBehavior == CameraStallBehavior.TylerDestroysCameraInNightmare && !_isNightmare && !_isShattered)
+            {
+                if (RunManager.HasInstance && NightClock.HasInstance
+                    && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N13_LongSleep, out float sleepHours, out _)
+                    && NightClock.Instance.CurrentHourProgress < sleepHours)
+                {
+                    _statusCallout = $"Long Sleep active (Wakes at {sleepHours:0.##}h)";
+                    return;
+                }
+            }
+
+            // GDD N08 Visible Traces + Nightmare Sandy Continuous Final-Phase Door Hiss
+            if (_config.cameraBehavior == CameraStallBehavior.SandyNightmareDecoys && _isNightmare)
+            {
+                UpdateSandyVisibleTraces();
+                UpdateSandyNightmareDoorHissLoop();
+            }
+            else
+            {
+                StopSandyNightmareHissLoop();
+            }
 
             // When already at the doorway blindspot, AttackResolver handles the countdown
             if (_isAtDoorBlindspot) return;
 
-            // 1. Handle Orville the Orca camera observation & Nightmare 30s/60s unattended timers (§4.3.2 & §4.3.4)
+            // 1. Handle Orville the Orca camera observation & Nightmare unattended timers (§4.3.2 & §4.3.4)
             if (_config.cameraBehavior == CameraStallBehavior.OrvilleProbabilisticAndReversal)
             {
                 UpdateOrvilleCameraMechanics();
             }
 
-            // 2. Handle Erle the Eagle Identity Scanner cooldown & Nightmare Good Cop / Bad Cop alternation (§4.5.3 - §4.5.6)
+            // 2. Handle Erle the Eagle Identity Scanner cooldown, Good/Bad Cop & N12 False Authority grace timer
             if (_config.cameraBehavior == CameraStallBehavior.ErleScannerAndGoodBadCop)
             {
                 if (!UpdateErleMechanics()) return; // In scanner cooldown
@@ -296,53 +354,111 @@ namespace Tylerland.Animatronics
             }
         }
 
+        private void UpdateSandyVisibleTraces()
+        {
+            if (_visibleTracesRevealRemaining > 0f)
+            {
+                _visibleTracesRevealRemaining -= Time.deltaTime;
+            }
+
+            if (RunManager.HasInstance
+                && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N08_VisibleTraces, out float interval, out _))
+            {
+                _visibleTracesTimer += Time.deltaTime;
+                if (_visibleTracesTimer >= interval)
+                {
+                    _visibleTracesTimer = 0f;
+                    _visibleTracesRevealRemaining = 3.0f;
+                    _statusCallout = $"VISIBLE TRACES: Real Nightmare Sandy revealed at Stage {_currentStage + 1}/{MaxStage}!";
+                }
+            }
+        }
+
         #region Character-Specific GDD Mechanics (Orville, Erle, Sandy, Tyler)
         private void UpdateOrvilleCameraMechanics()
         {
+            if (_orvilleNightmareCooldown > 0f)
+            {
+                _orvilleNightmareCooldown = Mathf.Max(0f, _orvilleNightmareCooldown - Time.deltaTime);
+            }
+
             bool isCurrentlyWatched = CameraMonitorSystem.HasInstance
                 && CameraMonitorSystem.Instance.IsMonitorRaised
                 && CameraMonitorSystem.Instance.CurrentCameraIndex == CurrentCameraRoomIndex;
 
-            // Trigger immediate reaction on the frame the player opens/switches to Orville's camera (CAM 03)!
-            if (isCurrentlyWatched && !_wasWatchedLastFrame)
+            if (isCurrentlyWatched)
             {
                 _orvilleUnattendedTimer = 0f;
                 _orvilleRetreatedAt30s = false;
 
                 if (!_isNightmare)
                 {
-                    // GDD §4.3.2 Normal Camera Response: 80% chance to retreat 1 stage or 20% chance to advance 2 stages!
-                    int oldStage = _currentStage;
-                    if (UnityEngine.Random.value < 0.80f)
+                    // Trigger immediate reaction on the frame the player opens/switches to Normal Orville's camera (CAM 03)
+                    if (!_wasWatchedLastFrame)
                     {
-                        _currentStage = Mathf.Max(0, _currentStage - 1);
-                        _statusCallout = "Camera Response: Retreated 1 Stage (80%)";
-                        Debug.Log($"[Orville AI] Watched on CAM 03 (Normal): 80% roll -> Retreated from Stage {oldStage + 1} to Stage {_currentStage + 1}");
+                        // GDD p.21 Normal Camera Response + N09 Camera Shyness (82%..90% early-stage retreat probability)
+                        int oldStage = _currentStage;
+                        float earlyRetreat = 0.80f;
+                        if (RunManager.HasInstance
+                            && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N09_CameraShyness, out float n09Prob, out _))
+                        {
+                            earlyRetreat = n09Prob;
+                        }
+
+                        bool isLateStage = MaxStage > 1 && _currentStage >= (MaxStage / 2);
+                        float retreatChance = isLateStage ? 0.20f : earlyRetreat;
+
+                        if (UnityEngine.Random.value < retreatChance)
+                        {
+                            _currentStage = Mathf.Max(0, _currentStage - 1);
+                            _statusCallout = $"Camera Response: Retreated 1 Stage ({Mathf.RoundToInt(retreatChance * 100f)}%)";
+                            Debug.Log($"[Orville AI] Watched on CAM 03 (Normal): Retreated from Stage {oldStage + 1} to Stage {_currentStage + 1}");
+                        }
+                        else
+                        {
+                            int next = Mathf.Min(MaxStage - 1, _currentStage + 2);
+                            _currentStage = next;
+                            _statusCallout = $"Camera Response: Surged +2 Stages! ({Mathf.RoundToInt((1f - retreatChance) * 100f)}%)";
+                            Debug.Log($"[Orville AI] Watched on CAM 03 (Normal): Advanced +2 to Stage {_currentStage + 1}/{MaxStage}!");
+                        }
+                        GameEvents.TriggerAnimatronicStageChanged(AnimatronicId, oldStage, _currentStage);
                     }
-                    else
-                    {
-                        int next = Mathf.Min(MaxStage - 1, _currentStage + 2);
-                        _currentStage = next;
-                        _statusCallout = "Camera Response: Surged +2 Stages! (20%)";
-                        Debug.Log($"[Orville AI] Watched on CAM 03 (Normal): 20% roll -> Advanced +2 to Stage {_currentStage + 1}/{MaxStage}!");
-                    }
-                    GameEvents.TriggerAnimatronicStageChanged(AnimatronicId, oldStage, _currentStage);
                 }
                 else
                 {
-                    // GDD §4.3.4 Nightmare Reversal: Checking his camera now moves him 1 stage forward!
-                    _statusCallout = "NIGHTMARE REVERSAL: Watching CAM 03 Moved Him Forward!";
-                    Debug.LogWarning("[Nightmare Orville] Player checked CAM 03 -> Nightmare Reversal moved Orville 1 stage forward!");
-                    AdvanceStage();
+                    // GDD §4.3.4 Nightmare Reversal with 1.0s delay/cooldown so Nightmare Orville never spam-smashes on camera
+                    if (_orvilleNightmareCooldown <= 0f)
+                    {
+                        _orvilleNightmareWatchTimer += Time.deltaTime;
+                        if (_orvilleNightmareWatchTimer >= OrvilleNightmareWatchDelay)
+                        {
+                            _orvilleNightmareWatchTimer = 0f;
+                            _orvilleNightmareCooldown = OrvilleNightmareWatchDelay;
+                            _statusCallout = "NIGHTMARE REVERSAL: Watching CAM 03 Moved Him Forward!";
+                            Debug.LogWarning("[Nightmare Orville] Watched on CAM 03 for 1.0s -> Nightmare Reversal moved Orville 1 stage forward!");
+                            AdvanceStage();
+                        }
+                    }
                 }
+            }
+            else
+            {
+                _orvilleNightmareWatchTimer = 0f;
             }
 
             _wasWatchedLastFrame = isCurrentlyWatched;
 
-            // GDD §4.3.4 Nightmare Unattended Camera Timers (30s retreat / 60s automatic attack)
+            // GDD §4.3.4 Nightmare Unattended Camera Timers + N10 Delayed Attack (+5%..+25% unattended threshold)
             if (_isNightmare && !isCurrentlyWatched)
             {
                 _orvilleUnattendedTimer += Time.deltaTime;
+
+                float attackThreshold = 60f;
+                if (RunManager.HasInstance
+                    && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N10_DelayedAttack, out float n10Bonus, out _))
+                {
+                    attackThreshold *= (1f + n10Bonus);
+                }
 
                 if (_orvilleUnattendedTimer >= 30f && !_orvilleRetreatedAt30s)
                 {
@@ -355,12 +471,12 @@ namespace Tylerland.Animatronics
                         GameEvents.TriggerAnimatronicStageChanged(AnimatronicId, old, _currentStage);
                     }
                 }
-                else if (_orvilleUnattendedTimer >= 60f)
+                else if (_orvilleUnattendedTimer >= attackThreshold)
                 {
                     _orvilleUnattendedTimer = 0f;
                     _orvilleRetreatedAt30s = false;
-                    _statusCallout = "60s Unattended: AUTOMATIC NIGHTMARE ATTACK!";
-                    Debug.LogWarning("[Nightmare Orville] Left unattended for 60s -> Automatic Attack triggered!");
+                    _statusCallout = "Unattended Threshold Reached: AUTOMATIC NIGHTMARE ATTACK!";
+                    Debug.LogWarning($"[Nightmare Orville] Left unattended for {attackThreshold:F0}s -> Automatic Attack triggered!");
                     TryEnterDoorwayBlindspot(_currentStage);
                 }
             }
@@ -368,6 +484,16 @@ namespace Tylerland.Animatronics
 
         private bool UpdateErleMechanics()
         {
+            if (_erleGraceTimer > 0f)
+            {
+                _erleGraceTimer -= Time.deltaTime;
+                if (_erleGraceTimer <= 0f)
+                {
+                    // Player did not reopen the left door within N12 False Authority grace window -> trigger Bad Cop!
+                    TriggerErleBadCop();
+                }
+            }
+
             if (_erleScanCooldownTimer > 0f)
             {
                 _erleScanCooldownTimer -= Time.deltaTime;
@@ -391,24 +517,51 @@ namespace Tylerland.Animatronics
             return true;
         }
 
+        private void TriggerErleBadCop()
+        {
+            _isBadCopMode = true;
+            _erleModeSwitchTimer = 25f;
+            _statusCallout = "BROKEN AUTHORITY: Unnecessary Door Close -> BAD COP! (\"You're under arrest!\")";
+            Debug.LogWarning("[Nightmare Erle] Broken Authority triggered! Unnecessary Left Door close switched Erle to BAD COP!");
+        }
+
         /// <summary>
-        /// GDD §4.5.6 Broken Authority:
-        /// If the player closes Erle's LEFT door (Door 0) without a legitimate approaching threat,
-        /// Nightmare Erle interprets it as suspicious behavior and immediately switches from Good Cop to Bad Cop!
+        /// GDD §4.5.6 Broken Authority + N12 False Authority grace window / first-error forgiveness.
         /// </summary>
         private void HandleDoorClosed(int doorIndex)
         {
             if (_config == null || _config.cameraBehavior != CameraStallBehavior.ErleScannerAndGoodBadCop) return;
             if (!_isNightmare || doorIndex != TargetDoorIndex) return;
 
-            // Legitimate threat is when Erle is at the doorway blindspot or on the verge of leaving his room (final room stage)
             bool isLegitimateThreat = _isAtDoorBlindspot || (_currentStage >= MaxStage - 1);
             if (!isLegitimateThreat && !_isBadCopMode)
             {
-                _isBadCopMode = true;
-                _erleModeSwitchTimer = 25f;
-                _statusCallout = "BROKEN AUTHORITY: Unnecessary Door Close -> BAD COP! (\"You're under arrest!\")";
-                Debug.LogWarning("[Nightmare Erle] Broken Authority triggered! Unnecessary Left Door close switched Erle to BAD COP!");
+                // GDD N12 False Authority: grace window (0.5s..2.0s) or Tier V complete forgiveness on first error
+                if (!_erleFalseAuthorityUsedThisNight
+                    && RunManager.HasInstance
+                    && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N12_FalseAuthority, out float graceSec, out _))
+                {
+                    _erleFalseAuthorityUsedThisNight = true;
+                    if (graceSec < 0f)
+                    {
+                        _statusCallout = "FALSE AUTHORITY V: First wrongful Left Door closure FORGIVEN!";
+                        return;
+                    }
+                    _erleGraceTimer = graceSec;
+                    _statusCallout = $"FALSE AUTHORITY: Reopen Left Door within {graceSec:F1}s!";
+                    return;
+                }
+
+                TriggerErleBadCop();
+            }
+        }
+
+        private void HandleDoorOpened(int doorIndex)
+        {
+            if (_erleGraceTimer > 0f && doorIndex == TargetDoorIndex)
+            {
+                _erleGraceTimer = 0f;
+                _statusCallout = "FALSE AUTHORITY: Door reopened in time — Erle remains Good Cop!";
             }
         }
         #endregion
@@ -435,6 +588,23 @@ namespace Tylerland.Animatronics
             if (_config != null && _config.cameraBehavior == CameraStallBehavior.ErleScannerAndGoodBadCop && _isNightmare)
             {
                 interval *= _isBadCopMode ? 0.65f : 1.25f;
+            }
+
+            // GDD N05 Rusty Gears & S03 Permanent Servo Damage: reduce this animatronic's movement speed
+            float slowReduction = 0f;
+            if (RunManager.HasInstance
+                && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N05_RustyGears, out float n05, out _, AnimatronicId))
+            {
+                slowReduction += n05;
+            }
+            if (MetaProgressionManager.HasInstance
+                && ShopCatalog.TryGetBestOwned(MetaProgressionManager.Instance.State.unlockedSoulItems, ShopItemFamily.S03_PermanentServoDamage, out float s03, out _, AnimatronicId))
+            {
+                slowReduction += s03;
+            }
+            if (slowReduction > 0f)
+            {
+                interval /= Mathf.Max(0.45f, 1f - slowReduction);
             }
 
             _tickTimer = Mathf.Max(1.0f, interval + UnityEngine.Random.Range(-0.35f, 0.35f));
@@ -487,19 +657,16 @@ namespace Tylerland.Animatronics
             // GDD §4.2.2 & §4.2.5 Tyler voice taunts / sound buildup as he nears the Center Door
             if (_config != null && _config.cameraBehavior == CameraStallBehavior.TylerDestroysCameraInNightmare)
             {
-                string[] taunts =
-                {
-                    "\"You dare look upon a king?\"",
-                    "\"Stay at your desk, little guard.\"",
-                    "\"Your center door won't save you forever!\"",
-                    "\"BOW BEFORE TYLER!\" *HEAVY METALLIC FOOTSTEPS*"
-                };
-                _statusCallout = taunts[Mathf.Clamp(nextStage, 0, taunts.Length - 1)];
+                _statusCallout = TylerTaunts[Mathf.Clamp(nextStage, 0, TylerTaunts.Length - 1)];
             }
 
-            // If reaching the final stage (Doorway Attack Approach), register with AttackResolver!
+            // If reaching the final stage (Door Approach -> Iron Door Block OR Dark Intermediate Room Breach)
             if (nextStage >= MaxStage)
             {
+                if (_isNightmare && _config != null && _config.cameraBehavior == CameraStallBehavior.TylerDestroysCameraInNightmare)
+                {
+                    _statusCallout = "NIGHTMARE TYLER APPROACHES — OBEY HIS TWO COMMANDS!";
+                }
                 TryEnterDoorwayBlindspot(oldStage);
                 return;
             }
@@ -511,28 +678,146 @@ namespace Tylerland.Animatronics
             GameEvents.TriggerAnimatronicStageChanged(AnimatronicId, oldStage, _currentStage);
         }
 
-        private void TryEnterDoorwayBlindspot(int oldStage)
+        /// <summary>
+        /// Debug/Testing helper: forces this animatronic +1 stage forward (even if dormant/passive on early nights).
+        /// </summary>
+        public void ForceAdvanceStageForDebug()
+        {
+            _isPassiveObserver = false;
+            _preventAttacksRestOfNight = false;
+            if (_effectiveAILevel <= 0)
+            {
+                _baseAILevel = Mathf.Max(_baseAILevel, 4);
+                _effectiveAILevel = Mathf.Max(_effectiveAILevel, 4);
+            }
+            if (!_isAtDoorBlindspot)
+            {
+                AdvanceStage();
+            }
+        }
+
+        /// <summary>
+        /// Debug/Testing helper: immediately moves this animatronic into its office doorway blindspot (hallway),
+        /// bypassing AI level, passive observer state, and AttackResolver fairness guards.
+        /// </summary>
+        public void ForceMoveToDoorBlindspotForDebug()
+        {
+            _isPassiveObserver = false;
+            _preventAttacksRestOfNight = false;
+            if (_effectiveAILevel <= 0)
+            {
+                _baseAILevel = Mathf.Max(_baseAILevel, 6);
+                _effectiveAILevel = Mathf.Max(_effectiveAILevel, 6);
+            }
+            if (_isAtDoorBlindspot)
+            {
+                UpdateDoorway2DSprite();
+                return;
+            }
+            TryEnterDoorwayBlindspot(_currentStage, bypassFairness: true);
+        }
+
+        private bool IsBossUnit()
+        {
+            if (string.Equals(AnimatronicId, "boss", StringComparison.OrdinalIgnoreCase)) return true;
+            if (BossController.HasInstance && BossController.Instance.IsBossActive && _dynamicDoorOverride >= 0) return true;
+            return false;
+        }
+
+        private BreachDefenseKind ResolveBreachDefenseKind()
+        {
+            if (IsBossUnit() || _config == null)
+            {
+                return BreachDefenseKind.BossDoorBlockOnly;
+            }
+
+            switch (_config.cameraBehavior)
+            {
+                case CameraStallBehavior.SandyNightmareDecoys:
+                    return _isNightmare ? BreachDefenseKind.ThreeFlashlightPulses : BreachDefenseKind.MaskOnly;
+                case CameraStallBehavior.OrvilleProbabilisticAndReversal:
+                    return _isNightmare ? BreachDefenseKind.MaskNoLight : BreachDefenseKind.FlashlightHold;
+                case CameraStallBehavior.ErleScannerAndGoodBadCop:
+                    return _isNightmare ? BreachDefenseKind.ErleGoodBadCop : BreachDefenseKind.FlashlightIdentityScan;
+                case CameraStallBehavior.TylerDestroysCameraInNightmare:
+                    return _isNightmare ? BreachDefenseKind.TylerObedienceTwoCommands : BreachDefenseKind.TylerFlashThenMask;
+                default:
+                    return BreachDefenseKind.BossDoorBlockOnly;
+            }
+        }
+
+        private void TryEnterDoorwayBlindspot(int oldStage, bool bypassFairness = false)
         {
             if (!AttackResolver.HasInstance) return;
 
-            // GDD §4.6 Reaction Window Table:
-            // Normal:    Tyler=10s, Orville=20s, Sandy=20s, Erle=15s
-            // Nightmare: Tyler=10s, Orville=20s, Sandy=8s,  Erle=12s
+            bool isBoss = IsBossUnit();
+            BreachDefenseKind defenseKind = ResolveBreachDefenseKind();
+
+            // 30 Nov 2026 GDD (p. 6): Shared Door Approach Gate!
+            // If the station's iron door is CLOSED (and functional) when a regular animatronic arrives,
+            // it is immediately BLOCKED and retreats without entering the Dark Intermediate Room!
+            if (!isBoss && !bypassFairness && DoorSystemManager.HasInstance && DoorSystemManager.Instance.IsDoorBlocking(TargetDoorIndex))
+            {
+                DoorSystemManager.Instance.TryBlockAnimatronic(TargetDoorIndex, AnimatronicId);
+                AttackResolver.Instance.NotifyIronDoorBlockMessage(DisplayName, TargetDoorIndex);
+                HandleRetreatAfterResolution(wasDoorBlock: true);
+                return;
+            }
+
+            // Door was OPEN or BROKEN -> Enemy BREACHES into the Dark Intermediate Room!
             float attackWindow = _config != null
                 ? (_isNightmare ? _config.nightmareAttackWindowSeconds : _config.attackWindowSeconds)
                 : 15.0f;
 
-            // Shop Upgrade: Motion Sensor adds +0.75s warning window
-            if (RunManager.HasInstance && RunManager.Instance.HasUpgrade("MOTION_SENSOR"))
+            // Ensure generous enough attack windows for physical Hub-and-Station travel + multi-step counters
+            if (defenseKind == BreachDefenseKind.TylerFlashThenMask)
             {
-                attackWindow += 0.75f;
+                attackWindow = Mathf.Max(attackWindow, 17.0f);
+            }
+            else if (defenseKind == BreachDefenseKind.TylerObedienceTwoCommands)
+            {
+                attackWindow = Mathf.Max(attackWindow, 16.0f);
+                // 30 Nov GDD N14 Loud Hunter (Revised): Extends Nightmare Tyler's command obedience window (+1.0..+3.0s)
+                if (RunManager.HasInstance
+                    && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N14_LoudHunter, out float n14BonusSec, out _))
+                {
+                    attackWindow += n14BonusSec;
+                }
+            }
+            else if (defenseKind == BreachDefenseKind.ThreeFlashlightPulses)
+            {
+                attackWindow = Mathf.Max(attackWindow, 11.0f);
+            }
+            else if (!isBoss)
+            {
+                attackWindow = Mathf.Max(attackWindow, 12.0f);
             }
 
-            bool accepted = AttackResolver.Instance.RegisterAttackArrival(
+            if (RunManager.HasInstance && _config != null && !_isNightmare)
+            {
+                if (_config.cameraBehavior == CameraStallBehavior.SandyNightmareDecoys
+                    && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N07_LooseConnections, out float n07Win, out _))
+                {
+                    attackWindow = Mathf.Max(attackWindow, n07Win);
+                }
+                else if (_config.cameraBehavior == CameraStallBehavior.ErleScannerAndGoodBadCop
+                    && ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N11_SlowReflexes, out float n11Win, out _))
+                {
+                    attackWindow = Mathf.Max(attackWindow, n11Win);
+                }
+            }
+
+            bool accepted = AttackResolver.Instance.RegisterDarkRoomBreach(
                 AnimatronicId,
+                DisplayName,
                 TargetDoorIndex,
                 attackWindow,
-                HandleBlockedRetreat
+                defenseKind,
+                _isNightmare,
+                _isShattered,
+                _isBadCopMode,
+                HandleRetreatAfterResolution,
+                bypassFairness
             );
 
             if (!accepted)
@@ -546,44 +831,57 @@ namespace Tylerland.Animatronics
             PlayBlindspotWarningCue();
             UpdateDoorway2DSprite();
 
-            Debug.LogWarning($"[Animatronic AI] ⚠ {DisplayName} ({(_isNightmare ? "NIGHTMARE" : "Normal")}) is attacking DOOR {TargetDoorIndex + 1}! Reaction Window: {attackWindow:F0}s!");
+            Debug.LogWarning($"[Animatronic AI] ⚠ {DisplayName} ({(_isNightmare ? "NIGHTMARE" : (_isShattered ? "SHATTERED" : "Normal"))}) BREACHED Station {TargetDoorIndex + 1} Dark Room! Counter={defenseKind}, Countdown={attackWindow:F1}s");
             GameEvents.TriggerAnimatronicStageChanged(AnimatronicId, oldStage, _currentStage);
         }
 
         /// <summary>
-        /// Callback invoked by AttackResolver when the player blocks the attack with a closed door.
-        /// Applies character-specific Durability and Energy penalties from GDD Section 4!
+        /// 30 Nov 2026 GDD (p. 6): Distinct retreat destinations for Iron-Door Block vs Post-Breach Defense Success!
+        /// - Iron-Door Block: Normal -> Phase 1 (stage 0) without a roll; Shattered -> Phase 2 (stage 1) minimum.
+        /// - Post-Breach Defense Success: Uniform random roll among the character's valid LATER phases (never immediately re-attacking).
         /// </summary>
-        private void HandleBlockedRetreat()
+        private void HandleRetreatAfterResolution(bool wasDoorBlock)
         {
-            PlayDoorBangCue();
-
-            if (DoorSystemManager.HasInstance && _config != null)
+            if (wasDoorBlock)
             {
-                var door = DoorSystemManager.Instance.GetDoor(TargetDoorIndex);
-                if (door != null)
+                PlayDoorBangCue();
+
+                if (DoorSystemManager.HasInstance && _config != null)
                 {
-                    if (_config.extraDurabilityLossOnBlock > 0f)
+                    var door = DoorSystemManager.Instance.GetDoor(TargetDoorIndex);
+                    if (door != null && _config.extraDurabilityLossOnBlock > 0f)
                     {
                         door.ApplyDurabilityWear(_config.extraDurabilityLossOnBlock);
-                    }
-
-                    float energyDrain = _isNightmare ? _config.energyDrainOnNightmareBlock : _config.energyDrainOnNormalBlock;
-                    if (energyDrain > 0f)
-                    {
-                        door.ApplyEnergyDrain(energyDrain);
-                        Debug.Log($"[Door Block] {DisplayName} drained {energyDrain:F0}% Energy from Door {TargetDoorIndex + 1}!");
                     }
                 }
             }
 
-            // GDD §4.3.3: Orville retreats to Stage 2 (index 1); Tyler, Sandy, and Erle retreat to Stage 1 (index 0)
-            int retreatStage = _config != null ? Mathf.Clamp(_config.retreatStageIndex, 0, MaxStage - 1) : 0;
+            int retreatStage;
+            if (wasDoorBlock || IsBossUnit())
+            {
+                // Door Block: Normal resets straight to Phase 1 (stage 0); Shattered resets to Phase 2 (stage 1) minimum.
+                retreatStage = _isShattered ? Mathf.Min(1, MaxStage - 1) : 0;
+            }
+            else
+            {
+                // Post-Breach Defense Succeeded: Roll uniformly among later phases!
+                // 4-phase Tyler -> Phases 2..4 (stages 1..3)
+                // 5-phase Erle/Sandy -> Phases 3..5 (stages 2..4)
+                // 6-phase Orville -> Phases 4..6 (stages 3..5)
+                int minLater = Mathf.Clamp(MaxStage - 3, 1, Mathf.Max(1, MaxStage - 1));
+                if (_isShattered) minLater = Mathf.Max(1, minLater);
+                retreatStage = UnityEngine.Random.Range(minLater, Mathf.Max(minLater + 1, MaxStage));
+                retreatStage = Mathf.Clamp(retreatStage, 0, MaxStage - 1);
+            }
 
-            // GDD §4.5.3: Erle enters a brief cooldown after an attack phase
             if (_config != null && _config.cameraBehavior == CameraStallBehavior.ErleScannerAndGoodBadCop)
             {
                 _erleScanCooldownTimer = 5.0f;
+            }
+            if (_config != null && _config.cameraBehavior == CameraStallBehavior.OrvilleProbabilisticAndReversal)
+            {
+                _orvilleNightmareWatchTimer = 0f;
+                _orvilleNightmareCooldown = OrvilleNightmareWatchDelay;
             }
 
             ForceRetreatToStage(retreatStage);
@@ -599,6 +897,7 @@ namespace Tylerland.Animatronics
             _isAtDoorBlindspot = false;
             _hasActiveDecoyShell = false;
             _currentStage = Mathf.Clamp(targetStage, 0, MaxStage - 1);
+            StopSandyNightmareHissLoop();
             ResetTickTimer();
             UpdateDoorway2DSprite();
 
@@ -609,7 +908,7 @@ namespace Tylerland.Animatronics
         #region 100% 2D Doorway Blindspot Sprite
         private void UpdateDoorway2DSprite()
         {
-            var artMgr = FindFirstObjectByType<OfficeArtManager>();
+            var artMgr = OfficeArtManager.Instance;
             if (artMgr == null) return;
 
             if (!_isAtDoorBlindspot)
@@ -618,15 +917,7 @@ namespace Tylerland.Animatronics
                 return;
             }
 
-            Sprite doorwaySprite = null;
-            if (_config != null && _config.doorwaySpritesByDamage != null && _config.doorwaySpritesByDamage.Length > 0)
-            {
-                int dmgIdx = Mathf.Clamp(_damageLevel, 0, _config.doorwaySpritesByDamage.Length - 1);
-                doorwaySprite = _config.doorwaySpritesByDamage[dmgIdx] != null
-                    ? _config.doorwaySpritesByDamage[dmgIdx]
-                    : _config.doorwaySpritesByDamage[0];
-            }
-
+            Sprite doorwaySprite = _config != null ? _config.GetBlindspotSpriteForDamage(_damageLevel) : null;
             if (doorwaySprite == null)
             {
                 Color theme = _config != null ? _config.themeColor : Color.red;
@@ -638,19 +929,97 @@ namespace Tylerland.Animatronics
         #endregion
 
         #region Audio Cues
+        private float GetAudioCueMultiplier()
+        {
+            float mult = AudioSettingsManager.SfxVolume;
+            // N14 Loud Hunter now extends Nightmare Tyler's command obedience reaction window (+1.0..+3.0s)
+            // and also gives a subtle +15% clarity boost to his audio cues.
+            if (_isNightmare && _config != null && _config.cameraBehavior == CameraStallBehavior.TylerDestroysCameraInNightmare && RunManager.HasInstance)
+            {
+                if (ShopCatalog.TryGetBestOwned(RunManager.Instance.State.upgrades, ShopItemFamily.N14_LoudHunter, out _, out _))
+                {
+                    mult *= 1.15f;
+                }
+            }
+            return Mathf.Clamp(mult, 0f, 1.5f);
+        }
+
         private void PlayFootstepCue()
         {
-            if (_audioSource != null && _config != null && _config.footstepSound != null)
+            if (_config == null) return;
+
+            if (_isNightmare && _config.cameraBehavior == CameraStallBehavior.SandyNightmareDecoys)
             {
-                _audioSource.PlayOneShot(_config.footstepSound, 0.7f);
+                // Phase-scaled Nightmare Sandy slither/rattle/hiss sound as she progresses through Phases 1..4
+                var phaseClip = ProceduralAudioFactory.GetSandyNightmarePhaseClip(_currentStage);
+                float phaseVol = Mathf.Lerp(0.45f, 0.95f, Mathf.Clamp01(_currentStage / 4f));
+                ProceduralAudioFactory.PlayOneShotSfx(phaseClip, phaseVol);
+                return;
+            }
+
+            if (_audioSource != null && _config.footstepSound != null)
+            {
+                _audioSource.PlayOneShot(_config.footstepSound, 0.7f * GetAudioCueMultiplier());
             }
         }
 
         private void PlayBlindspotWarningCue()
         {
-            if (_audioSource != null && _config != null && _config.blindspotWarningSound != null)
+            if (_config == null) return;
+
+            if (_isNightmare && _config.cameraBehavior == CameraStallBehavior.SandyNightmareDecoys)
             {
-                _audioSource.PlayOneShot(_config.blindspotWarningSound, 0.9f);
+                // Final-phase arrival cue + immediate continuous hiss loop until rear door is closed or Sandy retreats
+                ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetSandyNightmarePhaseClip(4), 0.95f);
+                UpdateSandyNightmareDoorHissLoop();
+                return;
+            }
+
+            if (_audioSource != null && _config.blindspotWarningSound != null)
+            {
+                _audioSource.PlayOneShot(_config.blindspotWarningSound, 0.9f * GetAudioCueMultiplier());
+            }
+        }
+
+        private void UpdateSandyNightmareDoorHissLoop()
+        {
+            bool jumpscare = JumpscareManager.HasInstance && JumpscareManager.Instance.IsJumpscarePlaying;
+            // In 30 Nov GDD, once Nightmare Sandy breaches into the Dark Intermediate Room, she hisses continuously until repelled by 3 flashlight pulses (or jumpscare)
+            bool shouldHiss = _isNightmare
+                && _isAtDoorBlindspot
+                && !jumpscare;
+
+            if (!shouldHiss)
+            {
+                StopSandyNightmareHissLoop();
+                return;
+            }
+
+            if (_sandyHissLoopSource == null)
+            {
+                _sandyHissLoopSource = gameObject.AddComponent<AudioSource>();
+                _sandyHissLoopSource.playOnAwake = false;
+                _sandyHissLoopSource.loop = true;
+                _sandyHissLoopSource.spatialBlend = 0f;
+            }
+
+            if (_sandyHissLoopSource.clip == null)
+            {
+                _sandyHissLoopSource.clip = ProceduralAudioFactory.GetSandyNightmareDoorHissLoop();
+            }
+
+            _sandyHissLoopSource.volume = Mathf.Clamp01(0.85f * AudioSettingsManager.SfxVolume);
+            if (!_sandyHissLoopSource.isPlaying)
+            {
+                _sandyHissLoopSource.Play();
+            }
+        }
+
+        private void StopSandyNightmareHissLoop()
+        {
+            if (_sandyHissLoopSource != null && _sandyHissLoopSource.isPlaying)
+            {
+                _sandyHissLoopSource.Stop();
             }
         }
 
@@ -658,7 +1027,7 @@ namespace Tylerland.Animatronics
         {
             if (_audioSource != null && _config != null && _config.doorBlockedBangSound != null)
             {
-                _audioSource.PlayOneShot(_config.doorBlockedBangSound, 1.0f);
+                _audioSource.PlayOneShot(_config.doorBlockedBangSound, 1.0f * GetAudioCueMultiplier());
             }
         }
         #endregion

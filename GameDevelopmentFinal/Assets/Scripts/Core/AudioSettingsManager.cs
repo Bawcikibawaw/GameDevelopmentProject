@@ -37,6 +37,20 @@ namespace Tylerland.Core
         private static bool _fullscreen = true;
 
         private static AudioSource _previewSource;
+        private static AudioClip _voicePreviewClip;
+        private static AudioClip _sfxPreviewClip;
+        private static bool _hasPendingDiskSave = false;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            OnSettingsChanged = null;
+            _initialized = false;
+            _previewSource = null;
+            _voicePreviewClip = null;
+            _sfxPreviewClip = null;
+            _hasPendingDiskSave = false;
+        }
 
         public static float MasterVolume { get { EnsureLoaded(); return _masterVolume; } }
         public static float VoiceVolume { get { EnsureLoaded(); return _voiceVolume; } }
@@ -85,22 +99,22 @@ namespace Tylerland.Core
             ApplyLive();
         }
 
-        public static void SetMasterVolume(float v) { EnsureLoaded(); _masterVolume = Mathf.Clamp01(v); SaveAndApply(); }
-        public static void SetVoiceVolume(float v) { EnsureLoaded(); _voiceVolume = Mathf.Clamp01(v); SaveAndApply(); }
-        public static void SetSfxVolume(float v) { EnsureLoaded(); _sfxVolume = Mathf.Clamp01(v); SaveAndApply(); }
-        public static void SetMusicVolume(float v) { EnsureLoaded(); _musicVolume = Mathf.Clamp01(v); SaveAndApply(); }
-        public static void SetBrightness(float v) { EnsureLoaded(); _brightness = Mathf.Clamp(v, 0.7f, 1.3f); SaveAndApply(); }
-        public static void SetSubtitlesEnabled(bool on) { EnsureLoaded(); _subtitlesEnabled = on; SaveAndApply(); }
-        public static void SetReduceFlashing(bool on) { EnsureLoaded(); _reduceFlashing = on; SaveAndApply(); }
-        public static void SetScreenShakeEnabled(bool on) { EnsureLoaded(); _screenShakeEnabled = on; SaveAndApply(); }
-        public static void SetShowFpsCounter(bool on) { EnsureLoaded(); _showFpsCounter = on; SaveAndApply(); }
+        public static void SetMasterVolume(float v) { EnsureLoaded(); _masterVolume = Mathf.Clamp01(v); UpdateInMemoryAndApply(flushDisk: false); }
+        public static void SetVoiceVolume(float v) { EnsureLoaded(); _voiceVolume = Mathf.Clamp01(v); UpdateInMemoryAndApply(flushDisk: false); }
+        public static void SetSfxVolume(float v) { EnsureLoaded(); _sfxVolume = Mathf.Clamp01(v); UpdateInMemoryAndApply(flushDisk: false); }
+        public static void SetMusicVolume(float v) { EnsureLoaded(); _musicVolume = Mathf.Clamp01(v); UpdateInMemoryAndApply(flushDisk: false); }
+        public static void SetBrightness(float v) { EnsureLoaded(); _brightness = Mathf.Clamp(v, 0.7f, 1.3f); UpdateInMemoryAndApply(flushDisk: false); }
+        public static void SetSubtitlesEnabled(bool on) { EnsureLoaded(); _subtitlesEnabled = on; UpdateInMemoryAndApply(flushDisk: true); }
+        public static void SetReduceFlashing(bool on) { EnsureLoaded(); _reduceFlashing = on; UpdateInMemoryAndApply(flushDisk: true); }
+        public static void SetScreenShakeEnabled(bool on) { EnsureLoaded(); _screenShakeEnabled = on; UpdateInMemoryAndApply(flushDisk: true); }
+        public static void SetShowFpsCounter(bool on) { EnsureLoaded(); _showFpsCounter = on; UpdateInMemoryAndApply(flushDisk: true); }
 
         public static void SetFullscreen(bool on)
         {
             EnsureLoaded();
             _fullscreen = on;
             Screen.fullScreen = on;
-            SaveAndApply();
+            UpdateInMemoryAndApply(flushDisk: true);
         }
 
         public static void ResetToDefaults()
@@ -117,10 +131,52 @@ namespace Tylerland.Core
             _showFpsCounter = true;
             _fullscreen = true;
             Screen.fullScreen = true;
-            SaveAndApply();
+            UpdateInMemoryAndApply(flushDisk: true);
         }
 
-        private static void SaveAndApply()
+        /// <summary>
+        /// Flushes any pending slider changes to PlayerPrefs and MetaProgressionManager on disk.
+        /// Call when closing the settings panel instead of writing JSON on every slider drag frame.
+        /// </summary>
+        public static void FlushPendingSave()
+        {
+            if (!_hasPendingDiskSave) return;
+            _hasPendingDiskSave = false;
+            WriteSettingsToDisk();
+        }
+
+        private static void UpdateInMemoryAndApply(bool flushDisk)
+        {
+            if (MetaProgressionManager.HasInstance && MetaProgressionManager.Instance.State?.settings != null)
+            {
+                var s = MetaProgressionManager.Instance.State.settings;
+                s.masterVolume = _masterVolume;
+                s.voiceVolume = _voiceVolume;
+                s.sfxVolume = _sfxVolume;
+                s.musicVolume = _musicVolume;
+                s.brightness = _brightness;
+                s.subtitlesEnabled = _subtitlesEnabled;
+                s.reduceFlashing = _reduceFlashing;
+                s.screenShakeEnabled = _screenShakeEnabled;
+                s.showFpsCounter = _showFpsCounter;
+                s.fullscreen = _fullscreen;
+            }
+
+            if (flushDisk)
+            {
+                _hasPendingDiskSave = false;
+                WriteSettingsToDisk();
+            }
+            else
+            {
+                _hasPendingDiskSave = true;
+            }
+
+            ApplyLive();
+            OnSettingsChanged?.Invoke();
+        }
+
+        private static void WriteSettingsToDisk()
         {
             PlayerPrefs.SetFloat(KEY_MASTER, _masterVolume);
             PlayerPrefs.SetFloat(KEY_VOICE, _voiceVolume);
@@ -136,22 +192,8 @@ namespace Tylerland.Core
 
             if (MetaProgressionManager.HasInstance && MetaProgressionManager.Instance.State?.settings != null)
             {
-                var s = MetaProgressionManager.Instance.State.settings;
-                s.masterVolume = _masterVolume;
-                s.voiceVolume = _voiceVolume;
-                s.sfxVolume = _sfxVolume;
-                s.musicVolume = _musicVolume;
-                s.brightness = _brightness;
-                s.subtitlesEnabled = _subtitlesEnabled;
-                s.reduceFlashing = _reduceFlashing;
-                s.screenShakeEnabled = _screenShakeEnabled;
-                s.showFpsCounter = _showFpsCounter;
-                s.fullscreen = _fullscreen;
                 MetaProgressionManager.Instance.SaveToDisk();
             }
-
-            ApplyLive();
-            OnSettingsChanged?.Invoke();
         }
 
         public static void ApplyLive()
@@ -160,8 +202,7 @@ namespace Tylerland.Core
         }
 
         /// <summary>
-        /// Plays a synthesized short intercom/chime preview clip so the player can immediately test
-        /// Voice or SFX slider volume even without external WAV files assigned yet.
+        /// Plays a cached synthesized short intercom/chime preview clip without leaking AudioClip memory.
         /// </summary>
         public static void PlayTestTone(bool isVoiceChannel)
         {
@@ -175,7 +216,17 @@ namespace Tylerland.Core
                 _previewSource.ignoreListenerPause = true;
             }
 
-            int sampleRate = 22050;
+            AudioClip clip = isVoiceChannel
+                ? (_voicePreviewClip != null ? _voicePreviewClip : (_voicePreviewClip = CreateTestClip(true)))
+                : (_sfxPreviewClip != null ? _sfxPreviewClip : (_sfxPreviewClip = CreateTestClip(false)));
+
+            _previewSource.volume = isVoiceChannel ? _voiceVolume : _sfxVolume;
+            _previewSource.PlayOneShot(clip);
+        }
+
+        private static AudioClip CreateTestClip(bool isVoiceChannel)
+        {
+            const int sampleRate = 22050;
             float duration = isVoiceChannel ? 0.36f : 0.16f;
             int samples = Mathf.RoundToInt(sampleRate * duration);
             float[] data = new float[samples];
@@ -186,21 +237,18 @@ namespace Tylerland.Core
                 float env = Mathf.Sin(Mathf.PI * (float)i / samples);
                 if (isVoiceChannel)
                 {
-                    // Warm dual-tone phone intercom beep-chime
                     float f = (t < 0.17f) ? 440f : 554.37f;
                     data[i] = (Mathf.Sin(2f * Mathf.PI * f * t) * 0.55f + Mathf.Sin(2f * Mathf.PI * f * 2f * t) * 0.15f) * env * 0.45f;
                 }
                 else
                 {
-                    // Crisp mechanical UI click/chime
                     data[i] = Mathf.Sin(2f * Mathf.PI * 820f * t) * env * 0.4f;
                 }
             }
 
             var clip = AudioClip.Create(isVoiceChannel ? "VoiceTest" : "SfxTest", samples, 1, sampleRate, false);
             clip.SetData(data, 0);
-            _previewSource.volume = isVoiceChannel ? _voiceVolume : _sfxVolume;
-            _previewSource.PlayOneShot(clip);
+            return clip;
         }
     }
 }

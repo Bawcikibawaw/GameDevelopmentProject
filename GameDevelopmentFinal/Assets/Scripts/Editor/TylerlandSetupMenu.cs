@@ -110,6 +110,52 @@ namespace Tylerland.Editor
             }
         }
 
+        private static void SyncCameras2ToAnimatronicConfigs()
+        {
+            const string folder = "Assets/Sprites/cameras2/";
+            const string doorwayFolder = "Assets/Sprites/doorway/";
+            string[,] pairs =
+            {
+                { "Erle",    "erle" },
+                { "Tyler",   "tyler" },
+                { "Orville", "orville" },
+                { "Sandy",   "sandy" }
+            };
+
+            for (int i = 0; i < 4; i++)
+            {
+                var cfg = AssetDatabase.LoadAssetAtPath<AnimatronicConfig>($"{CONFIG_FOLDER}/Animatronics/{pairs[i, 0]}.asset");
+                if (cfg == null) continue;
+
+                string key = pairs[i, 1];
+                cfg.emptyRoomSprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{folder}camera.{key}.room.png");
+                cfg.cameraStageSprites = new Sprite[3];
+                cfg.nightmareCameraStageSprites = new Sprite[3];
+                for (int s = 0; s < 3; s++)
+                {
+                    cfg.cameraStageSprites[s] = AssetDatabase.LoadAssetAtPath<Sprite>($"{folder}camera.{key}.normal{s + 1}.png");
+                    cfg.nightmareCameraStageSprites[s] = AssetDatabase.LoadAssetAtPath<Sprite>($"{folder}camera.{key}.nightmare{s + 1}.png");
+                }
+
+                // Wire doorway normal & nightmare attack sprites from Assets/Sprites/doorway/
+                var doorwayNormal = AssetDatabase.LoadAssetAtPath<Sprite>($"{doorwayFolder}doorway.{key}.normal.png");
+                var doorwayNightmare = AssetDatabase.LoadAssetAtPath<Sprite>($"{doorwayFolder}doorway.{key}.nightmare.png");
+                if (doorwayNormal != null || doorwayNightmare != null)
+                {
+                    cfg.doorwaySpritesByDamage = new Sprite[4]
+                    {
+                        doorwayNormal,
+                        doorwayNightmare != null ? doorwayNightmare : doorwayNormal,
+                        doorwayNightmare != null ? doorwayNightmare : doorwayNormal,
+                        doorwayNightmare != null ? doorwayNightmare : doorwayNormal
+                    };
+                }
+
+                EditorUtility.SetDirty(cfg);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
         private static void SyncOpenSceneSprites(bool force)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || Application.isBatchMode)
@@ -142,12 +188,30 @@ namespace Tylerland.Editor
                 || Mathf.Abs(deskLampSR.transform.localPosition.x) < 5f
                 || deskSR.transform.localPosition.y < 0.48f);
 
-            if (!force && !missingOrUnscaledTableProps && !missingOrStaleCorridors && !staleCeilingOrder)
+            var camSys = Object.FindFirstObjectByType<Tylerland.Office.CameraMonitorSystem>();
+            bool missingCamera2Sprites = camSys != null && (
+                camSys.Rooms == null
+                || camSys.Rooms.Length < 4
+                || camSys.Rooms[0] == null
+                || camSys.Rooms[0].emptyRoomSprite == null
+                || camSys.Rooms[1] == null
+                || camSys.Rooms[1].brokenCameraSprite == null
+                || camSys.Rooms[1].stageBackdropMaskSprite == null);
+
+            if (!force && !missingOrUnscaledTableProps && !missingOrStaleCorridors && !staleCeilingOrder && !missingCamera2Sprites)
             {
                 artMgr.ApplyAllArt();
                 foreach (var p in Object.FindObjectsByType<Tylerland.Office.DoorWallButtonPanel>(FindObjectsSortMode.None))
                     p.ApplyArt();
                 return;
+            }
+
+            if (camSys != null)
+            {
+                camSys.InitializeFourAnimatronicRooms();
+                camSys.LoadCameras2SpritesIfMissing();
+                EditorUtility.SetDirty(camSys);
+                SyncCameras2ToAnimatronicConfigs();
             }
 
             if (deskSR != null)
@@ -233,14 +297,14 @@ namespace Tylerland.Editor
             // Night 2 = Orville joins;
             // Night 3 = Erle joins;
             // Night 4+ = Tyler attacks!)
-            int[] durations =  { 60, 75, 90, 90, 90, 90 };
-            int[] sandyAI =    {  3,  4,  5,  7,  8, 10 }; // Active from Night 1 (Rear Door)
-            int[] orvilleAI =  {  0,  3,  5,  7,  9, 10 }; // Active from Night 2 (Right Door)
-            int[] erleAI =     {  0,  0,  3,  6,  8, 10 }; // Active from Night 3 (Left Door)
-            int[] tylerAI =    {  0,  0,  0,  5,  8, 10 }; // Passive Nights 1-3, Attacks from Night 4 (Center Door)
-            bool[] boss =      { false, false, false, false, false, true };
+            int[] durations =  { 60, 75, 90, 90, 90, 60, 50 };
+            int[] sandyAI =    {  3,  4,  5,  7,  8,  0,  0 }; // Active from Night 1 (Rear Door)
+            int[] orvilleAI =  {  0,  3,  5,  7,  9,  0,  0 }; // Active from Night 2 (Right Door)
+            int[] erleAI =     {  0,  0,  3,  6,  8,  0,  0 }; // Active from Night 3 (Left Door)
+            int[] tylerAI =    {  0,  0,  0,  5,  8,  0,  0 }; // Passive Nights 1-3, Attacks from Night 4 (Center Door)
+            bool[] boss =      { false, false, false, false, false, true, true };
 
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 7; i++)
             {
                 int nightNum = i + 1;
                 string nightPath = $"{CONFIG_FOLDER}/Nights/Night_{nightNum}.asset";
@@ -296,15 +360,15 @@ namespace Tylerland.Editor
                 doorIdx: 1,
                 activeFromNight: 4,
                 passiveBeforeActive: true,
-                normalStages: 3,
-                nightmareStages: 3,
-                retreatStage: 0, // Resets to Stage 1 (0-indexed 0)
+                normalStages: 4,
+                nightmareStages: 4,
+                retreatStage: 0,
                 tickInterval: 4.9f,
                 lateRamp: 2,
                 normalWindow: 10.0f,
                 nightmareWindow: 10.0f,
                 energyDrainNormal: 0f,
-                energyDrainNightmare: 12f,
+                energyDrainNightmare: 0f,
                 camBehavior: CameraStallBehavior.TylerDestroysCameraInNightmare,
                 weaponId: "Shotgun"
             );
@@ -319,20 +383,20 @@ namespace Tylerland.Editor
                 doorIdx: 2,
                 activeFromNight: 2,
                 passiveBeforeActive: false,
-                normalStages: 3,
-                nightmareStages: 3,
-                retreatStage: 1, // Retreats to Stage 2 (0-indexed 1) per GDD §4.3.2
+                normalStages: 6,
+                nightmareStages: 6,
+                retreatStage: 1,
                 tickInterval: 4.4f,
                 lateRamp: 2,
                 normalWindow: 20.0f,
                 nightmareWindow: 20.0f,
-                energyDrainNormal: 12f,
-                energyDrainNightmare: 18f,
+                energyDrainNormal: 0f,
+                energyDrainNightmare: 0f,
                 camBehavior: CameraStallBehavior.OrvilleProbabilisticAndReversal,
                 weaponId: "Harpoon"
             );
 
-            // Erle the Eagle (Left Door 0 / CAM 01): 5 stages, 15s Normal / 12s Nightmare window, Electric Gun, active Night 3
+            // Erle the Eagle (Left Door 0 / CAM 01): 5 stages, 12s Normal / 12s Nightmare window, Electric Gun, active Night 3
             erleCfg = CreateOrLoadAnimatronicAsset(
                 fileBase: "Erle",
                 id: "erle",
@@ -342,20 +406,20 @@ namespace Tylerland.Editor
                 doorIdx: 0,
                 activeFromNight: 3,
                 passiveBeforeActive: false,
-                normalStages: 3,
-                nightmareStages: 3,
-                retreatStage: 0, // Resets to Stage 1 (0-indexed 0)
+                normalStages: 5,
+                nightmareStages: 5,
+                retreatStage: 0,
                 tickInterval: 4.6f,
                 lateRamp: 2,
-                normalWindow: 15.0f,
+                normalWindow: 12.0f,
                 nightmareWindow: 12.0f,
                 energyDrainNormal: 0f,
-                energyDrainNightmare: 10f,
+                energyDrainNightmare: 0f,
                 camBehavior: CameraStallBehavior.ErleScannerAndGoodBadCop,
                 weaponId: "Electric Gun"
             );
 
-            // Sandy the Snake (Rear Door 3 / CAM 04): 4 stages Normal / 5 stages Nightmare, 20s Normal / 8s Nightmare window, Spiked Mace, active Night 1
+            // Sandy the Snake (Rear Door 3 / CAM 04): 5 stages Normal & Nightmare, 20s Normal / 8s Nightmare window, Spiked Mace, active Night 1
             sandyCfg = CreateOrLoadAnimatronicAsset(
                 fileBase: "Sandy",
                 id: "sandy",
@@ -365,39 +429,39 @@ namespace Tylerland.Editor
                 doorIdx: 3,
                 activeFromNight: 1,
                 passiveBeforeActive: false,
-                normalStages: 3,
-                nightmareStages: 3,
-                retreatStage: 0, // Resets to Stage 1 (0-indexed 0)
+                normalStages: 5,
+                nightmareStages: 5,
+                retreatStage: 0,
                 tickInterval: 5.0f,
                 lateRamp: 2,
                 normalWindow: 20.0f,
                 nightmareWindow: 8.0f,
                 energyDrainNormal: 0f,
-                energyDrainNightmare: 22f,
+                energyDrainNightmare: 0f,
                 camBehavior: CameraStallBehavior.SandyNightmareDecoys,
                 weaponId: "Spiked Mace"
             );
 
-            // Boss (Night 6 / True Final Boss)
+            // Boss (Night 6 Vessel / Night 7 True Vessel)
             bossCfg = CreateOrLoadAnimatronicAsset(
                 fileBase: "Boss",
                 id: "boss",
-                displayName: "The Amalgam (True Final Boss)",
-                formerRole: "True Final Boss (Requires All 4 Nightmares)",
+                displayName: "Vessel (Night 6 Boss)",
+                formerRole: "True Route Boss",
                 color: new Color(0.80f, 0.15f, 0.85f),
                 doorIdx: 1,
                 activeFromNight: 6,
                 passiveBeforeActive: false,
-                normalStages: 3,
-                nightmareStages: 3,
+                normalStages: 4,
+                nightmareStages: 4,
                 retreatStage: 0,
                 tickInterval: 3.5f,
                 lateRamp: 3,
-                normalWindow: 8.0f,
+                normalWindow: 10.0f,
                 nightmareWindow: 8.0f,
-                energyDrainNormal: 15f,
-                energyDrainNightmare: 20f,
-                camBehavior: CameraStallBehavior.SandyNightmareDecoys,
+                energyDrainNormal: 0f,
+                energyDrainNightmare: 0f,
+                camBehavior: CameraStallBehavior.None,
                 weaponId: "Shotgun"
             );
         }
@@ -595,6 +659,7 @@ namespace Tylerland.Editor
             officeMgrObj.transform.SetParent(officeRoot.transform, false);
             var doorSys = officeMgrObj.AddComponent<Tylerland.Office.DoorSystemManager>();
             var attackRes = officeMgrObj.AddComponent<Tylerland.Office.AttackResolver>();
+            officeMgrObj.AddComponent<Tylerland.Office.QteSystem>();
             var camSys = officeMgrObj.AddComponent<Tylerland.Office.CameraMonitorSystem>();
             camSys.InitializeFourAnimatronicRooms();
             var phoneSys = officeMgrObj.AddComponent<Tylerland.Office.PhoneSystem>();
@@ -795,8 +860,6 @@ namespace Tylerland.Editor
             typeof(Tylerland.Office.DoorController).GetField("_doorSpriteRenderer", flags)?.SetValue(controller, spriteRenderer);
             typeof(Tylerland.Office.DoorController).GetField("_openLocalPosition", flags)?.SetValue(controller, new Vector3(0, 4.5f, 0));
             typeof(Tylerland.Office.DoorController).GetField("_closedLocalPosition", flags)?.SetValue(controller, new Vector3(0, 1.4f, 0));
-            typeof(Tylerland.Office.DoorController).GetField("_rechargeDuringNight", flags)?.SetValue(controller, false);
-            typeof(Tylerland.Office.DoorController).GetField("_energyRegenOpen", flags)?.SetValue(controller, 0.0f);
 
             // Hallway Blindspot Light outside door frame
             var lightObj = new GameObject("HallwayBlindspotLight");

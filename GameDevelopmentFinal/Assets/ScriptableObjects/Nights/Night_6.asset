@@ -18,8 +18,8 @@ MonoBehaviour:
   tylerAILevel: 8
   sharkAILevel: 8
   eagleAILevel: 8
-  snakeAILevel: 8
+  snakeAILevel: 11
   bossActive: 1
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: Hello? Hello! Welcome to your new summer job at Tylerland...
+  phoneCallSubtitles: Wait—hold on, are you seeing the cameras?! They're merging together! All four of them fused into one Vessel! Grab each mascot's counter weapon and fire it at whichever door it mimics to tear its components apart!
   muteAllowed: 1

@@ -23,12 +23,20 @@ namespace Tylerland.UI
         private Text _statsText;
         private Image _vignetteGlow;
         private Text _statusNotice;
+        private bool _isLaunching = false;
 
         private void Awake()
         {
+            _isLaunching = false;
             Time.timeScale = 1f;
+            AudioListener.pause = false;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+
+            if (GameFlowManager.HasInstance)
+            {
+                GameFlowManager.Instance.ResetScreenFadeImmediate();
+            }
 
             AudioSettingsManager.EnsureLoaded();
             BuildMenuUI();
@@ -97,7 +105,7 @@ namespace Tylerland.UI
             var title = TylerlandUIKit.CreateText(mainContainer, "TYLERLAND", 74, TylerlandUIKit.AccentCrimsonHover, TextAnchor.MiddleLeft, FontStyle.Bold);
             title.gameObject.AddComponent<LayoutElement>().preferredHeight = 84f;
 
-            var subtitle = TylerlandUIKit.CreateText(mainContainer, "ANIMAL KINGDOM  •  5-NIGHT SURVIVAL HORROR", 20, TylerlandUIKit.TextMuted, TextAnchor.MiddleLeft, FontStyle.Italic);
+            var subtitle = TylerlandUIKit.CreateText(mainContainer, "ANIMAL KINGDOM  •  7-NIGHT SURVIVAL HORROR ROGUELITE", 20, TylerlandUIKit.TextMuted, TextAnchor.MiddleLeft, FontStyle.Italic);
             subtitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 30f;
 
             var div1 = TylerlandUIKit.CreatePanel(mainContainer, "Div1", TylerlandUIKit.AccentCrimson, false);
@@ -108,23 +116,24 @@ namespace Tylerland.UI
             _statsText.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
 
             // Primary Play Button
-            TylerlandUIKit.CreateButton(mainContainer, "▶  START NEW 5-NIGHT SHIFT", TylerlandUIKit.AccentEmerald, () => LaunchGameplay(newRun: true, night: 1), 66f, 24);
+            TylerlandUIKit.CreateButton(mainContainer, "▶  START NEW 7-NIGHT SHIFT", TylerlandUIKit.AccentEmerald, () => LaunchGameplay(newRun: true, night: 1), 66f, 24);
 
-            // Quick Night Select Row (Nights 1 - 5)
-            var nightLabel = TylerlandUIKit.CreateText(mainContainer, "OR JUMP DIRECTLY TO NIGHT (1–5):", 15, TylerlandUIKit.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            // Quick Night Select Row (Nights 1 - 7)
+            var nightLabel = TylerlandUIKit.CreateText(mainContainer, "OR JUMP DIRECTLY TO NIGHT (1–7):", 15, TylerlandUIKit.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             nightLabel.gameObject.AddComponent<LayoutElement>().preferredHeight = 22f;
 
             var nightRow = new GameObject("NightSelectRow", typeof(RectTransform));
             nightRow.transform.SetParent(mainContainer, false);
             var nightHlg = nightRow.AddComponent<HorizontalLayoutGroup>();
-            nightHlg.spacing = 10f;
+            nightHlg.spacing = 8f;
             nightHlg.childForceExpandWidth = true;
             nightRow.AddComponent<LayoutElement>().preferredHeight = 46f;
 
-            for (int n = 1; n <= 5; n++)
+            for (int n = 1; n <= 7; n++)
             {
                 int nightIdx = n;
-                TylerlandUIKit.CreateButton(nightRow.transform, $"NIGHT {n}", TylerlandUIKit.BtnNeutral, () => LaunchGameplay(newRun: true, night: nightIdx), 44f, 18);
+                Color btnCol = n >= 6 ? TylerlandUIKit.AccentPurple : TylerlandUIKit.BtnNeutral;
+                TylerlandUIKit.CreateButton(nightRow.transform, $"N{n}", btnCol, () => LaunchGameplay(newRun: true, night: nightIdx), 44f, 17);
             }
 
             // Settings Button
@@ -161,17 +170,16 @@ namespace Tylerland.UI
             intelDiv.gameObject.AddComponent<LayoutElement>().preferredHeight = 2f;
 
             string briefingBody =
-                "<b><color=#f87171>• ONE-USE WEAPONS & PERMANENT NIGHTMARE MODE</color></b>\n" +
-                "Each special gun has strictly <b>1 use per 5-night cycle</b>. Shooting an animatronic stops their attack, but locks them into <b>PERMANENT NIGHTMARE MODE</b> — their aggression will surge drastically every subsequent night!\n\n" +
-                "<b><color=#c084fc>• BETWEEN-NIGHTS HUB</color></b>\n" +
-                "After surviving to 6:00 AM, visit the <b>Soul Coin Shop</b>, <b>Security Shop</b>, and <b>Signal Calibration Minigame</b> before starting the next shift.\n\n" +
+                "<b><color=#f87171>• HUB-AND-STATION OFFICE & DARK-ROOM DEFENSES</color></b>\n" +
+                "Start at the <b>Central Office Desk</b> (Mask + Phone). Move to any of the 4 <b>Directional Stations</b> to access its local Iron Door, local Wall Monitor, and dark intermediate room. If an open/broken door lets an enemy breach, counter it with your <b>Finite-Battery Flashlight</b> or <b>Central Desk Mask</b>!\n\n" +
+                "<b><color=#c084fc>• SHATTERED, NIGHTMARE FORMS & TRUE ENDING</color></b>\n" +
+                "Each door has permanent-break <b>Durability</b>. Minigames unlock 1-use/run counter-weapons (Shattered tonight -> Nightmare next night). Encounter all 4 Nightmares in one run to unlock <b>Night 6 Vessel</b> and <b>Night 7 True Vessel</b>.\n\n" +
                 "<b><color=#38bdf8>• OFFICE CONTROLS</color></b>\n" +
-                "<b>A / D / W / S</b> — Look Left, Right, Center, Rear\n" +
-                "<b>E / Red Button</b> — Toggle Security Door Shutter\n" +
-                "<b>F / White Button</b> — Toggle Hallway Blindspot Light\n" +
-                "<b>Q</b> — Fire Counter-Weapon at Doorway Threat\n" +
-                "<b>SPACE / Desk Monitor</b> — Toggle Security Cameras\n" +
-                "<b>ESC / P</b> — Pause Menu & Audio/Voice Settings";
+                "<b>A / D / W / S</b> — Face Left, Right, Center, Rear\n" +
+                "<b>SHIFT / TAB</b> — Move to Faced Station / Return to Central Desk\n" +
+                "<b>X</b> — Equip/Remove Mask (Central Desk only; disabled Night 6)\n" +
+                "<b>SPACE</b> — Open/Close Local Station Monitor (at Station) / QTE\n" +
+                "<b>E</b> — Local Iron Door  |  <b>F</b> — Portable Flashlight  |  <b>Q</b> — Weapon  |  <b>R</b> — Repair Kit  |  <b>ESC</b> — Pause";
 
             var bodyTxt = TylerlandUIKit.CreateText(intelCard, briefingBody, 17, TylerlandUIKit.TextPrimary, TextAnchor.UpperLeft);
             bodyTxt.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
@@ -223,11 +231,19 @@ namespace Tylerland.UI
 
         private void LaunchGameplay(bool newRun, int night)
         {
+            if (_isLaunching) return;
+            _isLaunching = true;
+
             AudioSettingsManager.PlayTestTone(false);
 
             SceneLaunchRequest.LaunchedFromMainMenu = true;
             SceneLaunchRequest.StartNewRun = newRun;
-            SceneLaunchRequest.RequestedNight = Mathf.Clamp(night, 1, 5);
+            SceneLaunchRequest.RequestedNight = Mathf.Clamp(night, 1, 7);
+
+            if (GameFlowManager.HasInstance)
+            {
+                GameFlowManager.Instance.ResetScreenFadeImmediate();
+            }
 
             if (GameFlowManager.HasInstance && RunManager.HasInstance)
             {
@@ -239,9 +255,13 @@ namespace Tylerland.UI
             {
                 SceneManager.LoadScene(_gameplaySceneName);
             }
-            else if (_statusNotice != null)
+            else
             {
-                _statusNotice.text = $"Scene '{_gameplaySceneName}' is not in Build Settings! Run Tylerland -> 4. Setup MainMenu & Build Settings.";
+                _isLaunching = false;
+                if (_statusNotice != null)
+                {
+                    _statusNotice.text = $"Scene '{_gameplaySceneName}' is not in Build Settings! Run Tylerland -> 4. Setup MainMenu & Build Settings.";
+                }
             }
         }
 

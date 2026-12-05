@@ -23,6 +23,7 @@ namespace Tylerland.Office
     /// </summary>
     public class PhoneSystem : Singleton<PhoneSystem>
     {
+        protected override bool PersistAcrossScenes => false;
         [Header("Audio Source")]
         [SerializeField] private AudioSource _audioSource;
 
@@ -58,6 +59,9 @@ namespace Tylerland.Office
         private void Start()
         {
             GameEvents.OnNightStarted += HandleNightStarted;
+            GameEvents.OnNightCompleted += HandleNightEndedOrDied;
+            GameEvents.OnPlayerDied += HandlePlayerDied;
+            GameEvents.OnJumpscare += HandlePlayerDied;
             GameEvents.OnRunReset += HandleRunReset;
         }
 
@@ -65,8 +69,14 @@ namespace Tylerland.Office
         {
             base.OnDestroy();
             GameEvents.OnNightStarted -= HandleNightStarted;
+            GameEvents.OnNightCompleted -= HandleNightEndedOrDied;
+            GameEvents.OnPlayerDied -= HandlePlayerDied;
+            GameEvents.OnJumpscare -= HandlePlayerDied;
             GameEvents.OnRunReset -= HandleRunReset;
         }
+
+        private void HandleNightEndedOrDied(int night) => StopCallImmediate();
+        private void HandlePlayerDied(string killer) => StopCallImmediate();
 
         private void HandleNightStarted(int nightNumber)
         {
@@ -98,33 +108,77 @@ namespace Tylerland.Office
             // Wait after shift begins
             yield return new WaitForSeconds(_startDelay);
 
-            // Ringing state
+            // Ringing state with vintage office phone ringtone
             _callState = PhoneCallState.Ringing;
             Debug.Log("[PhoneSystem] *RING* *RING* Phone is ringing...");
-            yield return new WaitForSeconds(_ringDuration);
+            if (_audioSource != null)
+            {
+                _audioSource.Stop();
+                _audioSource.loop = false;
+                _audioSource.clip = ProceduralAudioFactory.GetPhoneRingClip();
+                _audioSource.volume = AudioSettingsManager.SfxVolume;
+                _audioSource.Play();
+            }
 
-            // Auto-answer call
+            float ringElapsed = 0f;
+            while (ringElapsed < _ringDuration)
+            {
+                if (_audioSource != null) _audioSource.volume = AudioSettingsManager.SfxVolume;
+                ringElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            // Auto-answer call with handset pickup click + spoken telephone voice audio
+            if (_audioSource != null)
+            {
+                _audioSource.Stop();
+                _audioSource.PlayOneShot(ProceduralAudioFactory.GetPhoneClickClip(isPickup: true), AudioSettingsManager.SfxVolume);
+            }
+
             _callState = PhoneCallState.Active;
             _currentSubtitle = config.phoneCallSubtitles;
             Debug.Log($"[PhoneSystem] Call answered! Message: \"{_currentSubtitle}\"");
 
-            // Play voice clip if available
-            if (config.phoneCallClip != null && _audioSource != null)
+            // Resolve spoken voice clip: Inspector override -> Resources/Audio/PhoneCalls/PhoneCall_Night{N} -> procedural fallback
+            AudioClip voiceClip = config.phoneCallClip;
+            if (voiceClip == null)
             {
+                voiceClip = Resources.Load<AudioClip>($"Audio/PhoneCalls/PhoneCall_Night{config.nightNumber}");
+            }
+            if (voiceClip == null)
+            {
+                voiceClip = ProceduralAudioFactory.CreatePhoneSpeechFallbackClip(_currentSubtitle);
+            }
+
+            if (voiceClip != null && _audioSource != null)
+            {
+                _audioSource.clip = voiceClip;
+                _audioSource.loop = false;
                 _audioSource.volume = AudioSettingsManager.VoiceVolume;
-                _audioSource.clip = config.phoneCallClip;
                 _audioSource.Play();
 
-                while (_audioSource.isPlaying)
+                // Wait for full spoken clip (tolerant of Pause where AudioListener.pause pauses isPlaying!)
+                float voiceElapsed = 0f;
+                float clipDur = Mathf.Max(0.5f, voiceClip.length);
+                while (voiceElapsed < clipDur)
                 {
-                    _audioSource.volume = AudioSettingsManager.VoiceVolume;
+                    if (_audioSource != null) _audioSource.volume = AudioSettingsManager.VoiceVolume;
+                    if (!AudioListener.pause && Time.timeScale > 0f)
+                    {
+                        voiceElapsed += Time.deltaTime;
+                    }
                     yield return null;
                 }
             }
             else
             {
-                // Fallback simulation if no audio clip provided yet
                 yield return new WaitForSeconds(6.0f);
+            }
+
+            if (_audioSource != null)
+            {
+                _audioSource.Stop();
+                _audioSource.PlayOneShot(ProceduralAudioFactory.GetPhoneClickClip(isPickup: false), AudioSettingsManager.SfxVolume);
             }
 
             CompleteCall(config.nightNumber);
@@ -139,10 +193,16 @@ namespace Tylerland.Office
             }
 
             Debug.Log("[PhoneSystem] Call muted by player.");
+            if (_callRoutine != null)
+            {
+                StopCoroutine(_callRoutine);
+                _callRoutine = null;
+            }
             _callState = PhoneCallState.Muted;
-            if (_audioSource != null && _audioSource.isPlaying)
+            if (_audioSource != null)
             {
                 _audioSource.Stop();
+                _audioSource.PlayOneShot(ProceduralAudioFactory.GetPhoneClickClip(isPickup: false), AudioSettingsManager.SfxVolume);
             }
 
             _currentSubtitle = "";
@@ -150,6 +210,7 @@ namespace Tylerland.Office
 
         private void CompleteCall(int night)
         {
+            _callRoutine = null;
             _callState = PhoneCallState.Completed;
             _currentSubtitle = "";
 
@@ -162,12 +223,21 @@ namespace Tylerland.Office
             Debug.Log($"[PhoneSystem] Night {night} call completed.");
         }
 
-        private void HandleRunReset()
+        private void StopCallImmediate()
         {
-            if (_callRoutine != null) StopCoroutine(_callRoutine);
+            if (_callRoutine != null)
+            {
+                StopCoroutine(_callRoutine);
+                _callRoutine = null;
+            }
             if (_audioSource != null) _audioSource.Stop();
             _callState = PhoneCallState.Idle;
             _currentSubtitle = "";
+        }
+
+        private void HandleRunReset()
+        {
+            StopCallImmediate();
         }
     }
 }

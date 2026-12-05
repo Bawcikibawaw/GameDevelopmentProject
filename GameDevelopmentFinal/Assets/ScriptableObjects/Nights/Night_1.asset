@@ -18,8 +18,8 @@ MonoBehaviour:
   tylerAILevel: 0
   sharkAILevel: 0
   eagleAILevel: 0
-  snakeAILevel: 2
+  snakeAILevel: 5
   bossActive: 0
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: Hello? Hello! Welcome to your new summer job at Tylerland...
+  phoneCallSubtitles: Uh, hello? Hello, hello! Uh, welcome to your first night at Tylerland! Look, I just wanted to leave a quick message to help you get settled in. Keep an eye on the rear corridor, alright? Sandy the Snake gets, uh, pretty restless after midnight. Just check the cameras and close that back door if you hear him coming.
   muteAllowed: 0

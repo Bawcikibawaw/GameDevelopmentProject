@@ -41,6 +41,7 @@ namespace Tylerland.UI
         {
             if (!GameFlowManager.HasInstance) return;
             if (GameFlowManager.Instance.CurrentState != GameState.NightActive) return;
+            if (Tylerland.Animatronics.JumpscareManager.HasInstance && Tylerland.Animatronics.JumpscareManager.Instance.IsJumpscarePlaying) return;
 
             var kb = Keyboard.current;
             bool escPressed = kb != null && kb.escapeKey.wasPressedThisFrame;
@@ -66,12 +67,6 @@ namespace Tylerland.UI
                 return;
             }
 
-            // If unpaused and player presses ESC while camera tablet is open, let PlayerViewController close the monitor first
-            if (escPressed && PlayerViewController.HasInstance && PlayerViewController.Instance.IsMonitorOpen)
-            {
-                return;
-            }
-
             GameFlowManager.Instance.TogglePause();
         }
 
@@ -93,6 +88,7 @@ namespace Tylerland.UI
             if (_backdrop != null) _backdrop.SetActive(visible);
             if (visible)
             {
+                TylerlandUIKit.EnsureEventSystem();
                 if (_mainPausePanel != null) _mainPausePanel.SetActive(true);
                 if (_settingsPanel != null) _settingsPanel.SetVisible(false);
                 UpdateShiftSubtitle();

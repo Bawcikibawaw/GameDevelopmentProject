@@ -62,6 +62,8 @@ namespace Tylerland.Core
         protected override void Awake()
         {
             base.Awake();
+            if (IsDuplicateInstance) return;
+
             if (_screenFader == null)
             {
                 _screenFader = GetComponentInChildren<ScreenFader>();
@@ -137,6 +139,18 @@ namespace Tylerland.Core
         }
 
         /// <summary>
+        /// Immediately cancels any running screen fade and clears its raycast blocker.
+        /// Prevents ScreenFaderCanvas (sortingOrder 999) from getting stuck blocking UI clicks across rapid scene switches.
+        /// </summary>
+        public void ResetScreenFadeImmediate()
+        {
+            if (_screenFader != null)
+            {
+                _screenFader.SetAlphaImmediate(0f);
+            }
+        }
+
+        /// <summary>
         /// Restarts the currently active night cleanly from Pause or Game Over.
         /// </summary>
         public void RestartCurrentNight()
@@ -144,9 +158,11 @@ namespace Tylerland.Core
             if (_isPaused)
             {
                 _isPaused = false;
-                Time.timeScale = 1f;
                 GameEvents.TriggerPauseToggled(false);
             }
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+
             if (Tylerland.Office.CameraMonitorSystem.HasInstance)
             {
                 Tylerland.Office.CameraMonitorSystem.Instance.SetMonitorRaised(false, immediate: true);
@@ -161,6 +177,8 @@ namespace Tylerland.Core
             }
 
             StopAllCoroutines();
+            ResetScreenFadeImmediate();
+            _suppressNextNightStartedBroadcast = false;
             _isTransitioning = false;
             StartCoroutine(ExecuteTransition(GameState.NightIntro));
         }
@@ -173,13 +191,20 @@ namespace Tylerland.Core
             if (_isPaused)
             {
                 _isPaused = false;
-                Time.timeScale = 1f;
                 GameEvents.TriggerPauseToggled(false);
             }
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
             StopAllCoroutines();
+            ResetScreenFadeImmediate();
+            _suppressNextNightStartedBroadcast = false;
             _isTransitioning = false;
+            GameState previousState = _currentState;
             _currentState = GameState.Menu;
-            GameEvents.TriggerGameStateChanged(_currentState, GameState.Menu);
+            GameEvents.TriggerGameStateChanged(previousState, GameState.Menu);
 
             if (Application.CanStreamedLevelBeLoaded("MainMenu"))
             {
@@ -200,9 +225,17 @@ namespace Tylerland.Core
             if (_isPaused)
             {
                 _isPaused = false;
-                Time.timeScale = 1f;
+                GameEvents.TriggerPauseToggled(false);
             }
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+
+            // Clean up any active office/combat/UI state (crucial when restarting directly from Game Over!)
+            CleanupActiveOfficeState();
+
             StopAllCoroutines();
+            ResetScreenFadeImmediate();
+            _suppressNextNightStartedBroadcast = false;
             _isTransitioning = false;
 
             if (RunManager.HasInstance)
@@ -214,8 +247,24 @@ namespace Tylerland.Core
                 RunManager.Instance.State.currentNight = Mathf.Max(1, targetNight);
             }
 
+            GameState prevState = _currentState;
             _currentState = GameState.Menu;
+            if (prevState != GameState.Menu)
+            {
+                // Immediately hide GameOver / BetweenNightsUI so the player cannot double-click during the fade
+                GameEvents.TriggerGameStateChanged(prevState, GameState.Menu);
+            }
             StartCoroutine(ExecuteTransition(GameState.NightIntro));
+        }
+
+        private static void CleanupActiveOfficeState()
+        {
+            if (NightClock.HasInstance) NightClock.Instance.StopClock();
+            if (Tylerland.Office.QteSystem.HasInstance) Tylerland.Office.QteSystem.Instance.CancelActiveQte();
+            if (Tylerland.Office.CameraMonitorSystem.HasInstance) Tylerland.Office.CameraMonitorSystem.Instance.SetMonitorRaised(false, immediate: true);
+            if (Tylerland.Office.PlayerViewController.HasInstance) Tylerland.Office.PlayerViewController.Instance.SetMonitorState(false);
+            if (Tylerland.Office.AttackResolver.HasInstance) Tylerland.Office.AttackResolver.Instance.ClearAllThreats();
+            if (Tylerland.Animatronics.AnimatronicManager.HasInstance) Tylerland.Animatronics.AnimatronicManager.Instance.ResetAllToHome();
         }
 
         /// <summary>
@@ -232,6 +281,7 @@ namespace Tylerland.Core
 
             _isPaused = !_isPaused;
             Time.timeScale = _isPaused ? 0f : 1f;
+            AudioListener.pause = _isPaused;
             GameEvents.TriggerPauseToggled(_isPaused);
             Debug.Log($"[GameFlowManager] Game {(_isPaused ? "PAUSED" : "RESUMED")}");
         }
@@ -249,6 +299,7 @@ namespace Tylerland.Core
             {
                 _isPaused = false;
                 Time.timeScale = 1f;
+                AudioListener.pause = false;
                 GameEvents.TriggerPauseToggled(false);
             }
 
@@ -265,45 +316,36 @@ namespace Tylerland.Core
             // 4. Special state handling during black screen
             if (targetState == GameState.NightIntro)
             {
-                // Announce the night that is actually about to be played (e.g. Night 4 picked from the menu)
-                // so AnimatronicManager, NightClock, PhoneSystem etc. all initialize for THAT night.
-                // Skipped if this transition was itself triggered by an OnNightStarted event (avoids double init).
+                int night = RunManager.HasInstance ? RunManager.Instance.CurrentNight : 1;
                 if (_suppressNextNightStartedBroadcast)
                 {
                     _suppressNextNightStartedBroadcast = false;
                 }
                 else
                 {
-                    int night = RunManager.HasInstance ? RunManager.Instance.CurrentNight : 1;
                     Debug.Log($"[GameFlowManager] Broadcasting OnNightStarted({night}) for NightIntro.");
                     GameEvents.TriggerNightStarted(night);
                 }
 
+                float introDuration = _nightIntroDuration;
+                if (TylerlandBootstrap.HasInstance)
+                {
+                    var cfg = TylerlandBootstrap.Instance.GetConfigForNight(night);
+                    if (cfg != null && cfg.nightIntroDuration > 0f)
+                    {
+                        introDuration = cfg.nightIntroDuration;
+                    }
+                }
+
                 // Show intro card while black/faded
-                yield return new WaitForSeconds(_nightIntroDuration);
+                yield return new WaitForSeconds(introDuration);
                 // Auto-advance from NightIntro to NightActive
                 _currentState = GameState.NightActive;
                 GameEvents.TriggerGameStateChanged(GameState.NightIntro, GameState.NightActive);
             }
-            else if (targetState == GameState.NightEnd)
+            else if (targetState == GameState.NightEnd || targetState == GameState.Dead)
             {
-                // Ensure monitor tablet is fully lowered and camera view is reset
-                if (Tylerland.Office.CameraMonitorSystem.HasInstance)
-                {
-                    Tylerland.Office.CameraMonitorSystem.Instance.SetMonitorRaised(false, immediate: true);
-                }
-                if (Tylerland.Office.PlayerViewController.HasInstance)
-                {
-                    Tylerland.Office.PlayerViewController.Instance.SetMonitorState(false);
-                }
-                if (Tylerland.Office.AttackResolver.HasInstance)
-                {
-                    Tylerland.Office.AttackResolver.Instance.ClearAllThreats();
-                }
-                if (Tylerland.Animatronics.AnimatronicManager.HasInstance)
-                {
-                    Tylerland.Animatronics.AnimatronicManager.Instance.ResetAllToHome();
-                }
+                CleanupActiveOfficeState();
             }
             else if (targetState == GameState.RunReset)
             {
@@ -328,10 +370,17 @@ namespace Tylerland.Core
         #region Event Callbacks
         private void HandleNightCompleted(int nightNumber)
         {
-            if (_currentState == GameState.NightActive)
+            if (_currentState != GameState.NightActive) return;
+
+            // Force transition even if NightIntro's FadeFromBlack is still finishing (e.g., pressing 'N' immediately on night start)
+            if (_isTransitioning)
             {
-                TransitionTo(GameState.NightEnd);
+                StopAllCoroutines();
+                ResetScreenFadeImmediate();
+                _isTransitioning = false;
+                _suppressNextNightStartedBroadcast = false;
             }
+            StartCoroutine(ExecuteTransition(GameState.NightEnd));
         }
 
         private bool _suppressNextNightStartedBroadcast = false;
@@ -350,10 +399,15 @@ namespace Tylerland.Core
 
         private void HandlePlayerDied(string killer)
         {
-            if (_currentState == GameState.NightActive)
-            {
-                TransitionTo(GameState.Dead);
-            }
+            if (_currentState == GameState.Dead || _currentState == GameState.Menu || _currentState == GameState.Victory)
+                return;
+
+            // Force death transition even if an earlier fade/intro transition was still in progress
+            StopAllCoroutines();
+            ResetScreenFadeImmediate();
+            _isTransitioning = false;
+            _suppressNextNightStartedBroadcast = false;
+            StartCoroutine(ExecuteTransition(GameState.Dead));
         }
         #endregion
     }

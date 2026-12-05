@@ -59,13 +59,13 @@ namespace Tylerland.Config
         public bool passiveObserverBeforeActiveNight = true;
 
         [Header("Room Stages & Reaction Windows (GDD §4.6)")]
-        [Tooltip("Number of progression stages inside their room in Normal form (Tyler=4, Orville=6, Sandy=4, Erle=5)")]
+        [Tooltip("Number of progression stages inside their room in Normal form (Tyler=4, Orville=6, Sandy=5, Erle=5)")]
         [Range(1, 8)]
-        public int normalStageCount = 3;
+        public int normalStageCount = 4;
 
-        [Tooltip("Number of progression stages inside their room in Nightmare form (Sandy increases from 4 to 5 in Nightmare form!)")]
+        [Tooltip("Number of progression stages inside their room in Nightmare form (Tyler=4, Orville=6, Sandy=5, Erle=5)")]
         [Range(1, 8)]
-        public int nightmareStageCount = 3;
+        public int nightmareStageCount = 4;
 
         [Tooltip("Legacy route array kept for backward compatibility")]
         public int[] cameraRouteIndices = new int[] { 1, 1, 1, 1 };
@@ -73,7 +73,7 @@ namespace Tylerland.Config
         [Tooltip("Stage index (0-based: 0 = Stage 1, 1 = Stage 2) the animatronic resets to after being blocked by a closed door (Orville resets to Stage 2 -> index 1; others reset to Stage 1 -> index 0)")]
         public int retreatStageIndex = 0;
 
-        [Tooltip("Seconds the player has to close the door at final approach in Normal form (Tyler=10s, Orville=20s, Sandy=20s, Erle=15s)")]
+        [Tooltip("Seconds the player has to close the door at final approach in Normal form (Tyler=10s, Orville=20s, Sandy=20s, Erle=12s)")]
         [Range(1.0f, 30.0f)]
         public float attackWindowSeconds = 10.0f;
 
@@ -81,15 +81,13 @@ namespace Tylerland.Config
         [Range(1.0f, 30.0f)]
         public float nightmareAttackWindowSeconds = 10.0f;
 
-        [Header("Door Block Resource Impacts (GDD §4.2 - §4.5)")]
-        [Tooltip("Extra door Durability lost when blocking this animatronic's attack (in addition to base block wear)")]
+        [Header("Door Block Durability Impact (GDD §2.1 & §2.7 — Energy Removed)")]
+        [Tooltip("Extra door Durability lost when blocking this animatronic's attack (added to base 20 durability / 1 bar block wear)")]
         public float extraDurabilityLossOnBlock = 5.0f;
 
-        [Tooltip("Door Energy drained when blocking this animatronic in Normal form (Orville drains Energy on block; Tyler/Sandy/Erle = 0)")]
-        public float energyDrainOnNormalBlock = 0.0f;
-
-        [Tooltip("Door Energy drained when blocking this animatronic in Nightmare form (Nightmare Sandy causes heavy Energy drain on block!)")]
-        public float energyDrainOnNightmareBlock = 0.0f;
+        // Legacy serialized fields kept hidden for asset backward compatibility (GDD §2.1: Energy system removed)
+        [HideInInspector] public float energyDrainOnNormalBlock = 0.0f;
+        [HideInInspector] public float energyDrainOnNightmareBlock = 0.0f;
 
         [Header("AI Movement Timings")]
         [Tooltip("Base seconds between movement opportunity rolls")]

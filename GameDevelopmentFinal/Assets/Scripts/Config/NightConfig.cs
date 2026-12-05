@@ -10,8 +10,8 @@ namespace Tylerland.Config
     public class NightConfig : ScriptableObject
     {
         [Header("Night Overview")]
-        [Tooltip("The night index (1 to 6)")]
-        [Range(1, 6)]
+        [Tooltip("The night index (1 to 7; Night 6 = Vessel, Night 7 = True Vessel)")]
+        [Range(1, 7)]
         public int nightNumber = 1;
 
         [Tooltip("Real-time seconds per game hour. 90s = 9 minute night. Early nights can be faster (e.g. 60s).")]

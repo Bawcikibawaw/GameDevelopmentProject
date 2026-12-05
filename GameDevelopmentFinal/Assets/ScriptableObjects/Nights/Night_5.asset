@@ -18,8 +18,8 @@ MonoBehaviour:
   tylerAILevel: 6
   sharkAILevel: 6
   eagleAILevel: 6
-  snakeAILevel: 6
+  snakeAILevel: 10
   bossActive: 0
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: Hello? Hello! Welcome to your new summer job at Tylerland...
+  phoneCallSubtitles: You're... you're still here? Look, something is really wrong down there tonight. Their suits are shaking, and those doors aren't gonna hold forever. Keep your head on a swivel until six A.M., and whatever you do... don't let them inside the office.
   muteAllowed: 1
