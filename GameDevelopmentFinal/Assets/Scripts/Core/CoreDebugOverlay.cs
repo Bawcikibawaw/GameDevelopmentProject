@@ -128,6 +128,26 @@ namespace Tylerland.Core
                 }
             }
 
+            // 'F5'..'F8' & 'F10': Instant VHS Arcade Minigame preview (Sandy, Orville, Erle, Tyler, Vessel CREATE)
+            int previewMinigame = 0;
+            if (keyboard.f5Key.wasPressedThisFrame) previewMinigame = 1;
+            else if (keyboard.f6Key.wasPressedThisFrame) previewMinigame = 2;
+            else if (keyboard.f7Key.wasPressedThisFrame) previewMinigame = 3;
+            else if (keyboard.f8Key.wasPressedThisFrame) previewMinigame = 4;
+            else if (keyboard.f10Key.wasPressedThisFrame) previewMinigame = 5;
+
+            if (previewMinigame > 0)
+            {
+                var bnUi = Object.FindFirstObjectByType<Tylerland.UI.BetweenNightsUI>(FindObjectsInactive.Include);
+                if (bnUi != null)
+                {
+                    if (GameFlowManager.HasInstance) GameFlowManager.Instance.ForceEnterMinigameState();
+                    bnUi.DebugLaunchMinigame(previewMinigame);
+                    string[] labels = { "", "Sandy Repair", "Orville Med-Bay", "Erle Patrol", "Tyler Stage", "Vessel CREATE" };
+                    ShowCheatToast($"[CHEAT] VHS Minigame: {labels[previewMinigame]}");
+                }
+            }
+
             // 'F9': Force Run Reset (moved off 'R' so 'R' works for GDD N02 Late Repair Kit!)
             if (keyboard.f9Key.wasPressedThisFrame)
             {
@@ -160,8 +180,8 @@ namespace Tylerland.Core
 
             // Semi-transparent debug box
             GUI.color = Color.white;
-            int boxWidth = 450;
-            int boxHeight = 415;
+            int boxWidth = 460;
+            int boxHeight = 435;
             Rect rect = new Rect(20, 20, boxWidth, boxHeight);
             GUI.Box(rect, "TYLERLAND DEBUG OVERLAY [Toggle: 'H' or 'O']");
 
@@ -221,7 +241,7 @@ namespace Tylerland.Core
             }
 
             GUILayout.Space(6);
-            GUILayout.Label("<color=cyan><b>Cheats (Editor & Build):</b>\n[N] Jump to 6:00 AM (Finish)  | [K] Skip +1 Hour\n[T] Advance Phase +1 Stage    | [B] Summon Faced to Hallway\n[Y] Summon ALL 4 to Hallways  | [G] Unlock All 4 Weapons\n[M] +$100  [C] +5 Coins       | [J] Jumpscare  [F9] Reset</color>");
+            GUILayout.Label("<color=cyan><b>Cheats (Editor & Build):</b>\n[N] Jump to 6:00 AM (Finish)  | [K] Skip +1 Hour\n[T] Advance Phase +1 Stage    | [B] Summon Faced to Hallway\n[Y] Summon ALL 4 to Hallways  | [G] Unlock All 4 Weapons\n[M] +$100  [C] +5 Coins       | [J] Jumpscare  [F9] Reset\n[F5-F8] Sandy/Orville/Erle/Tyler VHS | [F10] CREATE VHS</color>");
 
             GUILayout.EndArea();
         }

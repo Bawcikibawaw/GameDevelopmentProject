@@ -268,6 +268,28 @@ namespace Tylerland.Core
         }
 
         /// <summary>
+        /// Immediately cleans up active office threats/clock and switches state to Minigame (used by playtest hotkeys).
+        /// </summary>
+        public void ForceEnterMinigameState()
+        {
+            if (_isPaused)
+            {
+                _isPaused = false;
+                Time.timeScale = 1f;
+                AudioListener.pause = false;
+                GameEvents.TriggerPauseToggled(false);
+            }
+            StopAllCoroutines();
+            _isTransitioning = false;
+            ResetScreenFadeImmediate();
+            CleanupActiveOfficeState();
+
+            GameState prev = _currentState;
+            _currentState = GameState.Minigame;
+            GameEvents.TriggerGameStateChanged(prev, GameState.Minigame);
+        }
+
+        /// <summary>
         /// Toggles pause state. Only allowed during NightActive.
         /// Freezes clock, AI tick, and audio timers.
         /// </summary>

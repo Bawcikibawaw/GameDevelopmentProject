@@ -887,5 +887,224 @@ namespace Tylerland.Core
             return clip;
         }
         #endregion
+
+        #region 8. Retro FNAF Arcade & VHS Minigame SFX
+        public static AudioClip GetVhsTapeInsertClip()
+        {
+            const string key = "sfx_vhs_insert";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const float duration = 0.55f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(8101);
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                // Plastic cassette click at t=0.04 and t=0.18 + motor tape whir
+                float click1 = Mathf.Exp(-Mathf.Abs(t - 0.04f) * 95f) * (white * 0.65f + Mathf.Sin(2f * Mathf.PI * 190f * t) * 0.45f);
+                float click2 = Mathf.Exp(-Mathf.Abs(t - 0.18f) * 80f) * (white * 0.55f + Mathf.Sin(2f * Mathf.PI * 145f * t) * 0.50f);
+                float whirEnv = Mathf.Clamp01((t - 0.16f) / 0.08f) * Mathf.Clamp01((duration - t) / 0.14f);
+                float whir = (Mathf.Sin(2f * Mathf.PI * (240f + t * 180f) * t) * 0.18f + white * 0.14f) * whirEnv;
+                data[i] = Mathf.Clamp(click1 + click2 + whir, -0.9f, 0.9f);
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+
+        public static AudioClip GetRetroStepClip()
+        {
+            const string key = "sfx_retro_step";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const float duration = 0.055f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                float sq = Mathf.Sin(2f * Mathf.PI * (150f - t * 900f) * t) >= 0f ? 1f : -1f;
+                float env = Mathf.Exp(-t * 48f);
+                data[i] = sq * env * 0.24f;
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+
+        public static AudioClip GetRetroActionClip(bool positive)
+        {
+            string key = positive ? "sfx_retro_act_pos" : "sfx_retro_act_hit";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            float duration = positive ? 0.28f : 0.12f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                float freq;
+                if (positive)
+                {
+                    freq = t < 0.09f ? 523.25f : (t < 0.18f ? 659.25f : 783.99f);
+                }
+                else
+                {
+                    freq = 280f + (t < 0.05f ? 120f : -60f);
+                }
+                float sq = Mathf.Sin(2f * Mathf.PI * freq * t) >= 0f ? 1f : -1f;
+                float env = Mathf.Clamp01(t / 0.005f) * Mathf.Clamp01((duration - t) / 0.04f);
+                data[i] = sq * env * 0.34f;
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+
+        public static AudioClip GetRetroGlitchClip(bool heavy)
+        {
+            string key = heavy ? "sfx_retro_glitch_heavy" : "sfx_retro_glitch_light";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            float duration = heavy ? 0.52f : 0.22f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(heavy ? 8202 : 8201);
+            float held = 0f;
+            int holdStep = heavy ? 7 : 4;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                if (i % holdStep == 0) held = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float buzz = Mathf.Sin(2f * Mathf.PI * (heavy ? 58f : 120f) * t) >= 0f ? 0.5f : -0.5f;
+                float tear = Mathf.Sin(2f * Mathf.PI * (heavy ? 24f : 15f) * t) > 0f ? 1f : 0.35f;
+                float env = Mathf.Clamp01(t / 0.01f) * Mathf.Clamp01((duration - t) / 0.06f);
+                data[i] = Mathf.Clamp((held * 0.65f + buzz * 0.45f) * tear * env * (heavy ? 0.85f : 0.55f), -0.92f, 0.92f);
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+
+        public static AudioClip GetOrvilleBrrrClip()
+        {
+            const string key = "sfx_orville_brrr";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const float duration = 0.78f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(8301);
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                // Two shuddering "brrr ... brrr" bursts
+                bool burst = (t < 0.31f) || (t > 0.41f && t < 0.74f);
+                if (!burst) { data[i] = 0f; continue; }
+                float rattle = Mathf.Sin(2f * Mathf.PI * 34f * t) >= 0f ? 1f : 0.25f;
+                float jaw = Mathf.Sin(2f * Mathf.PI * 92f * t) * 0.55f + (Mathf.Sin(2f * Mathf.PI * 184f * t) >= 0f ? 0.30f : -0.30f);
+                float grit = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.22f;
+                data[i] = Mathf.Clamp((jaw + grit) * rattle * 0.78f, -0.9f, 0.9f);
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+
+        public static AudioClip GetRetroSirenClip()
+        {
+            const string key = "sfx_retro_siren";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const float duration = 0.34f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                float freq = t < 0.17f ? 680f : 920f;
+                float sq = Mathf.Sin(2f * Mathf.PI * freq * t) >= 0f ? 1f : -1f;
+                float env = Mathf.Clamp01((duration - t) / 0.04f);
+                data[i] = sq * env * 0.26f;
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+
+        public static AudioClip GetRetroRoarClip()
+        {
+            const string key = "sfx_retro_roar";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const float duration = 0.85f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(8401);
+            float held = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                if (i % 10 == 0) held = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float pitch = Mathf.Lerp(210f, 78f, t / duration);
+                float saw = (2f * ((t * pitch) % 1f) - 1f);
+                float env = Mathf.Clamp01(t / 0.04f) * Mathf.Clamp01((duration - t) / 0.20f);
+                data[i] = Mathf.Clamp((saw * 0.55f + held * 0.55f) * env * 0.82f, -0.92f, 0.92f);
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+
+        public static AudioClip GetRetroVoiceBlipClip(int variant)
+        {
+            int idx = Mathf.Abs(variant) % 5;
+            string key = $"sfx_retro_voice_{idx}";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const float duration = 0.11f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            float[] freqs = { 130f, 155f, 118f, 142f, 96f };
+            float baseF = freqs[idx];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                float sq1 = Mathf.Sin(2f * Mathf.PI * baseF * t) >= 0f ? 0.55f : -0.55f;
+                float sq2 = Mathf.Sin(2f * Mathf.PI * (baseF * 2.02f) * t) >= 0f ? 0.28f : -0.28f;
+                float env = Mathf.Clamp01(t / 0.008f) * Mathf.Clamp01((duration - t) / 0.03f);
+                data[i] = (sq1 + sq2) * env * 0.42f;
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+        #endregion
     }
 }

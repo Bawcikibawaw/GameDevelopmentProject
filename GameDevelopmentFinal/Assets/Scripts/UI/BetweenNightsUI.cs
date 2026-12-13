@@ -5,6 +5,7 @@ using Tylerland.Core;
 using Tylerland.Config;
 using Tylerland.Animatronics;
 using Tylerland.Office;
+using Tylerland.Minigames;
 
 namespace Tylerland.UI
 {
@@ -89,12 +90,8 @@ namespace Tylerland.UI
         private int _selectedSoulShopTab = 0;
         private readonly HashSet<string> _purchasedOfferIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
-        // Character Minigame & CREATE step state
+        // Active character minigame night index (1=Sandy, 2=Orville, 3=Erle, 4=Tyler)
         private int _minigameNight = 1;
-        private int _minigameStep = 0;
-        private readonly bool[] _createVisited = new bool[4]; // 0=Sandy, 1=Orville, 2=Erle, 3=Tyler
-        private bool _createDialoguePhase = false;
-        private int _createDialogueLine = 0;
 
         private void Awake()
         {
@@ -453,8 +450,7 @@ namespace Tylerland.UI
                     break;
 
                 case HubSubView.CharacterMinigame:
-                    _headerTitle.text = GetMinigameHeader(_minigameNight);
-                    _headerSub.text = "Retro narrative sequence (no failure state) — permanently unlocks weapon & opens Soul Shop.";
+                    SetUseCustomArtLayer(true);
                     BuildCharacterMinigameView();
                     break;
 
@@ -483,8 +479,7 @@ namespace Tylerland.UI
                     break;
 
                 case HubSubView.CreateMinigame:
-                    _headerTitle.text = "◈ CREATE — UNDERGROUND CENTER";
-                    _headerSub.text = "All four Nightmare forms encountered in one run. Complete the four creation interactions.";
+                    SetUseCustomArtLayer(true);
                     BuildCreateMinigameView();
                     break;
 
@@ -1681,10 +1676,26 @@ namespace Tylerland.UI
         #endregion
 
         #region 4 Retro Character Narrative Minigames (GDD pp.28-29) & Newspaper Clippings
+        /// <summary>
+        /// Debug/playtest entry point to immediately preview any of the 5 FNAF/VHS minigames
+        /// (1=Sandy, 2=Orville, 3=Erle, 4=Tyler, 5=Vessel CREATE).
+        /// </summary>
+        public void DebugLaunchMinigame(int minigameIndex)
+        {
+            SetVisible(true);
+            if (minigameIndex >= 5)
+            {
+                StartCreateSequence();
+            }
+            else
+            {
+                StartCharacterMinigame(Mathf.Clamp(minigameIndex, 1, 4));
+            }
+        }
+
         private void StartCharacterMinigame(int night)
         {
             _minigameNight = Mathf.Clamp(night, 1, 4);
-            _minigameStep = 0;
             OpenSubView(HubSubView.CharacterMinigame);
         }
 
@@ -1710,161 +1721,18 @@ namespace Tylerland.UI
             }
         }
 
-        private static string GetMinigameHeader(int night)
-        {
-            switch (night)
-            {
-                case 1: return "🔧 MINIGAME 1 — SANDY'S REPAIR SHIFT";
-                case 2: return "🩹 MINIGAME 2 — ORVILLE'S MEDICAL BAY";
-                case 3: return "🚔 MINIGAME 3 — SHERIFF ERLE'S PATROL";
-                default: return "🎤 MINIGAME 4 — TYLER'S STAGE SHOW";
-            }
-        }
-
         private void BuildCharacterMinigameView()
         {
             string weapon = GetWeaponForNightMinigame(_minigameNight);
             bool alreadyUnlocked = MetaProgressionManager.HasInstance && MetaProgressionManager.Instance.HasUnlockedSoulItem(weapon);
+            RetroMinigameType type = (RetroMinigameType)Mathf.Clamp(_minigameNight, 1, 4);
 
-            // Retro CRT Stage Box
-            var stage = TylerlandUIKit.CreatePanel(_contentContainer, "RetroStage", new Color(0.02f, 0.03f, 0.04f, 1f), false);
-            TylerlandUIKit.AddBorder(stage.gameObject, _minigameStep >= 2 ? TylerlandUIKit.AccentCrimson : TylerlandUIKit.AccentGold, 2.5f);
-            var vlg = stage.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(36, 36, 32, 32);
-            vlg.spacing = 18f;
-            vlg.childForceExpandWidth = true;
-            stage.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-
-            GetMinigameStepContent(_minigameNight, _minigameStep, out int totalSteps, out string sceneTitle, out string sceneDesc, out string actionLabel, out bool isHorrorBeat);
-
-            TylerlandUIKit.CreateText(stage, $"STEP {_minigameStep + 1} / {totalSteps}   —   {sceneTitle}", 24, isHorrorBeat ? TylerlandUIKit.AccentCrimsonHover : TylerlandUIKit.AccentGold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            var body = TylerlandUIKit.CreateText(stage, sceneDesc, 21, isHorrorBeat ? new Color(1f, 0.72f, 0.72f) : TylerlandUIKit.TextPrimary, TextAnchor.MiddleCenter);
-            body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-
-            TylerlandUIKit.CreateButton(stage, actionLabel, isHorrorBeat ? TylerlandUIKit.AccentCrimson : TylerlandUIKit.AccentEmerald, () =>
-            {
-                AudioSettingsManager.PlayTestTone(isHorrorBeat);
-                _minigameStep++;
-                if (_minigameStep >= totalSteps)
-                {
-                    CompleteCharacterMinigame(_minigameNight);
-                }
-                else
-                {
-                    OpenSubView(HubSubView.CharacterMinigame);
-                }
-            }, 60f, 22);
-
-            // GDD p.29: Minigames do not have to be replayed on later runs if weapon is already unlocked
-            if (alreadyUnlocked)
-            {
-                TylerlandUIKit.CreateButton(_contentContainer, $"⏭ SKIP REPLAY ({weapon} ALREADY UNLOCKED) → SOUL SHOP", TylerlandUIKit.BtnNeutral, () =>
-                {
-                    OpenSubView(HubSubView.SoulShop);
-                }, 46f, 18);
-            }
-        }
-
-        private static void GetMinigameStepContent(int night, int step, out int totalSteps, out string title, out string desc, out string btn, out bool isHorror)
-        {
-            isHorror = false;
-            if (night == 1) // Sandy: 4 repair tasks
-            {
-                totalSteps = 4;
-                switch (step)
-                {
-                    case 0:
-                        title = "REPAIR TASK 1: BROKEN CHAIR";
-                        desc = "A wooden dining chair in the family steakhouse has a loose leg.\nSandy inspects the joint cheerfully with his wrench.";
-                        btn = "🔧 REPAIR CHAIR";
-                        return;
-                    case 1:
-                        title = "REPAIR TASK 2: WOBBLY TABLE";
-                        desc = "A booth table near the stage needs its brackets tightened.\nEverything fits together like building blocks.";
-                        btn = "🔧 REPAIR TABLE";
-                        return;
-                    case 2:
-                        title = "REPAIR TASK 3: BACKSTAGE DOOR";
-                        desc = "The maintenance hinge squeaks slightly.\nSandy unscrews, realigns, and bolts the frame back together.";
-                        btn = "🔧 REPAIR DOOR";
-                        return;
-                    default:
-                        isHorror = true;
-                        title = "REPAIR TASK 4: 'DEFECTIVE PART'";
-                        desc = "A staff member stands near the workbench. Sandy's optical feed glitches red around their arm.\n\n<b>\"His arm is too defective. I need to remove it and put it back properly!\"</b>";
-                        btn = "⚠ COMPLETE SEQUENCE";
-                        return;
-                }
-            }
-            if (night == 2) // Orville: 3 injured children
-            {
-                totalSteps = 3;
-                switch (step)
-                {
-                    case 0:
-                        title = "PATIENT 1: SCRAPED KNEE";
-                        desc = "Orville kneels beside the first child with a bandage.\nA faint scent of blood registers in his sensors — a brief visual glitch ripples across the screen.";
-                        btn = "🩹 APPLY BANDAGE";
-                        return;
-                    case 1:
-                        isHorror = true;
-                        title = "PATIENT 2: 'BRRR, BRRR'";
-                        desc = "Orville wraps the second child's hand. Static interference intensifies.\nA low mechanical vibration — <i>\"brrr, brrr\"</i> — shakes his jaw assembly.";
-                        btn = "🩹 APPLY BANDAGE";
-                        return;
-                    default:
-                        isHorror = true;
-                        title = "PATIENT 3: CARE PROTOCOL COLLAPSE";
-                        desc = "The third child cries near the first-aid table. Orville's corrupted care system flags the patient itself as the injury.\n\n<b>He loses control and lunges at the child's head.</b>";
-                        btn = "⚠ COMPLETE SEQUENCE";
-                        return;
-                }
-            }
-            if (night == 3) // Erle: 3 police-car pursuits
-            {
-                totalSteps = 3;
-                switch (step)
-                {
-                    case 0:
-                        title = "PURSUIT 1: PATROL ROUTINE";
-                        desc = "Sheriff Erle flashes his siren across the arcade floor and intercepts a fleeing 'suspect'.\n\"Howdy, partner! Justice served!\"";
-                        btn = "🚔 APPREHEND SUSPECT";
-                        return;
-                    case 1:
-                        title = "PURSUIT 2: SECOND APPREHENSION";
-                        desc = "Erle corners another figure near the western archway.\nHis identity scanner flashes green-red, logging another 'criminal caught.'";
-                        btn = "🚔 APPREHEND SUSPECT";
-                        return;
-                    default:
-                        isHorror = true;
-                        title = "PURSUIT 3: SCANNER BREAKDOWN";
-                        desc = "Erle celebrates catching the third suspect — then the retro overlay cracks away.\n\n<b>There were no criminals. He has run people over.</b>";
-                        btn = "⚠ COMPLETE SEQUENCE";
-                        return;
-                }
-            }
-
-            // Night 4: Tyler — 3 stage entrances
-            totalSteps = 3;
-            switch (step)
-            {
-                case 0:
-                    title = "STAGE ENTRANCE 1: OPENING NUMBER";
-                    desc = "The crimson curtains part. Tyler the Lion steps into the spotlight to cheers and music.";
-                    btn = "🎤 ENTER STAGE";
-                    return;
-                case 1:
-                    title = "STAGE ENTRANCE 2: ENCORE";
-                    desc = "The cheerful Tylerland melody plays again. Tyler takes center stage, smiling down at the crowd.";
-                    btn = "🎤 ENTER STAGE";
-                    return;
-                default:
-                    isHorror = true;
-                    title = "STAGE ENTRANCE 3: 'GREAT SHOW!'";
-                    desc = "The curtains tear open. Tyler emerges bloodstained, looks down at the motionless bodies before the stage, and roars mockingly.\n\n<b><size=30>GREAT SHOW!</size></b>";
-                    btn = "⚠ COMPLETE SEQUENCE";
-                    return;
-            }
+            RetroMinigamePlayer.Mount(
+                _customArtLayer,
+                type,
+                allowSkip: alreadyUnlocked,
+                onComplete: () => CompleteCharacterMinigame(_minigameNight),
+                onSkipReplay: () => OpenSubView(HubSubView.SoulShop));
         }
 
         private void CompleteCharacterMinigame(int night)
@@ -1915,103 +1783,29 @@ namespace Tylerland.UI
         #region Vessel CREATE Minigame (GDD §8 p.35 — No Newspaper) & Night 6 Transition
         private void StartCreateSequence()
         {
-            for (int i = 0; i < 4; i++) _createVisited[i] = false;
-            _createDialoguePhase = false;
-            _createDialogueLine = 0;
             OpenSubView(HubSubView.CreateMinigame);
         }
 
-        private static readonly string[] CreateDialogueLines =
-        {
-            "\"WE ARE THE ONE.\"",
-            "\"WE ARE TOGETHER.\"",
-            "\"WE ARE PERCY.\"",
-            "\"PERCIVAL SUMMERS.\""
-        };
-
         private void BuildCreateMinigameView()
         {
-            var stage = TylerlandUIKit.CreatePanel(_contentContainer, "CreateStage", new Color(0.02f, 0.01f, 0.03f, 1f), false);
-            TylerlandUIKit.AddBorder(stage.gameObject, TylerlandUIKit.AccentCrimson, 2.5f);
-            var vlg = stage.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(32, 32, 26, 26);
-            vlg.spacing = 16f;
-            vlg.childForceExpandWidth = true;
-            stage.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            RetroMinigamePlayer.Mount(
+                _customArtLayer,
+                RetroMinigameType.VesselCreate,
+                allowSkip: false,
+                onComplete: CompleteCreateSequence,
+                onSkipReplay: null);
+        }
 
-            if (_createDialoguePhase)
+        private void CompleteCreateSequence()
+        {
+            if (RunManager.HasInstance) RunManager.Instance.State.hasCompletedCreateSequence = true;
+            if (MetaProgressionManager.HasInstance)
             {
-                TylerlandUIKit.CreateText(stage, "THE FOUR ANIMATRONICS EMERGE FROM THEIR DOORS AND FACE VESSEL.", 20, TylerlandUIKit.TextMuted, TextAnchor.MiddleCenter, FontStyle.Italic);
-
-                string lines = "";
-                for (int i = 0; i <= _createDialogueLine && i < CreateDialogueLines.Length; i++)
-                {
-                    lines += (i > 0 ? "\n\n" : "") + $"<size=30><b>{CreateDialogueLines[i]}</b></size>";
-                }
-                var dlg = TylerlandUIKit.CreateText(stage, lines, 28, TylerlandUIKit.AccentCrimsonHover, TextAnchor.MiddleCenter, FontStyle.Bold);
-                dlg.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-
-                bool isLast = _createDialogueLine >= CreateDialogueLines.Length - 1;
-                TylerlandUIKit.CreateButton(stage, isLast ? "⚔ BEGIN NIGHT 6 — VESSEL" : "CONTINUE...", TylerlandUIKit.AccentCrimson, () =>
-                {
-                    AudioSettingsManager.PlayTestTone(true);
-                    if (!isLast)
-                    {
-                        _createDialogueLine++;
-                        OpenSubView(HubSubView.CreateMinigame);
-                    }
-                    else
-                    {
-                        if (RunManager.HasInstance) RunManager.Instance.State.hasCompletedCreateSequence = true;
-                        if (MetaProgressionManager.HasInstance)
-                        {
-                            MetaProgressionManager.Instance.UnlockLoreFlag("CODEX_VESSEL_REVEAL");
-                            MetaProgressionManager.Instance.SaveToDisk();
-                        }
-                        // No newspaper clipping after CREATE; Night 6 begins directly
-                        if (RunManager.HasInstance) RunManager.Instance.AdvanceToNextNight();
-                    }
-                }, 58f, 22);
-                return;
+                MetaProgressionManager.Instance.UnlockLoreFlag("CODEX_VESSEL_REVEAL");
+                MetaProgressionManager.Instance.SaveToDisk();
             }
-
-            bool allDone = _createVisited[0] && _createVisited[1] && _createVisited[2] && _createVisited[3];
-            TylerlandUIKit.CreateText(stage,
-                allDone
-                    ? "All four CREATE interactions complete. Return to the center of underground Tylerland."
-                    : "Vessel stands at the center of underground Tylerland. Complete the four directional CREATE interactions:",
-                20, TylerlandUIKit.TextPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
-
-            var grid = new GameObject("CreateDirections", typeof(RectTransform));
-            grid.transform.SetParent(stage, false);
-            var hlg = grid.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 16f;
-            hlg.childForceExpandWidth = true;
-            grid.AddComponent<LayoutElement>().flexibleHeight = 1f;
-
-            string[] dirNames = { "REAR: CREATE SANDY", "RIGHT: CREATE ORVILLE", "LEFT: CREATE ERLE", "CENTER: CREATE TYLER" };
-            for (int i = 0; i < 4; i++)
-            {
-                int idx = i;
-                bool done = _createVisited[idx];
-                var btn = TylerlandUIKit.CreateButton(grid.transform, done ? $"✓ {dirNames[i]}" : dirNames[i], done ? TylerlandUIKit.AccentEmerald : TylerlandUIKit.AccentPurple, () =>
-                {
-                    _createVisited[idx] = true;
-                    AudioSettingsManager.PlayTestTone(false);
-                    OpenSubView(HubSubView.CreateMinigame);
-                }, 90f, 18);
-                btn.interactable = !done;
-            }
-
-            if (allDone)
-            {
-                TylerlandUIKit.CreateButton(stage, "◈ RETURN TO CENTER", TylerlandUIKit.AccentCrimson, () =>
-                {
-                    _createDialoguePhase = true;
-                    _createDialogueLine = 0;
-                    OpenSubView(HubSubView.CreateMinigame);
-                }, 58f, 22);
-            }
+            // No newspaper clipping after CREATE; Night 6 begins directly (GDD p.35)
+            if (RunManager.HasInstance) RunManager.Instance.AdvanceToNextNight();
         }
 
         private void BuildNight6TransitionView()

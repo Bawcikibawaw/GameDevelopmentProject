@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 928b9a9452abbde49bcdfefe981880a7, type: 3}
+  m_Name: MinigameArtConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Tylerland.Config.MinigameArtConfig
+  sandyMapBackground: {fileID: 21300000, guid: 12e20ec20a728bda97679ff6f727cb75, type: 3}
+  sandyWalk1: {fileID: 21300000, guid: 8be442b57d9527db9fa49d1eff98c703, type: 3}
+  sandyWalk2: {fileID: 21300000, guid: 9c218fef41da57aa4da3d8a26fd26af9, type: 3}
+  chairBroken: {fileID: 21300000, guid: c2fa5b927438ad9a7be5be290f92cbed, type: 3}
+  chairFixed: {fileID: 21300000, guid: 9bd0cf3e9298429b3363a144b7b9bceb, type: 3}
+  tableBroken: {fileID: 21300000, guid: 1623164c847468fbe97d2ed941b37490, type: 3}
+  tableFixed: {fileID: 21300000, guid: 37cbcdd45844d23dd64c5fc2869b6845, type: 3}
+  doorBroken: {fileID: 21300000, guid: 7e07cd108503a1c4514125b3ef1f6df6, type: 3}
+  doorFixed: {fileID: 21300000, guid: 4d98f2533d195297aa29a97326267a58, type: 3}
+  staffIdle: {fileID: 21300000, guid: 3c23212c959ab2ea00a89c0add818027, type: 3}
+  staffHorror: {fileID: 21300000, guid: 3c8b24cf848bf48ba374e2f1cb30d65f, type: 3}
+  orvilleMapBackground: {fileID: 21300000, guid: f957432fe43b5c9644fd508c00bd3dbd, type: 3}
+  orvilleWalk1: {fileID: 21300000, guid: 207d137b595c8b63a5170c00cb81261d, type: 3}
+  orvilleWalk2: {fileID: 21300000, guid: ebdd45ecaf0e3c60a85e95dd162a9e59, type: 3}
+  childInjured: {fileID: 21300000, guid: c31760f3ea0273846b316b1f3be5284c, type: 3}
+  childBandaged: {fileID: 21300000, guid: 5e74a521dbbdaaabdb4b87bf839e406c, type: 3}
+  childHorror: {fileID: 21300000, guid: 043a49a206d102347638719130704414, type: 3}
+  erleRoadBackground: {fileID: 21300000, guid: b438b4938cbfe80fefd10df2e0ad1ee9, type: 3}
+  erleCar1: {fileID: 21300000, guid: 2e0f15996659b9d24323cd57b01b353f, type: 3}
+  erleCar2: {fileID: 21300000, guid: afdc8d70afade5701455b346d85c393f, type: 3}
+  suspectRun1: {fileID: 21300000, guid: 01559c7777f1a48542e0cb8ad3b891b9, type: 3}
+  suspectRun2: {fileID: 21300000, guid: 2cdf6f70a4ea436a483c5a28f71c8bb7, type: 3}
+  victimTruth: {fileID: 21300000, guid: 24a227eb0e31d5c88e0ac4b6d287f616, type: 3}
+  tylerStageBackground: {fileID: 21300000, guid: cc0261b3bd13d6d0ec69d2aef8113e52, type: 3}
+  tylerNormal1: {fileID: 21300000, guid: 168da906da3492a44d41c21401e24226, type: 3}
+  tylerNormal2: {fileID: 21300000, guid: 64648cbba2e65377d4e5cd335f0139d5, type: 3}
+  tylerBloody1: {fileID: 21300000, guid: 004f48da7ebe77f9608f85ab17ac0e67, type: 3}
+  tylerBloody2: {fileID: 21300000, guid: 5732143ec5f81630a8bcaf8b0e862085, type: 3}
+  crowdCheer: {fileID: 21300000, guid: 9b0ec5222a475cbe14fe6ec2620b64cb, type: 3}
+  crowdBodies: {fileID: 21300000, guid: ba9ac627274151057171621d09e59319, type: 3}
+  createHubBackground: {fileID: 21300000, guid: 748084125c0c07845c325aac6b2fb70b, type: 3}
+  vesselWalk1: {fileID: 21300000, guid: 3e21871c703b01f8d5a0118d2d59c967, type: 3}
+  vesselWalk2: {fileID: 21300000, guid: 5b1ffbe518f50f03a13a810eb221025f, type: 3}
+  createShellSandy: {fileID: 21300000, guid: 34bdaea472acb217a2850b9348515746, type: 3}
+  createShellOrville: {fileID: 21300000, guid: 5e17470e3ce8d9712530654357206e76, type: 3}
+  createShellErle: {fileID: 21300000, guid: 800be787185bbbe6027a0ffa360a90f5, type: 3}
+  createShellTyler: {fileID: 21300000, guid: cd79e5c5faa47af62508f87d0555d81f, type: 3}
+  arrowBeacon: {fileID: 21300000, guid: 3822d71568d3298f1913bfdbd92dc42b, type: 3}
+  sparkBurst: {fileID: 21300000, guid: d98e1f162c98902845b1f7c77588755f, type: 3}
