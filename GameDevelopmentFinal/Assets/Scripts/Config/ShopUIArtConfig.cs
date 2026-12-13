@@ -6,8 +6,8 @@ using UnityEditor;
 namespace Tylerland.Config
 {
     /// <summary>
-    /// Holds the hand-drawn 2D UI & Shop sprites from Assets/Sprites/shops and UI/
-    /// for the Night-End Clipboard (Route Choice), Mara's Shop (Normal Market), and Soul Shop.
+    /// Holds the hand-drawn 2D UI, Shop v2, Soul Shop v2, and Dark Room sprites
+    /// for the Night-End Clipboard, Mara's Shop (shop.ver2), Soul Shop (soulshop.ver2), and Dark Rooms (darkroom).
     /// Placed in Assets/Resources/ShopUIArtConfig.asset so all sprites are automatically bundled
     /// in both Unity Editor Play Mode and Standalone Builds.
     /// </summary>
@@ -16,6 +16,9 @@ namespace Tylerland.Config
     {
         public const string ResourcesPath = "ShopUIArtConfig";
         private const string FolderPath = "Assets/Sprites/shops and UI/";
+        private const string ShopV2Folder = "Assets/Sprites/shop.ver2/";
+        private const string SoulShopV2Folder = "Assets/Sprites/soulshop.ver2/";
+        private const string DarkRoomFolder = "Assets/Sprites/darkroom/";
 
         [Header("Night End / Between-Nights Clipboard")]
         public Sprite nightEndClipboard;
@@ -23,21 +26,35 @@ namespace Tylerland.Config
         public Sprite nightEndForecastPaper;
         public Sprite nightEndRoutePaper;
 
-        [Header("Normal Market — Mara's Shop")]
+        [Header("Normal Market — Mara's Shop (shop.ver2)")]
         public Sprite normalShopBackground;
         public Sprite normalShopForeground;
         public Sprite normalShopKeeper;
         public Sprite normalShopSign;
         public Sprite normalShopTipsJar;
+        public Sprite normalShopDecor;
+        public Sprite normalShopDownButton;
+        public Sprite[] normalShopCharacterIcons = new Sprite[4]; // [0]=Sandy, [1]=Orville, [2]=Erle, [3]=Tyler
 
-        [Header("Soul Shop")]
+        [Header("Soul Shop (soulshop.ver2)")]
         public Sprite soulShopBackground;
         public Sprite soulShopForeground;
+        public Sprite soulShopKeeper;
+        public Sprite soulShopButton;
+        public Sprite soulShopDownButton;
+        public Sprite soulShopSoulIconsSheet;
+        public Sprite[] soulShopCharacterIcons = new Sprite[4]; // [0]=Sandy, [1]=Orville, [2]=Erle, [3]=Tyler
 
-        [Header("Shared Shop Button Cards (shop.normal and soul.buttons)")]
-        public Sprite shopButtonTan;          // _0 (warm tan highlight / action card)
-        public Sprite shopButtonLavender;     // _1 (standard lavender item card)
-        public Sprite shopButtonSoulDiamond;  // _2 (dark-rimmed lavender diamond card for Soul Shop)
+        [Header("Shared Shop Button Cards (shop.buttons.ver2)")]
+        public Sprite shopButtonTan;          // shop.buttons.ver2_0 (gold/tan lion hover card)
+        public Sprite shopButtonLavender;     // shop.buttons.ver2_1 (lavender Mara-mask default card)
+        public Sprite shopButtonSoulDiamond;  // soulshop.button (monochrome stitched-skull card)
+
+        [Header("Dark Room 2D Sprites (Assets/Sprites/darkroom/)")]
+        public Sprite darkRoomSideWall;   // darkroom.wall1.png (solid side walls)
+        public Sprite darkRoomFrontWall;  // darkroom.wall2.png (front wall with doorway cutout)
+        public Sprite darkRoomFloor;      // darkroom.floor.png
+        public Sprite darkRoomCeiling;    // darkroom.celling.png
 
         public bool HasNightEndArt => nightEndClipboard != null && nightEndRoutePaper != null;
         public bool HasNormalShopArt => normalShopBackground != null && normalShopForeground != null;
@@ -47,7 +64,7 @@ namespace Tylerland.Config
 
         /// <summary>
         /// Loads ShopUIArtConfig from Resources (works in all builds) and auto-fills any missing
-        /// references from Assets/Sprites/shops and UI/ when running in the Unity Editor.
+        /// references from the sprite folders when running in the Unity Editor.
         /// </summary>
         public static ShopUIArtConfig LoadOrResolve()
         {
@@ -65,6 +82,20 @@ namespace Tylerland.Config
             return _cached;
         }
 
+        public Sprite GetNormalCharacterIcon(int tabIndex)
+        {
+            if (normalShopCharacterIcons != null && tabIndex >= 0 && tabIndex < normalShopCharacterIcons.Length)
+                return normalShopCharacterIcons[tabIndex];
+            return null;
+        }
+
+        public Sprite GetSoulCharacterIcon(int tabIndex)
+        {
+            if (soulShopCharacterIcons != null && tabIndex >= 0 && tabIndex < soulShopCharacterIcons.Length)
+                return soulShopCharacterIcons[tabIndex];
+            return null;
+        }
+
 #if UNITY_EDITOR
         public void FillMissingFromEditorFolder()
         {
@@ -73,18 +104,27 @@ namespace Tylerland.Config
             if (nightEndForecastPaper == null) nightEndForecastPaper = LoadFirstSprite(FolderPath + "nightendpaper2.png");
             if (nightEndRoutePaper == null) nightEndRoutePaper = LoadFirstSprite(FolderPath + "nightend.papers2.png");
 
-            if (normalShopBackground == null) normalShopBackground = LoadFirstSprite(FolderPath + "shop.normal.background.png");
-            if (normalShopForeground == null) normalShopForeground = LoadFirstSprite(FolderPath + "shop.normal.foreground.png");
-            if (normalShopKeeper == null) normalShopKeeper = LoadFirstSprite(FolderPath + "shop.normal.shopkeeper.png");
-            if (normalShopSign == null) normalShopSign = LoadFirstSprite(FolderPath + "shop.normal.shopsign.png");
-            if (normalShopTipsJar == null) normalShopTipsJar = LoadFirstSprite(FolderPath + "shop.normal.jar.png");
+            // Mara's Shop v2 (shop.ver2)
+            if (normalShopBackground == null) normalShopBackground = LoadFirstSprite(ShopV2Folder + "shop.background.ver2.png");
+            if (normalShopForeground == null) normalShopForeground = LoadFirstSprite(ShopV2Folder + "shop.foreground.ver2.png");
+            if (normalShopKeeper == null) normalShopKeeper = LoadFirstSprite(ShopV2Folder + "shop.shopkeeper.ver2.png");
+            if (normalShopSign == null) normalShopSign = LoadFirstSprite(ShopV2Folder + "shop.shopsign.ver2.png");
+            if (normalShopTipsJar == null) normalShopTipsJar = LoadFirstSprite(ShopV2Folder + "shop.jar.ver2.png");
+            if (normalShopDecor == null) normalShopDecor = LoadFirstSprite(ShopV2Folder + "shop.decor.png");
+            if (normalShopDownButton == null) normalShopDownButton = LoadFirstSprite(ShopV2Folder + "shop.downbutton.png");
 
-            if (soulShopBackground == null) soulShopBackground = LoadFirstSprite(FolderPath + "shop.soul.background.png");
-            if (soulShopForeground == null) soulShopForeground = LoadFirstSprite(FolderPath + "shop.soul.foreground.png");
+            // Soul Shop v2 (soulshop.ver2)
+            if (soulShopBackground == null) soulShopBackground = LoadFirstSprite(SoulShopV2Folder + "soulshop.background.png");
+            if (soulShopForeground == null) soulShopForeground = LoadFirstSprite(SoulShopV2Folder + "soulshop.foreground.png");
+            if (soulShopKeeper == null) soulShopKeeper = LoadFirstSprite(SoulShopV2Folder + "soulshop.shopkeeper.fixed.png");
+            if (soulShopButton == null) soulShopButton = LoadFirstSprite(SoulShopV2Folder + "soulshop.button.png");
+            if (soulShopDownButton == null) soulShopDownButton = LoadFirstSprite(SoulShopV2Folder + "soulshop.downbutton.png");
+            if (soulShopSoulIconsSheet == null) soulShopSoulIconsSheet = LoadFirstSprite(SoulShopV2Folder + "soulshop.soulicons.png");
 
-            if (shopButtonTan == null || shopButtonLavender == null || shopButtonSoulDiamond == null)
+            // Shop buttons v2: _0 = Gold/Tan Lion (hover), _1 = Lavender Mara-Mask (default)
+            if (shopButtonTan == null || shopButtonLavender == null)
             {
-                var all = AssetDatabase.LoadAllAssetsAtPath(FolderPath + "shop.normal and soul.buttons.png");
+                var all = AssetDatabase.LoadAllAssetsAtPath(ShopV2Folder + "shop.buttons.ver2.png");
                 if (all != null)
                 {
                     foreach (var obj in all)
@@ -92,9 +132,36 @@ namespace Tylerland.Config
                         if (!(obj is Sprite sp)) continue;
                         if (sp.name.EndsWith("_0") && shopButtonTan == null) shopButtonTan = sp;
                         else if (sp.name.EndsWith("_1") && shopButtonLavender == null) shopButtonLavender = sp;
-                        else if (sp.name.EndsWith("_2") && shopButtonSoulDiamond == null) shopButtonSoulDiamond = sp;
                     }
                 }
+            }
+            if (shopButtonSoulDiamond == null) shopButtonSoulDiamond = soulShopButton;
+
+            // Character icons sheet order in PNG matches mockup tab order: [0]=Sandy, [1]=Erle, [2]=Orville, [3]=Tyler
+            FillCharacterIcons(ShopV2Folder + "shop.charactericons.png", ref normalShopCharacterIcons);
+            FillCharacterIcons(SoulShopV2Folder + "soulshop.animatronicsicons.png", ref soulShopCharacterIcons);
+
+            // Dark Room 2D sprites
+            if (darkRoomSideWall == null) darkRoomSideWall = LoadFirstSprite(DarkRoomFolder + "darkroom.wall1.png");
+            if (darkRoomFrontWall == null) darkRoomFrontWall = LoadFirstSprite(DarkRoomFolder + "darkroom.wall2.png");
+            if (darkRoomFloor == null) darkRoomFloor = LoadFirstSprite(DarkRoomFolder + "darkroom.floor.png");
+            if (darkRoomCeiling == null) darkRoomCeiling = LoadFirstSprite(DarkRoomFolder + "darkroom.celling.png");
+        }
+
+        private static void FillCharacterIcons(string assetPath, ref Sprite[] target)
+        {
+            if (target == null || target.Length != 4) target = new Sprite[4];
+            if (target[0] != null && target[1] != null && target[2] != null && target[3] != null) return;
+
+            var all = AssetDatabase.LoadAllAssetsAtPath(assetPath);
+            if (all == null) return;
+            foreach (var obj in all)
+            {
+                if (!(obj is Sprite sp)) continue;
+                if (sp.name.EndsWith("_0") && target[0] == null) target[0] = sp;      // Sandy
+                else if (sp.name.EndsWith("_1") && target[1] == null) target[1] = sp; // Erle
+                else if (sp.name.EndsWith("_2") && target[2] == null) target[2] = sp; // Orville
+                else if (sp.name.EndsWith("_3") && target[3] == null) target[3] = sp; // Tyler
             }
         }
 

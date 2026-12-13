@@ -37,8 +37,8 @@ namespace Tylerland.UI
             { "tyler", "Tyler (Center)" }
         };
 
-        private static readonly string[] ShopTabAnimIds = { "sandy", "orville", "erle", "tyler" };
-        private static readonly string[] ShopTabAnimLabels = { "SANDY", "ORVILLE", "ERLE", "TYLER" };
+        private static readonly string[] ShopTabAnimIds = { "sandy", "erle", "orville", "tyler" };
+        private static readonly string[] ShopTabAnimLabels = { "SANDY", "ERLE", "ORVILLE", "TYLER" };
 
         private Canvas _canvas;
         private GameObject _rootPanel;
@@ -58,11 +58,12 @@ namespace Tylerland.UI
         private Button _primaryFooterBtn;
         private Text _primaryFooterBtnText;
 
-        // Subtle Mara's Shop idle animation targets
+        // Subtle Mara's Shop & Soul Shop idle animation targets
         private RectTransform _maraKeeperRect;
         private float _maraBaseAnchorY;
         private RectTransform _maraSignRect;
         private RectTransform _tipsJarRect;
+        private RectTransform _soulKeeperRect;
         private float _tipsJarBounceTimer;
         private int _tipsGivenCount;
 
@@ -125,6 +126,14 @@ namespace Tylerland.UI
                     _tipsJarBounceTimer = Mathf.Max(0f, _tipsJarBounceTimer - Time.unscaledDeltaTime * 4f);
                     float s = 1f + Mathf.Sin(_tipsJarBounceTimer * Mathf.PI) * 0.14f;
                     _tipsJarRect.localScale = new Vector3(s, s, 1f);
+                }
+            }
+            else if (_subView == HubSubView.SoulShop)
+            {
+                if (_soulKeeperRect != null)
+                {
+                    float breath = 1f + Mathf.Sin(Time.unscaledTime * 1.6f) * 0.010f;
+                    _soulKeeperRect.localScale = new Vector3(1f, breath, 1f);
                 }
             }
         }
@@ -343,6 +352,7 @@ namespace Tylerland.UI
             _maraKeeperRect = null;
             _maraSignRect = null;
             _tipsJarRect = null;
+            _soulKeeperRect = null;
         }
 
         private void SetUseCustomArtLayer(bool useCustomArt)
@@ -365,11 +375,11 @@ namespace Tylerland.UI
             {
                 if (_subView == HubSubView.NormalMarket)
                 {
-                    _customCurrencyText.text = $"SALARY: <color=#4ade80><b>${money}</b></color>   <color=#d8b4fe>|   SOUL COINS: ✦ {souls}</color>";
+                    _customCurrencyText.text = $"<color=#fef08a><b>${money}</b></color>";
                 }
                 else if (_subView == HubSubView.SoulShop)
                 {
-                    _customCurrencyText.text = $"<color=#f0abfc>✦ SOUL COINS: <b>{souls}</b></color>";
+                    _customCurrencyText.text = $"<b>{souls}</b>";
                 }
                 else
                 {
@@ -1066,7 +1076,7 @@ namespace Tylerland.UI
                 routeBDesc,
                 alreadyUnlocked ? "MINIGAME /\nSOUL SHOP" : $"PLAY {charName.ToUpper()}\nMINIGAME",
                 _artConfig.shopButtonLavender,
-                _artConfig.shopButtonSoulDiamond,
+                _artConfig.shopButtonTan,
                 () => StartCharacterMinigame(completedNight));
         }
 
@@ -1128,102 +1138,177 @@ namespace Tylerland.UI
             btnTxtRt.offsetMax = new Vector2(-14f, -8f);
         }
 
+        private static readonly Rect SoulButtonCropUv = new Rect(90f / 640f, 98f / 384f, 460f / 640f, 205f / 384f);
+        private static readonly Rect SoulDownButtonCropUv = new Rect(103f / 1536f, 54f / 184f, 1330f / 1536f, 58f / 184f);
+        private static readonly Rect MaraDownButtonCropUv = new Rect(8f / 1408f, 125f / 312f, 1392f / 1408f, 54f / 312f);
+
+        private static Button CreateCroppedRawCardButton(
+            Transform parent,
+            string name,
+            Texture texture,
+            Rect uvRect,
+            UnityEngine.Events.UnityAction onClick,
+            bool interactable = true,
+            Color? normalTint = null,
+            Color? hoverTint = null)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(RawImage), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var raw = go.GetComponent<RawImage>();
+            raw.texture = texture;
+            raw.uvRect = uvRect;
+            raw.color = Color.white;
+            raw.raycastTarget = true;
+
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = raw;
+            btn.transition = Selectable.Transition.ColorTint;
+            var cb = btn.colors;
+            cb.normalColor = normalTint ?? Color.white;
+            cb.highlightedColor = hoverTint ?? new Color(1.18f, 1.18f, 1.24f, 1f);
+            cb.pressedColor = new Color(0.84f, 0.84f, 0.90f, 1f);
+            cb.selectedColor = hoverTint ?? Color.white;
+            cb.disabledColor = new Color(0.70f, 0.70f, 0.74f, 1f);
+            btn.colors = cb;
+            btn.interactable = interactable;
+
+            if (onClick != null) btn.onClick.AddListener(onClick);
+            return btn;
+        }
+
+        private static GameObject BuildBareIconTabButton(
+            Transform parent,
+            string label,
+            Sprite iconSprite,
+            bool active,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            var go = new GameObject("BareCharIcon_" + label, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+
+            var img = go.GetComponent<Image>();
+            img.sprite = iconSprite;
+            img.preserveAspect = true;
+            img.raycastTarget = true;
+            img.color = Color.white;
+
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            btn.transition = Selectable.Transition.ColorTint;
+            var cb = btn.colors;
+            cb.normalColor = active ? Color.white : new Color(0.72f, 0.72f, 0.76f, 0.92f);
+            cb.highlightedColor = Color.white;
+            cb.pressedColor = new Color(0.88f, 0.88f, 0.92f, 1f);
+            cb.selectedColor = Color.white;
+            btn.colors = cb;
+
+            go.transform.localScale = active ? new Vector3(1.12f, 1.12f, 1f) : new Vector3(0.94f, 0.94f, 1f);
+            if (onClick != null) btn.onClick.AddListener(onClick);
+            return go;
+        }
+
         private void BuildCustomNormalMarketView(int completedNight)
         {
             EnsureNormalOffersRolledForNight();
             _selectedNormalShopTab = Mathf.Clamp(_selectedNormalShopTab, 0, 3);
             var activeTabOffers = _rolledNormalOffersByTab[_selectedNormalShopTab];
 
-            // Layer 1: Dark wavy purple wall backdrop
+            // Layer 1: Dark wavy purple wall backdrop (shop.background.ver2)
             CreateArtImage(_customArtLayer, "MaraWallBG", _artConfig.normalShopBackground, Vector2.zero, Vector2.one, false, false);
 
-            // Layer 2: Hanging yellow "MARA'S SHOP" sign (top-left)
+            // Layer 2: Ceiling hanging-stars decor strip (shop.decor: 1920x256 -> top 23.7% of screen)
+            if (_artConfig.normalShopDecor != null)
+            {
+                CreateArtImage(_customArtLayer, "MaraCeilingDecor", _artConfig.normalShopDecor, new Vector2(0f, 0.763f), new Vector2(1f, 1.0f), false, false);
+            }
+
+            // Layer 3: Hanging yellow tilted "MARA'S SHOP" sign (shop.shopsign.ver2)
             if (_artConfig.normalShopSign != null)
             {
-                var sign = CreateArtImage(_customArtLayer, "MaraSign", _artConfig.normalShopSign, new Vector2(0.032f, 0.715f), new Vector2(0.422f, 1.005f), true, false);
+                var sign = CreateArtImage(_customArtLayer, "MaraSign", _artConfig.normalShopSign, new Vector2(0.015f, 0.700f), new Vector2(0.405f, 1.005f), true, false);
                 _maraSignRect = sign.rectTransform;
                 _maraSignRect.pivot = new Vector2(0.5f, 1.0f);
             }
 
-            // Layer 3: Pink counter & recessed dark purple item tray foreground
-            CreateArtImage(_customArtLayer, "MaraCounterFG", _artConfig.normalShopForeground, Vector2.zero, Vector2.one, false, false);
+            // Layer 4: Purple counter & recessed dark tray foreground (shop.foreground.ver2: 1920x632 -> bottom 58.52% of screen; counter top sits at y=0.537)
+            CreateArtImage(_customArtLayer, "MaraCounterFG", _artConfig.normalShopForeground, Vector2.zero, new Vector2(1f, 0.5852f), false, false);
 
-            // Layer 4: Mara the Jester shopkeeper (1 layer ABOVE counter, planted flush onto the pink surface; compensates for 3% bottom PNG padding)
+            // Layer 5: Mara the Jester shopkeeper (shop.shopkeeper.ver2: bottom resting arm planted flush at y=0.538 on the counter)
             if (_artConfig.normalShopKeeper != null)
             {
-                var keeper = CreateArtImage(_customArtLayer, "MaraShopkeeper", _artConfig.normalShopKeeper, new Vector2(0.500f, 0.504f), new Vector2(0.868f, 0.994f), false, false);
+                var keeper = CreateArtImage(_customArtLayer, "MaraShopkeeper", _artConfig.normalShopKeeper, new Vector2(0.515f, 0.484f), new Vector2(0.881f, 0.960f), false, false);
                 _maraKeeperRect = keeper.rectTransform;
                 _maraKeeperRect.pivot = new Vector2(0.5f, 0.0f);
                 _maraBaseAnchorY = _maraKeeperRect.anchoredPosition.y;
             }
 
-            // Layer 5: Interactive "Tips" jar resting flush on the pink counter (compensates for 25% bottom PNG padding)
+            // Layer 6: Interactive "Tips" jar resting flush on the purple counter (shop.jar.ver2)
             if (_artConfig.normalShopTipsJar != null)
             {
-                var jarImg = CreateArtImage(_customArtLayer, "MaraTipsJar", _artConfig.normalShopTipsJar, new Vector2(0.856f, 0.475f), new Vector2(0.932f, 0.655f), false, true);
+                var jarImg = CreateArtImage(_customArtLayer, "MaraTipsJar", _artConfig.normalShopTipsJar, new Vector2(0.860f, 0.478f), new Vector2(0.950f, 0.695f), false, true);
                 _tipsJarRect = jarImg.rectTransform;
                 var jarBtn = jarImg.gameObject.AddComponent<Button>();
                 jarBtn.targetGraphic = jarImg;
                 jarBtn.onClick.AddListener(OnMaraTipsJarClicked);
             }
 
-            // Layer 6: Counter-Top HUD Strip + 4 Animatronic Tabs (left wall under sign, above pink counter)
-            var hudStrip = new GameObject("MaraHudStrip", typeof(RectTransform));
-            hudStrip.transform.SetParent(_customArtLayer, false);
-            var hudRt = hudStrip.GetComponent<RectTransform>();
-            hudRt.anchorMin = new Vector2(0.044f, 0.536f);
-            hudRt.anchorMax = new Vector2(0.525f, 0.706f);
-            hudRt.offsetMin = Vector2.zero;
-            hudRt.offsetMax = Vector2.zero;
-
-            var hudVlg = hudStrip.AddComponent<VerticalLayoutGroup>();
-            hudVlg.spacing = 6f;
-            hudVlg.childAlignment = TextAnchor.LowerLeft;
-            hudVlg.childForceExpandWidth = true;
-            hudVlg.childForceExpandHeight = false;
-
-            _customCurrencyText = CreateShadowedText(hudStrip.transform, "", 24, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _customCurrencyText.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
-
-            _customFeedbackText = CreateShadowedText(hudStrip.transform, "", 16, new Color(0.98f, 0.92f, 0.70f), TextAnchor.MiddleLeft, FontStyle.Italic);
-            _customFeedbackText.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
-
-            // 4 Animatronic Shop Tabs (5 items per tab = 20 items total tonight)
-            var tabRow = new GameObject("MaraAnimatronicTabs", typeof(RectTransform));
-            tabRow.transform.SetParent(hudStrip.transform, false);
-            var tabHlg = tabRow.AddComponent<HorizontalLayoutGroup>();
-            tabHlg.spacing = 10f;
-            tabHlg.childForceExpandWidth = true;
-            tabRow.AddComponent<LayoutElement>().preferredHeight = 40f;
+            // Layer 7: 4 Bare Hand-Drawn Character Icons directly under "MARA'S SHOP" sign (matching mockup — NO boxes!)
+            var iconRow = new GameObject("MaraBareCharacterIcons", typeof(RectTransform));
+            iconRow.transform.SetParent(_customArtLayer, false);
+            var iconRt = iconRow.GetComponent<RectTransform>();
+            iconRt.anchorMin = new Vector2(0.036f, 0.554f);
+            iconRt.anchorMax = new Vector2(0.398f, 0.696f);
+            iconRt.offsetMin = Vector2.zero;
+            iconRt.offsetMax = Vector2.zero;
+            var iconHlg = iconRow.AddComponent<HorizontalLayoutGroup>();
+            iconHlg.spacing = 12f;
+            iconHlg.childAlignment = TextAnchor.MiddleCenter;
+            iconHlg.childForceExpandWidth = true;
+            iconHlg.childForceExpandHeight = true;
 
             for (int t = 0; t < 4; t++)
             {
                 int tabIdx = t;
                 bool active = (_selectedNormalShopTab == tabIdx);
-                var tabBtn = TylerlandUIKit.CreateButton(
-                    tabRow.transform,
+                BuildBareIconTabButton(
+                    iconRow.transform,
                     ShopTabAnimLabels[t],
-                    active ? new Color(0.76f, 0.56f, 0.36f, 0.98f) : new Color(0.30f, 0.18f, 0.42f, 0.92f),
+                    _artConfig.GetNormalCharacterIcon(t),
+                    active,
                     () =>
                     {
                         if (_selectedNormalShopTab == tabIdx) return;
                         _selectedNormalShopTab = tabIdx;
                         AudioSettingsManager.PlayTestTone(false);
                         OpenSubView(HubSubView.NormalMarket);
-                    },
-                    38f, 16);
-                if (active)
-                {
-                    TylerlandUIKit.AddBorder(tabBtn.gameObject, new Color(1f, 0.92f, 0.62f, 0.95f), 2f);
-                }
+                    });
             }
 
-            // Layer 7: Recessed Dark Item Tray (4 columns x 2 rows)
+            // Compact Cash & Mara Feedback readout floating cleanly between the 4 character icons and Mara
+            var cashCol = new GameObject("MaraCashReadout", typeof(RectTransform));
+            cashCol.transform.SetParent(_customArtLayer, false);
+            var cashRt = cashCol.GetComponent<RectTransform>();
+            cashRt.anchorMin = new Vector2(0.405f, 0.548f);
+            cashRt.anchorMax = new Vector2(0.558f, 0.700f);
+            cashRt.offsetMin = Vector2.zero;
+            cashRt.offsetMax = Vector2.zero;
+            var cashVlg = cashCol.AddComponent<VerticalLayoutGroup>();
+            cashVlg.spacing = 2f;
+            cashVlg.childAlignment = TextAnchor.LowerLeft;
+            cashVlg.childForceExpandWidth = true;
+            cashVlg.childForceExpandHeight = false;
+
+            _customCurrencyText = CreateShadowedText(cashCol.transform, "", 32, new Color(1f, 0.94f, 0.55f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            _customCurrencyText.gameObject.AddComponent<LayoutElement>().preferredHeight = 38f;
+            _customFeedbackText = CreateShadowedText(cashCol.transform, "", 13, new Color(0.98f, 0.92f, 0.74f), TextAnchor.UpperLeft, FontStyle.Italic);
+            _customFeedbackText.gameObject.AddComponent<LayoutElement>().preferredHeight = 46f;
+
+            // Layer 8: Recessed Dark Item Tray — 4 columns x 2 rows matching Mara's mockup exact proportions!
             var tray = new GameObject("MaraTrayGrid", typeof(RectTransform));
             tray.transform.SetParent(_customArtLayer, false);
             var trayRt = tray.GetComponent<RectTransform>();
-            trayRt.anchorMin = new Vector2(0.068f, 0.088f);
-            trayRt.anchorMax = new Vector2(0.932f, 0.482f);
+            trayRt.anchorMin = new Vector2(0.068f, 0.095f);
+            trayRt.anchorMax = new Vector2(0.932f, 0.490f);
             trayRt.offsetMin = Vector2.zero;
             trayRt.offsetMax = Vector2.zero;
 
@@ -1235,13 +1320,13 @@ namespace Tylerland.UI
                 bool bought = _purchasedOfferIds.Contains(offer.Id);
                 bool canAfford = !bought && cash >= offer.Cost;
 
-                // All Normal Market buttons default to lavender (_1) and highlight to tan (_0) on hover/select
+                // shop.buttons.ver2: Lavender Mara-mask (_1) default, Gold/Tan Lion (_0) on hover/select
                 var cardBtn = CreateSpriteCardButton(tray.transform, "MaraOffer_" + offer.Id, _artConfig.shopButtonLavender, _artConfig.shopButtonTan, () =>
                 {
                     if (bought || !RunManager.HasInstance) return;
                     if (!RunManager.Instance.SpendMoney(offer.Cost))
                     {
-                        ShowFeedback($"Need ${offer.Cost} Salary for {offer.DisplayName}!", true);
+                        ShowFeedback($"Need ${offer.Cost} for {offer.DisplayName}!", true);
                         return;
                     }
                     RunManager.Instance.AddUpgrade(offer.Id);
@@ -1252,7 +1337,7 @@ namespace Tylerland.UI
                     ShowFeedback($"Purchased {offer.DisplayName}!");
                 }, canAfford);
 
-                ConfigureGridSlot(cardBtn.GetComponent<RectTransform>(), i);
+                ConfigureGridSlot(cardBtn.GetComponent<RectTransform>(), i, cols: 4, rows: 2, gapX: 0.012f, gapY: 0.040f);
                 PopulateShopCardVisual(
                     cardBtn.transform,
                     $"{offer.AnimatronicLabel.ToUpper()} • {offer.Id.Replace("_", "-")}",
@@ -1261,15 +1346,30 @@ namespace Tylerland.UI
                     offer.Description);
             }
 
-            // Slot 5 (Row 2, Col 2): Leave Mara's Shop & Start Next Night (same default lavender, tan on hover)
-            var leaveBtn = CreateSpriteCardButton(tray.transform, "LeaveMaraShopBtn", _artConfig.shopButtonLavender, _artConfig.shopButtonTan, OnPrimaryFooterClicked, true);
-            ConfigureGridSlot(leaveBtn.GetComponent<RectTransform>(), 5);
-            PopulateShopCardVisual(
-                leaveBtn.transform,
-                "EXIT SHOP",
-                $"<color=#86efac>NIGHT {completedNight + 1}</color>",
-                "▶ LEAVE MARA'S SHOP",
-                $"Begin Night {completedNight + 1} immediately.\n(Minigame & Soul Shop are locked this intermission.)");
+            // Layer 9: Full-Width UV-Cropped Bottom Bar tucked cleanly in the lower purple counter margin (matching mockup!)
+            if (_artConfig.normalShopDownButton != null && _artConfig.normalShopDownButton.texture != null)
+            {
+                var downBtn = CreateCroppedRawCardButton(
+                    _customArtLayer,
+                    "LeaveMaraShopDownBtn",
+                    _artConfig.normalShopDownButton.texture,
+                    MaraDownButtonCropUv,
+                    OnPrimaryFooterClicked,
+                    true,
+                    normalTint: Color.white,
+                    hoverTint: new Color(1.12f, 1.06f, 0.90f, 1f));
+                var downRt = downBtn.GetComponent<RectTransform>();
+                downRt.anchorMin = new Vector2(0.135f, 0.016f);
+                downRt.anchorMax = new Vector2(0.865f, 0.068f);
+                downRt.offsetMin = Vector2.zero;
+                downRt.offsetMax = Vector2.zero;
+
+                var downTxt = CreateShadowedText(downBtn.transform, $"▶ LEAVE MARA'S SHOP — START NIGHT {completedNight + 1}", 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                downTxt.rectTransform.anchorMin = Vector2.zero;
+                downTxt.rectTransform.anchorMax = Vector2.one;
+                downTxt.rectTransform.offsetMin = Vector2.zero;
+                downTxt.rectTransform.offsetMax = Vector2.zero;
+            }
         }
 
         private void OnMaraTipsJarClicked()
@@ -1291,129 +1391,264 @@ namespace Tylerland.UI
 
         private void BuildCustomSoulShopView(int completedNight)
         {
-            var ownedList = MetaProgressionManager.HasInstance ? MetaProgressionManager.Instance.State.unlockedSoulItems : null;
             EnsureSoulOffersRolledForNight();
             _selectedSoulShopTab = Mathf.Clamp(_selectedSoulShopTab, 0, 3);
             var activeTabOffers = _rolledSoulOffersByTab[_selectedSoulShopTab];
 
-            // Layer 1: Swirling pink/purple Soul Shop background (visible through cutout window)
+            // Layer 1: Full-brightness stark monochrome TV static backdrop (soulshop.background — matches mockup!)
             CreateArtImage(_customArtLayer, "SoulShopBG", _artConfig.soulShopBackground, Vector2.zero, Vector2.one, false, false);
 
-            // Layer 2: Pixel-art "SOUL SHOP" header & cutout window foreground frame
+            // Layer 2: Starry sky & pine-tree frame with transparent inner cutout (x=0.104..0.896, y=0.041..0.598)
             CreateArtImage(_customArtLayer, "SoulShopFG", _artConfig.soulShopForeground, Vector2.zero, Vector2.one, false, false);
 
-            // Layer 3: 4 Animatronic Tabs cleanly aligned along the top inside edge of the Soul Shop cutout
-            var tabRow = new GameObject("SoulAnimatronicTabs", typeof(RectTransform));
-            tabRow.transform.SetParent(_customArtLayer, false);
-            var tabRt = tabRow.GetComponent<RectTransform>();
-            tabRt.anchorMin = new Vector2(0.069f, 0.474f);
-            tabRt.anchorMax = new Vector2(0.931f, 0.512f);
-            tabRt.offsetMin = Vector2.zero;
-            tabRt.offsetMax = Vector2.zero;
-            var tabHlg = tabRow.AddComponent<HorizontalLayoutGroup>();
-            tabHlg.spacing = 12f;
-            tabHlg.childForceExpandWidth = true;
-            tabHlg.childForceExpandHeight = true;
+            // Layer 3: Stitched-lion Soul Shopkeeper holding the Moon & Sun resting flush atop the cutout border
+            if (_artConfig.soulShopKeeper != null)
+            {
+                var keeper = CreateArtImage(_customArtLayer, "SoulShopkeeper", _artConfig.soulShopKeeper, new Vector2(0.015f, 0.514f), new Vector2(0.985f, 0.990f), false, false);
+                _soulKeeperRect = keeper.rectTransform;
+                _soulKeeperRect.pivot = new Vector2(0.5f, 0.0f);
+            }
+
+            // Layer 4A: Top-Left inside cutout — 4 Bare Monochrome Character Icons (matching mockup — NO boxes!)
+            var iconRow = new GameObject("SoulBareCharacterIcons", typeof(RectTransform));
+            iconRow.transform.SetParent(_customArtLayer, false);
+            var iconRt = iconRow.GetComponent<RectTransform>();
+            iconRt.anchorMin = new Vector2(0.112f, 0.506f);
+            iconRt.anchorMax = new Vector2(0.306f, 0.588f);
+            iconRt.offsetMin = Vector2.zero;
+            iconRt.offsetMax = Vector2.zero;
+            var iconHlg = iconRow.AddComponent<HorizontalLayoutGroup>();
+            iconHlg.spacing = 6f;
+            iconHlg.childAlignment = TextAnchor.MiddleLeft;
+            iconHlg.childForceExpandWidth = true;
+            iconHlg.childForceExpandHeight = true;
 
             for (int t = 0; t < 4; t++)
             {
                 int tabIdx = t;
                 bool active = (_selectedSoulShopTab == tabIdx);
-                var tabBtn = TylerlandUIKit.CreateButton(
-                    tabRow.transform,
-                    $"{ShopTabAnimLabels[t]}",
-                    active ? new Color(0.56f, 0.34f, 0.78f, 0.98f) : new Color(0.14f, 0.08f, 0.24f, 0.94f),
+                BuildBareIconTabButton(
+                    iconRow.transform,
+                    ShopTabAnimLabels[t],
+                    _artConfig.GetSoulCharacterIcon(t),
+                    active,
                     () =>
                     {
                         if (_selectedSoulShopTab == tabIdx) return;
                         _selectedSoulShopTab = tabIdx;
                         AudioSettingsManager.PlayTestTone(false);
                         OpenSubView(HubSubView.SoulShop);
-                    },
-                    36f, 16);
-                if (active)
-                {
-                    TylerlandUIKit.AddBorder(tabBtn.gameObject, new Color(0.96f, 0.76f, 1f, 0.98f), 2f);
-                }
+                    });
             }
 
-            // Layer 4: Cutout Window 4x2 Grid below the tab strip
-            var grid = new GameObject("SoulShopGrid", typeof(RectTransform));
+            // Layer 4B: Top-Center inside cutout — Bold stark black "CHOOSE YOUR POWER" title directly on the static
+            var titleCol = new GameObject("SoulTitleCol", typeof(RectTransform));
+            titleCol.transform.SetParent(_customArtLayer, false);
+            var titleRt = titleCol.GetComponent<RectTransform>();
+            titleRt.anchorMin = new Vector2(0.315f, 0.504f);
+            titleRt.anchorMax = new Vector2(0.695f, 0.590f);
+            titleRt.offsetMin = Vector2.zero;
+            titleRt.offsetMax = Vector2.zero;
+
+            var powerTxt = TylerlandUIKit.CreateText(titleCol.transform, "CHOOSE YOUR POWER", 34, Color.black, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var powerOutline = powerTxt.gameObject.AddComponent<Outline>();
+            powerOutline.effectColor = new Color(1f, 1f, 1f, 0.55f);
+            powerOutline.effectDistance = new Vector2(1.4f, -1.4f);
+            powerTxt.rectTransform.anchorMin = new Vector2(0f, 0.30f);
+            powerTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            powerTxt.rectTransform.offsetMin = Vector2.zero;
+            powerTxt.rectTransform.offsetMax = Vector2.zero;
+
+            _customFeedbackText = TylerlandUIKit.CreateText(titleCol.transform, "", 15, Color.black, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var fbOutline = _customFeedbackText.gameObject.AddComponent<Outline>();
+            fbOutline.effectColor = new Color(1f, 1f, 1f, 0.80f);
+            fbOutline.effectDistance = new Vector2(1.2f, -1.2f);
+            _customFeedbackText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            _customFeedbackText.rectTransform.anchorMax = new Vector2(1f, 0.34f);
+            _customFeedbackText.rectTransform.offsetMin = Vector2.zero;
+            _customFeedbackText.rectTransform.offsetMax = Vector2.zero;
+
+            // Layer 4C: Top-Right inside cutout — Stark black Soul Coin count + Black Soul Icon directly on the static
+            var walletRow = new GameObject("SoulWalletTopRight", typeof(RectTransform));
+            walletRow.transform.SetParent(_customArtLayer, false);
+            var walletRt = walletRow.GetComponent<RectTransform>();
+            walletRt.anchorMin = new Vector2(0.760f, 0.512f);
+            walletRt.anchorMax = new Vector2(0.884f, 0.584f);
+            walletRt.offsetMin = Vector2.zero;
+            walletRt.offsetMax = Vector2.zero;
+            var walletHlg = walletRow.AddComponent<HorizontalLayoutGroup>();
+            walletHlg.spacing = 6f;
+            walletHlg.childAlignment = TextAnchor.MiddleRight;
+            walletHlg.childForceExpandWidth = false;
+            walletHlg.childForceExpandHeight = false;
+
+            _customCurrencyText = TylerlandUIKit.CreateText(walletRow.transform, "", 36, Color.black, TextAnchor.MiddleRight, FontStyle.Bold);
+            var curOutline = _customCurrencyText.gameObject.AddComponent<Outline>();
+            curOutline.effectColor = new Color(1f, 1f, 1f, 0.65f);
+            curOutline.effectDistance = new Vector2(1.4f, -1.4f);
+
+            if (_artConfig.soulShopSoulIconsSheet != null && _artConfig.soulShopSoulIconsSheet.texture != null)
+            {
+                CreateSoulCoinIconRawImage(walletRow.transform, _artConfig.soulShopSoulIconsSheet.texture, lightVariant: false, size: 38f);
+            }
+
+            // Layer 5: STRICTLY 3 FIXED EQUAL-WIDTH SLOTS (cols: 3, rows: 1) inside the cutout window!
+            // Cards NEVER stretch horizontally even if only 1 or 2 items remain unowned in this tab.
+            var grid = new GameObject("SoulShopThreeSlots", typeof(RectTransform));
             grid.transform.SetParent(_customArtLayer, false);
             var gridRt = grid.GetComponent<RectTransform>();
-            gridRt.anchorMin = new Vector2(0.069f, 0.094f);
-            gridRt.anchorMax = new Vector2(0.931f, 0.464f);
+            gridRt.anchorMin = new Vector2(0.122f, 0.165f);
+            gridRt.anchorMax = new Vector2(0.878f, 0.470f);
             gridRt.offsetMin = Vector2.zero;
             gridRt.offsetMax = Vector2.zero;
 
             int souls = MetaProgressionManager.HasInstance ? MetaProgressionManager.Instance.SoulCoins : 0;
-            int ownedCount = ShopCatalog.CountOwnedSoulShopItems(ownedList);
+            Texture soulCardTex = _artConfig.soulShopButton != null ? _artConfig.soulShopButton.texture : null;
+            Texture soulIconsTex = _artConfig.soulShopSoulIconsSheet != null ? _artConfig.soulShopSoulIconsSheet.texture : null;
 
-            if (activeTabOffers.Count == 0)
+            for (int slotIdx = 0; slotIdx < 3; slotIdx++)
             {
-                var emptyCard = CreateSpriteCardButton(grid.transform, "AllOwnedCard", _artConfig.shopButtonLavender, _artConfig.shopButtonLavender, null, false);
-                ConfigureGridSlot(emptyCard.GetComponent<RectTransform>(), 0);
-                PopulateShopCardVisual(emptyCard.transform, $"{ShopTabAnimLabels[_selectedSoulShopTab]} COMPLETE", "✦ 6/6", "ALL ITEMS OWNED", $"All 6 permanent {ShopTabAnimLabels[_selectedSoulShopTab]} Soul Shop upgrades are unlocked!");
-            }
-            else
-            {
-                for (int i = 0; i < activeTabOffers.Count && i < ShopCatalog.SoulShopOffersPerNight; i++)
+                bool hasOffer = slotIdx < activeTabOffers.Count;
+                if (hasOffer)
                 {
-                    var offer = activeTabOffers[i];
+                    var offer = activeTabOffers[slotIdx];
                     bool bought = _purchasedOfferIds.Contains(offer.Id);
                     bool canAfford = !bought && souls >= offer.Cost;
 
-                    // All Soul Shop buttons default to lavender (_1) and highlight to the diamond-bordered card (_2) on hover/select
-                    var cardBtn = CreateSpriteCardButton(grid.transform, "SoulOffer_" + offer.Id, _artConfig.shopButtonLavender, _artConfig.shopButtonSoulDiamond, () =>
-                    {
-                        if (bought || !MetaProgressionManager.HasInstance) return;
-                        if (!MetaProgressionManager.Instance.SpendSoulCoins(offer.Cost))
+                    var cardBtn = CreateCroppedRawCardButton(
+                        grid.transform,
+                        "SoulOffer_" + offer.Id,
+                        soulCardTex,
+                        SoulButtonCropUv,
+                        () =>
                         {
-                            ShowFeedback($"Need ✦ {offer.Cost} Soul Coins for {offer.DisplayName}!", true);
-                            return;
-                        }
-                        MetaProgressionManager.Instance.UnlockSoulItem(offer.Id);
-                        if (DoorSystemManager.HasInstance) DoorSystemManager.Instance.ApplyUpgradesToAllDoors();
-                        _purchasedOfferIds.Add(offer.Id);
-                        AudioSettingsManager.PlayTestTone(false);
-                        OpenSubView(HubSubView.SoulShop);
-                        ShowFeedback($"Permanently unlocked {offer.DisplayName}!");
-                    }, canAfford);
+                            if (bought || !MetaProgressionManager.HasInstance) return;
+                            if (!MetaProgressionManager.Instance.SpendSoulCoins(offer.Cost))
+                            {
+                                ShowFeedback($"Need {offer.Cost} Soul Coins!", true);
+                                return;
+                            }
+                            MetaProgressionManager.Instance.UnlockSoulItem(offer.Id);
+                            if (DoorSystemManager.HasInstance) DoorSystemManager.Instance.ApplyUpgradesToAllDoors();
+                            _purchasedOfferIds.Add(offer.Id);
+                            AudioSettingsManager.PlayTestTone(false);
+                            OpenSubView(HubSubView.SoulShop);
+                            ShowFeedback($"Unlocked {offer.DisplayName}!");
+                        },
+                        canAfford,
+                        normalTint: Color.white,
+                        hoverTint: new Color(1.22f, 1.22f, 1.28f, 1f));
 
-                    ConfigureGridSlot(cardBtn.GetComponent<RectTransform>(), i);
-                    PopulateShopCardVisual(
+                    ConfigureGridSlot(cardBtn.GetComponent<RectTransform>(), slotIdx, cols: 3, rows: 1, gapX: 0.024f, gapY: 0f);
+                    PopulateSoulShopCardVisual(
                         cardBtn.transform,
-                        $"{offer.AnimatronicLabel.ToUpper()} • PERMANENT",
-                        bought ? "<color=#86efac>✓ OWNED</color>" : (canAfford ? $"<color=#f0abfc>✦ {offer.Cost}</color>" : $"<color=#fca5a5>✦ {offer.Cost}</color>"),
                         offer.DisplayName,
-                        offer.Description);
+                        offer.Description,
+                        bought ? "<color=#86efac>✓ OWNED</color>" : (canAfford ? $"<color=#e2e8f0>{offer.Cost}</color>" : $"<color=#fca5a5>{offer.Cost}</color>"),
+                        !bought ? soulIconsTex : null);
+                }
+                else
+                {
+                    // Empty / already-owned slot keeps the exact 3-slot symmetry matching the stitched-skull card style
+                    var emptyBtn = CreateCroppedRawCardButton(
+                        grid.transform,
+                        "SoulEmptySlot_" + slotIdx,
+                        soulCardTex,
+                        SoulButtonCropUv,
+                        null,
+                        interactable: false,
+                        normalTint: new Color(0.75f, 0.75f, 0.78f, 1f));
+                    ConfigureGridSlot(emptyBtn.GetComponent<RectTransform>(), slotIdx, cols: 3, rows: 1, gapX: 0.024f, gapY: 0f);
+                    PopulateSoulShopCardVisual(
+                        emptyBtn.transform,
+                        "EMPTY SLOT",
+                        slotIdx == 0 && activeTabOffers.Count == 0
+                            ? $"All {ShopTabAnimLabels[_selectedSoulShopTab]} permanent relics have been claimed."
+                            : "No additional relic offered in this slot tonight.",
+                        "",
+                        null);
                 }
             }
 
-            // Slot 3 (Row 1, Col 4): Soul Coin Wallet & Progress Info Card
-            var walletImg = CreateArtImage(grid.transform, "SoulWalletCard", _artConfig.shopButtonLavender, Vector2.zero, Vector2.one, false, false);
-            ConfigureGridSlot(walletImg.rectTransform, 3);
-            var wVlg = walletImg.gameObject.AddComponent<VerticalLayoutGroup>();
-            wVlg.padding = new RectOffset(22, 22, 16, 16);
-            wVlg.spacing = 6f;
-            wVlg.childForceExpandWidth = true;
-            wVlg.childForceExpandHeight = false;
+            // Layer 6: Full-Width UV-Cropped Black & Silver Bottom Exit Bar (soulshop.downbutton.png)
+            Texture soulDownTex = _artConfig.soulShopDownButton != null ? _artConfig.soulShopDownButton.texture : soulCardTex;
+            Rect soulDownUv = _artConfig.soulShopDownButton != null ? SoulDownButtonCropUv : SoulButtonCropUv;
+            var leaveBtn = CreateCroppedRawCardButton(
+                _customArtLayer,
+                "LeaveSoulShopDownBtn",
+                soulDownTex,
+                soulDownUv,
+                OnPrimaryFooterClicked,
+                true,
+                normalTint: Color.white,
+                hoverTint: new Color(1.24f, 1.24f, 1.30f, 1f));
+            var leaveRt = leaveBtn.GetComponent<RectTransform>();
+            leaveRt.anchorMin = new Vector2(0.148f, 0.056f);
+            leaveRt.anchorMax = new Vector2(0.852f, 0.118f);
+            leaveRt.offsetMin = Vector2.zero;
+            leaveRt.offsetMax = Vector2.zero;
 
-            CreateShadowedText(walletImg.transform, $"SOUL ARCHIVE  •  {ownedCount}/{ShopCatalog.SoulShopTotalCount} OWNED", 14, new Color(1f, 0.90f, 0.65f), TextAnchor.MiddleLeft, FontStyle.Bold);
-            _customCurrencyText = CreateShadowedText(walletImg.transform, "", 24, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
-            CreateShadowedText(walletImg.transform, "3 permanent offers cycle nightly per animatronic tab (24 total).", 14, new Color(0.95f, 0.92f, 1f), TextAnchor.UpperLeft);
-            _customFeedbackText = CreateShadowedText(walletImg.transform, "", 15, new Color(0.55f, 1f, 0.68f), TextAnchor.LowerLeft, FontStyle.Bold);
-            _customFeedbackText.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            var leaveTxt = CreateShadowedText(leaveBtn.transform, $"▶ LEAVE SOUL SHOP — START NIGHT {completedNight + 1}", 21, new Color(0.95f, 0.95f, 0.98f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            leaveTxt.rectTransform.anchorMin = Vector2.zero;
+            leaveTxt.rectTransform.anchorMax = Vector2.one;
+            leaveTxt.rectTransform.offsetMin = Vector2.zero;
+            leaveTxt.rectTransform.offsetMax = Vector2.zero;
+        }
 
-            // Slot 4 (Row 2, Col 1): Leave Soul Shop & Start Next Night (Slots 5, 6, 7 stay open for the swirling pink backdrop!)
-            var leaveSoul = CreateSpriteCardButton(grid.transform, "LeaveSoulShopBtn", _artConfig.shopButtonLavender, _artConfig.shopButtonSoulDiamond, OnPrimaryFooterClicked, true);
-            ConfigureGridSlot(leaveSoul.GetComponent<RectTransform>(), 4);
-            PopulateShopCardVisual(
-                leaveSoul.transform,
-                "EXIT SOUL SHOP",
-                $"<color=#86efac>NIGHT {completedNight + 1}</color>",
-                "▶ LEAVE SOUL SHOP",
-                $"Begin Night {completedNight + 1} immediately.\n(Normal Market is locked this intermission.)");
+        /// <summary>
+        /// Renders either the silver (lightVariant=true) or black (lightVariant=false) soul icon from soulshop.soulicons.png
+        /// using UV cropping (safe on non-readable Sprite textures in Standalone Builds).
+        /// </summary>
+        private static void CreateSoulCoinIconRawImage(Transform parent, Texture tex, bool lightVariant, float size)
+        {
+            var go = new GameObject("SoulCoinIcon", typeof(RectTransform), typeof(RawImage));
+            go.transform.SetParent(parent, false);
+            var raw = go.GetComponent<RawImage>();
+            raw.texture = tex;
+            raw.raycastTarget = false;
+            raw.uvRect = lightVariant
+                ? new Rect(0.625f, 0.365f, 0.150f, 0.270f)
+                : new Rect(0.225f, 0.365f, 0.150f, 0.270f);
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = size;
+            le.preferredHeight = size;
+        }
+
+        /// <summary>
+        /// Populates a UV-cropped black stitched-skull Soul Shop card matching the WhatsApp reference mockup:
+        /// Title + Description cleanly inside the silver border, with Price + Silver Soul Icon centered at the bottom.
+        /// </summary>
+        private static void PopulateSoulShopCardVisual(Transform cardRoot, string titleText, string descText, string priceText, Texture soulIconsTex)
+        {
+            var vlg = cardRoot.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(28, 28, 22, 18);
+            vlg.spacing = 8f;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            var title = CreateShadowedText(cardRoot, titleText, 24, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            title.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
+
+            var desc = CreateShadowedText(cardRoot, descText, 17, new Color(0.84f, 0.84f, 0.88f), TextAnchor.UpperLeft);
+            desc.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+            if (!string.IsNullOrEmpty(priceText))
+            {
+                var bottomRow = new GameObject("CardPriceBottomRow", typeof(RectTransform));
+                bottomRow.transform.SetParent(cardRoot, false);
+                var hlg = bottomRow.AddComponent<HorizontalLayoutGroup>();
+                hlg.spacing = 6f;
+                hlg.childAlignment = TextAnchor.MiddleCenter;
+                hlg.childForceExpandWidth = false;
+                hlg.childForceExpandHeight = false;
+                bottomRow.AddComponent<LayoutElement>().preferredHeight = 34f;
+
+                CreateShadowedText(bottomRow.transform, priceText, 24, new Color(0.88f, 0.88f, 0.92f), TextAnchor.MiddleRight, FontStyle.Bold);
+                if (soulIconsTex != null)
+                {
+                    CreateSoulCoinIconRawImage(bottomRow.transform, soulIconsTex, lightVariant: true, size: 28f);
+                }
+            }
         }
 
         private static void PopulateShopCardVisual(Transform cardRoot, string tagText, string priceText, string titleText, string descText)

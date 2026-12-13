@@ -41,6 +41,7 @@ namespace Tylerland.Office
         private DoorController _cachedDoor;
         private int _lastPressFrame = -1;
         private int _lastVisualStateKey = int.MinValue;
+        private Color _ambientLightingTint = Color.white;
 
         public int DoorIndex => _doorIndex;
         public bool IsLightButton => _isLightButton;
@@ -55,6 +56,13 @@ namespace Tylerland.Office
             {
                 _boxCollider.enabled = visible;
             }
+        }
+
+        public void SetAmbientLightingTint(Color tint)
+        {
+            if (_ambientLightingTint == tint) return;
+            _ambientLightingTint = tint;
+            UpdateVisuals(true);
         }
 
         public void Setup(int doorIndex, bool isLightButton, SpriteRenderer renderer = null)
@@ -304,6 +312,9 @@ namespace Tylerland.Office
                     }
                 }
             }
+
+            // Apply Dark Room contrasted red ambient tint when flashlight is OFF (or Color.white normal visibility when ON)
+            _buttonRenderer.color *= _ambientLightingTint;
 
             if ((force || _buttonRenderer.sprite != prevSprite) && _buttonRenderer.sprite != null)
             {

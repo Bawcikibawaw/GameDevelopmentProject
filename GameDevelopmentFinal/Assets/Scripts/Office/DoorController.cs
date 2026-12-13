@@ -150,6 +150,12 @@ namespace Tylerland.Office
 
         private void LoadShutterSpritesIfMissing()
         {
+            if (_doorSpriteRenderer != null)
+            {
+                // Keep the moving iron shutter strictly BEHIND the Dark Room Front Wall (5) and Ceiling (8),
+                // and in front of the Corridor Backdrop (0), so it never clashes through walls while opening/closing!
+                _doorSpriteRenderer.sortingOrder = 3;
+            }
             if (_doorSpriteTargetSize.x < 2.25f)
             {
                 _doorSpriteTargetSize = new Vector2(2.35f, 2.85f);

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Tylerland.Animatronics;
+using Tylerland.Config;
 
 namespace Tylerland.Office
 {
@@ -95,6 +96,12 @@ namespace Tylerland.Office
         [SerializeField] private Vector2 _ceilingTargetSize = new Vector2(10.0f, 10.0f);
         [SerializeField] private GameObject _placeholder3DCeiling;
 
+        [Header("Dark Room 2D Sprites (Assets/Sprites/darkroom/)")]
+        [SerializeField] private Sprite _darkRoomSideWallSprite;
+        [SerializeField] private Sprite _darkRoomFrontWallSprite;
+        [SerializeField] private Sprite _darkRoomFloorSprite;
+        [SerializeField] private Sprite _darkRoomCeilingSprite;
+
         [Header("2D Lighting & Hallway Flashlight ('F' Key) Tint")]
         [Tooltip("Color tint of the corridor when the 'F' Hallway Light is OFF")]
         [SerializeField] private Color _corridorDarkTint = new Color(0.18f, 0.20f, 0.26f, 1.0f);
@@ -147,9 +154,9 @@ namespace Tylerland.Office
         public const float DarkRoomFrontWallDist = 10.10f;
         public const float DarkRoomHalfWidth = 2.55f;
         public const float DarkRoomCameraStandDist = 5.45f; // Standing inside entrance looking down 4.65m of depth
-        public const float DarkRoomDoorShutterDist = 10.18f;
+        public const float DarkRoomDoorShutterDist = 10.22f;
         public const float DarkRoomAnimatronicDist = 8.65f;
-        public const float DarkRoomCorridorDist = 10.32f;
+        public const float DarkRoomCorridorDist = 10.34f;
         public const float DarkRoomCorridorY = 1.52f;
         public static readonly Vector2 DarkRoomCorridorSize = new Vector2(3.15f, 3.55f);
 
@@ -668,18 +675,25 @@ namespace Tylerland.Office
             var set = _darkRooms[doorIndex] ?? new DarkRoomVisualSet();
             _darkRooms[doorIndex] = set;
 
-            // Use ONLY procedural placeholder sprites for the Dark Room depth chamber (never reusing office art)
-            Sprite frontWallSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomFrontWallPlaceholder(doorIndex);
-            Sprite sideWallSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomSideWallPlaceholder(doorIndex);
-            Sprite floorSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomFloorOrCeilingPlaceholder(isCeiling: false);
-            Sprite ceilSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomFloorOrCeilingPlaceholder(isCeiling: true);
+            // Resolve artist darkroom sprites (darkroom.wall1, darkroom.wall2, darkroom.floor, darkroom.celling)
+            // with Resources ShopUIArtConfig fallback for Standalone Builds and procedural fallback if unassigned.
+            var artCfg = ShopUIArtConfig.LoadOrResolve();
+            Sprite frontWallSpr = _darkRoomFrontWallSprite != null ? _darkRoomFrontWallSprite : (artCfg != null ? artCfg.darkRoomFrontWall : null);
+            Sprite sideWallSpr  = _darkRoomSideWallSprite  != null ? _darkRoomSideWallSprite  : (artCfg != null ? artCfg.darkRoomSideWall  : null);
+            Sprite floorSpr     = _darkRoomFloorSprite     != null ? _darkRoomFloorSprite     : (artCfg != null ? artCfg.darkRoomFloor     : null);
+            Sprite ceilSpr      = _darkRoomCeilingSprite   != null ? _darkRoomCeilingSprite   : (artCfg != null ? artCfg.darkRoomCeiling   : null);
 
-            // 1. Center / Far Front Wall (with natural doorway cutout for the iron door & dark corridor beyond)
+            if (frontWallSpr == null) frontWallSpr = Procedural2DSpriteFactory.GetOrCreateDarkRoomFrontWallPlaceholder(doorIndex);
+            if (sideWallSpr == null)  sideWallSpr  = Procedural2DSpriteFactory.GetOrCreateDarkRoomSideWallPlaceholder(doorIndex);
+            if (floorSpr == null)     floorSpr     = Procedural2DSpriteFactory.GetOrCreateDarkRoomFloorOrCeilingPlaceholder(isCeiling: false);
+            if (ceilSpr == null)      ceilSpr      = Procedural2DSpriteFactory.GetOrCreateDarkRoomFloorOrCeilingPlaceholder(isCeiling: true);
+
+            // 1. Center / Far Front Wall (darkroom.wall2 has a 20.6% doorway cutout -> 9.80m width yields exact 2.02m doorway)
             set.frontWall = EnsureDarkRoomSurface(chamber, "DarkRoom_FrontWall",
                 new Vector3(0f, 1.75f, roomLen * 0.5f),
                 Quaternion.identity,
                 frontWallSpr,
-                new Vector2(9.40f, 3.50f),
+                new Vector2(9.80f, 3.50f),
                 sortingOrder: 5);
 
             // 2. Left Side Wall (visible direction #1 on the left in perspective depth)
@@ -706,13 +720,13 @@ namespace Tylerland.Office
                 new Vector2(roomWidth + 0.25f, roomLen + 0.25f),
                 sortingOrder: 1);
 
-            // 5. Dark Room Ceiling
+            // 5. Dark Room Ceiling (sortingOrder 8 keeps the rising iron door shutter cleanly hidden behind ceiling & front wall)
             set.ceiling = EnsureDarkRoomSurface(chamber, "DarkRoom_Ceiling",
                 new Vector3(0f, 3.39f, 0f),
                 Quaternion.Euler(-90f, 0f, 0f),
                 ceilSpr,
                 new Vector2(roomWidth + 0.25f, roomLen + 0.25f),
-                sortingOrder: 1);
+                sortingOrder: 8);
 
             ApplyDarkRoomTint(doorIndex, isLightOn: false);
         }
@@ -753,10 +767,11 @@ namespace Tylerland.Office
             var set = _darkRooms[doorIndex];
             if (set == null) return;
 
-            Color darkWall = new Color(0.07f, 0.07f, 0.09f, 1f);
-            Color darkFloor = new Color(0.05f, 0.05f, 0.07f, 1f);
-            Color litWall = Color.Lerp(new Color(0.55f, 0.56f, 0.62f, 1f), new Color(0.95f, 0.95f, 0.98f, 1f), flicker);
-            Color litFloor = Color.Lerp(new Color(0.45f, 0.46f, 0.52f, 1f), new Color(0.86f, 0.86f, 0.90f, 1f), flicker);
+            // darkroom.* sprites are already painted dark/grungy: keep deeply dim when OFF, full crisp brightness when Flashlight ON
+            Color darkWall = new Color(0.24f, 0.24f, 0.27f, 1f);
+            Color darkFloor = new Color(0.20f, 0.20f, 0.23f, 1f);
+            Color litWall = Color.Lerp(new Color(0.68f, 0.68f, 0.72f, 1f), Color.white, flicker);
+            Color litFloor = Color.Lerp(new Color(0.60f, 0.60f, 0.64f, 1f), Color.white, flicker);
 
             Color wCol = isLightOn ? litWall : darkWall;
             Color fCol = isLightOn ? litFloor : darkFloor;
@@ -806,7 +821,7 @@ namespace Tylerland.Office
                 }
             }
 
-            // Place the 4 moving Iron Door Shutters at each Dark Room's far doorway (10.18m)
+            // Place the 4 moving Iron Door Shutters strictly BEHIND each Dark Room's far doorway (10.22m, sortingOrder 3)
             var doors = FindObjectsByType<DoorController>(FindObjectsSortMode.None);
             for (int i = 0; i < doors.Length; i++)
             {
@@ -815,6 +830,11 @@ namespace Tylerland.Office
                 {
                     Vector3 dir = CardinalDirections[idx];
                     doors[i].transform.position = new Vector3(dir.x * DarkRoomDoorShutterDist, 0f, dir.z * DarkRoomDoorShutterDist);
+                    var srs = doors[i].GetComponentsInChildren<SpriteRenderer>(true);
+                    for (int s = 0; s < srs.Length; s++)
+                    {
+                        srs[s].sortingOrder = 3;
+                    }
                 }
             }
 
@@ -837,6 +857,7 @@ namespace Tylerland.Office
         private const string DuvarlarFolder = "Assets/Sprites/Duvarlar/";
         private const string RestOfOfficeFolder = "Assets/Sprites/the rest of the office/";
         private const string NewCorridorFolder = "Assets/Sprites/office.corridor.dark/";
+        private const string DarkRoomFolder = "Assets/Sprites/darkroom/";
         private const string DeskSheetPath = "Assets/Sprites/office.table.1.png";
 
         /// <summary>
@@ -875,6 +896,15 @@ namespace Tylerland.Office
             if (_deskMonitorSprite == null) _deskMonitorSprite = LoadSubSprite(DeskSheetPath, "office.table.1_2");
             if (_deskPlushieSprite == null) _deskPlushieSprite = LoadSubSprite(DeskSheetPath, "office.table.1_3");
             if (_deskSprite == null) _deskSprite = LoadSubSprite(DeskSheetPath, "office.table.1_4");
+
+            if (_darkRoomSideWallSprite == null)
+                _darkRoomSideWallSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(DarkRoomFolder + "darkroom.wall1.png");
+            if (_darkRoomFrontWallSprite == null)
+                _darkRoomFrontWallSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(DarkRoomFolder + "darkroom.wall2.png");
+            if (_darkRoomFloorSprite == null)
+                _darkRoomFloorSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(DarkRoomFolder + "darkroom.floor.png");
+            if (_darkRoomCeilingSprite == null)
+                _darkRoomCeilingSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(DarkRoomFolder + "darkroom.celling.png");
 #endif
         }
 

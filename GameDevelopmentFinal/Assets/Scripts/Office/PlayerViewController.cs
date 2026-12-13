@@ -399,6 +399,9 @@ namespace Tylerland.Office
             SetFlashlight(false, playSound: false);
             if (_isMonitorOpen) SetMonitorState(false);
 
+            // Immediately transition out of DirectionalStation on frame 0 so Dark Room wall buttons & station UI hide immediately upon exit!
+            _locationState = OfficeLocationState.CentralOffice;
+
             if (_stationMoveRoutine != null) StopCoroutine(_stationMoveRoutine);
             _stationMoveRoutine = StartCoroutine(MoveStationRoutine(_centralDeskPosition, _centralOfficeFov, OfficeLocationState.CentralOffice));
         }
