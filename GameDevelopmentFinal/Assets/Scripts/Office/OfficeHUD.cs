@@ -1,5 +1,7 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using Tylerland.Core;
+using Tylerland.Config;
 using Tylerland.Animatronics;
 
 namespace Tylerland.Office
@@ -47,6 +49,7 @@ namespace Tylerland.Office
 
         private GUIStyle _fpsStyle;
         private GUIStyle _timeStyle;
+        private GUIStyle _timeShadowStyle;
         private GUIStyle _nightStyle;
         private GUIStyle _msgStyle;
         private GUIStyle _warnStyle;
@@ -58,19 +61,101 @@ namespace Tylerland.Office
         private GUIStyle _menuSubStyle;
         private GUIStyle _menuStatStyle;
         private GUIStyle _menuHintStyle;
+        private GUIStyle _doorRowStyle;
+        private GUIStyle _panelHeaderStyle;
+        private GUIStyle _transparentGrayBtnStyle;
+        private GUIStyle _transparentGrayBoxStyle;
+        private GUIStyle _tabletTabBtnStyle;
+
+        // Openable / Closeable Slide-Out Left Office Status Tablet (click side tab or press Z / I)
+        private ShopUIArtConfig _artConfig;
+        private bool _isStatusTabletOpen = false;
+        private float _panelSlideT = 0f;
+        private GameState _lastObservedHudState = GameState.Boot;
+
+        private static Texture2D _grayBtnNormalTex;
+        private static Texture2D _grayBtnHoverTex;
+        private static Texture2D _grayBtnActiveTex;
+        private static Texture2D _grayBoxTex;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticHudTextures()
+        {
+            _grayBtnNormalTex = null;
+            _grayBtnHoverTex = null;
+            _grayBtnActiveTex = null;
+            _grayBoxTex = null;
+        }
+
+        // Exact pixel-measured UV crop for office.panel.front.png & office.panel.back.png (575x512 -> visible 0..495, y=53..400)
+        private static readonly Rect OfficePanelCropUv = new Rect(0f, 112f / 512f, 495f / 575f, 347f / 512f);
+
+        private static Texture2D MakeSolidTex(Color col)
+        {
+            var t = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            t.SetPixel(0, 0, col);
+            t.Apply(false, true);
+            return t;
+        }
 
         private void EnsureGuiStyles()
         {
             if (_fpsStyle != null) return;
+            if (_artConfig == null) _artConfig = ShopUIArtConfig.LoadOrResolve();
+
+            if (_grayBtnNormalTex == null) _grayBtnNormalTex = MakeSolidTex(new Color(0.18f, 0.19f, 0.21f, 0.58f));
+            if (_grayBtnHoverTex == null)  _grayBtnHoverTex  = MakeSolidTex(new Color(0.28f, 0.29f, 0.32f, 0.74f));
+            if (_grayBtnActiveTex == null) _grayBtnActiveTex = MakeSolidTex(new Color(0.12f, 0.13f, 0.15f, 0.80f));
+            if (_grayBoxTex == null)       _grayBoxTex       = MakeSolidTex(new Color(0.10f, 0.11f, 0.13f, 0.48f));
 
             _fpsStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, richText = true };
             _fpsStyle.normal.textColor = Color.white;
 
-            _timeStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            // Bigger, bold top-right FNAF clock ("bigger" annotation in reference)
+            _timeStyle = new GUIStyle(GUI.skin.label) { fontSize = 52, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
             _timeStyle.normal.textColor = Color.white;
 
-            _nightStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.MiddleCenter, richText = true };
-            _nightStyle.normal.textColor = new Color(0.85f, 0.85f, 0.85f);
+            _timeShadowStyle = new GUIStyle(_timeStyle);
+            _timeShadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
+
+            _nightStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight, richText = true };
+            _nightStyle.normal.textColor = new Color(0.82f, 0.84f, 0.88f);
+
+            _doorRowStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, alignment = TextAnchor.MiddleLeft, richText = true, wordWrap = false };
+            _doorRowStyle.normal.textColor = new Color(0.92f, 0.94f, 0.92f);
+
+            _panelHeaderStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, richText = true };
+            _panelHeaderStyle.normal.textColor = new Color(0.95f, 0.92f, 0.62f);
+
+            // Sleek transparent gray action buttons with crisp text (replaces all gradient/colored buttons)
+            _transparentGrayBtnStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 14,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true,
+                padding = new RectOffset(10, 10, 6, 6)
+            };
+            _transparentGrayBtnStyle.normal.background = _grayBtnNormalTex;
+            _transparentGrayBtnStyle.hover.background = _grayBtnHoverTex;
+            _transparentGrayBtnStyle.active.background = _grayBtnActiveTex;
+            _transparentGrayBtnStyle.focused.background = _grayBtnNormalTex;
+            _transparentGrayBtnStyle.normal.textColor = new Color(0.93f, 0.93f, 0.95f, 0.96f);
+            _transparentGrayBtnStyle.hover.textColor = Color.white;
+            _transparentGrayBtnStyle.active.textColor = new Color(0.82f, 0.82f, 0.86f, 1f);
+
+            _transparentGrayBoxStyle = new GUIStyle(GUI.skin.box);
+            _transparentGrayBoxStyle.normal.background = _grayBoxTex;
+
+            _tabletTabBtnStyle = new GUIStyle(_transparentGrayBtnStyle)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true,
+                wordWrap = false,
+                padding = new RectOffset(2, 2, 4, 4)
+            };
 
             _msgStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _msgStyle.normal.textColor = new Color(0.4f, 1f, 0.55f);
@@ -112,15 +197,11 @@ namespace Tylerland.Office
             int screenH = Screen.height;
 
             var state = GameFlowManager.HasInstance ? GameFlowManager.Instance.CurrentState : GameState.NightActive;
-            // 0. TOP LEFT: Performance Diagnostics (FPS Counter — controlled by Settings)
-            if (_showFpsCounter && AudioSettingsManager.ShowFpsCounter)
-            {
-                DrawFpsCounter();
-            }
 
             // Dedicated UGUI Pause Menu & Between-Nights Hub handle Pause, NightEnd, Choice, Shop, Minigame, Dead, Victory
             if (state == GameState.Menu || state == GameState.Boot)
             {
+                if (_showFpsCounter && AudioSettingsManager.ShowFpsCounter) DrawFpsCounter();
                 if (!Application.CanStreamedLevelBeLoaded("MainMenu"))
                 {
                     DrawMainMenuScreen(screenW, screenH);
@@ -128,29 +209,36 @@ namespace Tylerland.Office
                 return;
             }
 
-            if (state != GameState.NightActive) return;
+            if (state != GameState.NightActive)
+            {
+                if (_showFpsCounter && AudioSettingsManager.ShowFpsCounter) DrawFpsCounter();
+                return;
+            }
 
             // Hide Office HUD during Pause or Jumpscare so IMGUI buttons never overlap jumpscare or menus
             if ((GameFlowManager.HasInstance && GameFlowManager.Instance.IsPaused) ||
                 (JumpscareManager.HasInstance && JumpscareManager.Instance.IsJumpscarePlaying))
             {
+                if (_showFpsCounter && AudioSettingsManager.ShowFpsCounter) DrawFpsCounter();
                 return;
+            }
+
+            // 0. TOP LEFT: Performance Diagnostics (FPS Counter — controlled by Settings)
+            if (_showFpsCounter && AudioSettingsManager.ShowFpsCounter)
+            {
+                DrawFpsCounter();
             }
 
             // 0.5. MASK VISOR OVERLAY (when Central Desk Mask is equipped — 30 Nov GDD)
             DrawMaskVisorOverlay(screenW, screenH);
 
-            // 1. TOP RIGHT: Night & Shift Clock Display
+            // 1. TOP RIGHT: Bigger Night & Shift Clock Display
             DrawClockWidget(screenW);
 
-            // 2. TOP RIGHT (Placed directly under Shift Clock): Special Counter-Weapons UI
-            DrawWeaponsWidget(screenW, screenH);
+            // 2. SLIDING LEFT OFFICE MONITOR PANEL (Battery + 4 Door Durabilities + 4 Weapon Icons)
+            DrawSlidingOfficeStatusPanel(screenW, screenH);
 
-            // 3. BOTTOM LEFT: Portable Flashlight Battery + Door Durability
-            DrawFlashlightBatteryWidget(screenH);
-            DrawDoorStatusWidget(screenH);
-
-            // 4. BOTTOM CENTER: Compass / Location (Central Desk vs Station) & Controls
+            // 3. BOTTOM CENTER: Compass / Location (Central Desk vs Station) & Controls
             DrawViewCompassWidget(screenW, screenH);
 
             // 5. DIRECTIONAL THREAT POINTERS & SPOKEN CUE / DEFENSE PROGRESS BANNERS
@@ -261,23 +349,258 @@ namespace Tylerland.Office
 
         private void DrawClockWidget(int screenW)
         {
-            int w = 330;
-            int h = 70;
-            Rect rect = new Rect(screenW - w - 20, 20, w, h);
-            GUI.Box(rect, "");
+            float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.35f);
+            _timeStyle.fontSize = Mathf.RoundToInt(54f * scale);
+            _timeShadowStyle.fontSize = _timeStyle.fontSize;
+            _nightStyle.fontSize = Mathf.RoundToInt(20f * scale);
 
-            GUILayout.BeginArea(new Rect(screenW - w - 10, 22, w - 20, h - 6));
+            float w = 360f * scale;
+            float h = 104f * scale;
+            float x = screenW - w - 26f * scale;
+            float y = 14f * scale;
+
             int night = RunManager.HasInstance ? RunManager.Instance.CurrentNight : 1;
             string time = NightClock.HasInstance ? NightClock.Instance.GetDisplayTimeString() : "12 AM";
 
             bool allNightmares = RunManager.HasInstance && RunManager.Instance.State.AllFourNightmaresActive;
-            string trueEndingBadge = allNightmares
-                ? "<color=#ff44aa>★ ALL 4 NIGHTMARES (TRUE ENDING)</color>"
-                : $"<color=#aaaaaa>NIGHT {night}</color>";
+            string nightLabel = allNightmares
+                ? "<color=#ff44aa>★ ALL 4 NIGHTMARES</color>"
+                : $"<color=#c8ccd4>NIGHT {night}</color>";
 
-            GUILayout.Label(time, _timeStyle);
-            GUILayout.Label(trueEndingBadge, _nightStyle);
-            GUILayout.EndArea();
+            Rect timeRect = new Rect(x, y, w, 66f * scale);
+            GUI.Label(new Rect(timeRect.x + 2f, timeRect.y + 2f, timeRect.width, timeRect.height), time, _timeShadowStyle);
+            GUI.Label(timeRect, time, _timeStyle);
+
+            Rect nightRect = new Rect(x, y + 60f * scale, w - 4f, 34f * scale);
+            GUI.Label(nightRect, nightLabel, _nightStyle);
+        }
+
+        private void ToggleStatusTablet()
+        {
+            _isStatusTabletOpen = !_isStatusTabletOpen;
+            ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetFlashlightClickClip(_isStatusTabletOpen), 0.45f);
+        }
+
+        /// <summary>
+        /// Draws the openable / closeable Office Status Tablet on the left edge (office.panel.back + office.panel.front + office.panel.icons).
+        /// Operates like a physical side-mounted security tablet: click the pull-tab handle or press [Z] / [I] to smoothly slide open/closed.
+        /// Displays: 1. Flashlight Battery bar, 2. All 4 Door Durability rows, 3. Active Tools, 4. Weapon Icons (bright green = ready, dark = used).
+        /// </summary>
+        private void DrawSlidingOfficeStatusPanel(int screenW, int screenH)
+        {
+            // Hide status tablet cleanly while the local security camera monitor is raised
+            bool isCameraMonitorUp = (PlayerViewController.HasInstance && PlayerViewController.Instance.IsMonitorOpen)
+                || (CameraMonitorSystem.HasInstance && (CameraMonitorSystem.Instance.IsMonitorRaised || CameraMonitorSystem.Instance.AnimProgress > 0.05f));
+            if (isCameraMonitorUp) return;
+
+            if (_artConfig == null) _artConfig = ShopUIArtConfig.LoadOrResolve();
+
+            float scale = Mathf.Clamp(screenH / 1080f, 0.70f, 1.25f);
+            float panelW = Mathf.Round(476f * scale);
+            float panelH = Mathf.Round(panelW * (347f / 495f)); // Exact aspect of cropped bezel
+            float panelY = Mathf.Round(screenH * 0.165f);
+
+            float easedT = Mathf.SmoothStep(0f, 1f, _panelSlideT);
+            float panelX = Mathf.Lerp(-panelW, 0f, easedT);
+            Rect panelRect = new Rect(panelX, panelY, panelW, panelH);
+
+            // Draw monitor body & interior only while visible (> 0.1% extended)
+            if (_panelSlideT > 0.001f)
+            {
+                // Layer 1: Dark monitor backing (office.panel.back.png)
+                if (_artConfig != null && _artConfig.officePanelBack != null && _artConfig.officePanelBack.texture != null)
+                {
+                    GUI.DrawTextureWithTexCoords(panelRect, _artConfig.officePanelBack.texture, OfficePanelCropUv, true);
+                }
+                else
+                {
+                    GUI.Box(panelRect, "", _transparentGrayBoxStyle);
+                }
+
+                // Inner screen cutout strictly matching office.panel.front.png transparent window (x=8.7%..95.4%, y=7.8%..91.4%)
+                Rect inner = new Rect(
+                    panelRect.x + panelW * 0.095f,
+                    panelRect.y + panelH * 0.088f,
+                    panelW * 0.850f,
+                    panelH * 0.818f);
+
+                // 1. TOP: Flashlight Battery header + golden bar
+                float cursorY = inner.y + 8f * scale;
+                if (PlayerViewController.HasInstance)
+                {
+                    var view = PlayerViewController.Instance;
+                    float battPct = view.FlashlightBatteryPercent;
+                    float battNorm = view.FlashlightBatteryNormalized;
+
+                    _panelHeaderStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(13f * scale));
+                    string stateTag = view.IsFlashlightDepleted
+                        ? "<color=#ff4444>DEPLETED</color>"
+                        : (view.IsFlashlightOn ? "<color=#fde047>[ON]</color>" : "<color=#9ca3af>[OFF]</color>");
+
+                    GUI.Label(new Rect(inner.x, cursorY, inner.width, 20f * scale),
+                        $"FLASHLIGHT BATTERY: {battPct:F0}%  {stateTag}", _panelHeaderStyle);
+                    cursorY += 22f * scale;
+
+                    Rect barBg = new Rect(inner.x + 8f * scale, cursorY, inner.width - 16f * scale, 11f * scale);
+                    GUI.color = new Color(0.14f, 0.14f, 0.16f, 1f);
+                    GUI.DrawTexture(barBg, Texture2D.whiteTexture);
+                    GUI.color = battNorm > 0.5f
+                        ? new Color(0.88f, 0.85f, 0.44f, 1f)
+                        : (battNorm > 0.2f ? new Color(0.95f, 0.58f, 0.18f, 1f) : new Color(0.92f, 0.24f, 0.24f, 1f));
+                    GUI.DrawTexture(new Rect(barBg.x, barBg.y, barBg.width * battNorm, barBg.height), Texture2D.whiteTexture);
+                    GUI.color = Color.white;
+                    cursorY += 24f * scale;
+                }
+
+                // 2. MIDDLE: 4 Door Durability rows (richText enabled!)
+                _doorRowStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(13f * scale));
+                float rowH = 22f * scale;
+                for (int i = 0; i < 4; i++)
+                {
+                    var door = DoorSystemManager.HasInstance ? DoorSystemManager.Instance.GetDoor(i) : null;
+                    string line;
+                    if (door != null)
+                    {
+                        float duraPct = door.DurabilityNormalized * 100f;
+                        string state = door.IsBroken
+                            ? "<color=#f87171>[BROKEN]</color>"
+                            : (door.IsClosed ? "<color=#fde047>[CLOSED]</color>" : "<color=#9ca3af>[OPEN]</color>");
+                        string colorHex = duraPct > 50f ? "4ADE80" : (duraPct > 20f ? "FACC15" : "F87171");
+                        string labelColorHex = door.IsClosed ? "FDE047" : (door.IsBroken ? "F87171" : "4ADE80");
+                        line = $"<color=#{labelColorHex}><b>{DoorLabels[i]}</b></color> {state} <color=#{colorHex}>Durability: {duraPct:F0}% ({door.RemainingDurabilityBars}/{door.MaxDurabilityBars} bars)</color>";
+                    }
+                    else
+                    {
+                        line = $"<b>{DoorLabels[i]}</b> - Ready";
+                    }
+
+                    GUI.Label(new Rect(inner.x + 8f * scale, cursorY, inner.width - 14f * scale, rowH), line, _doorRowStyle);
+                    cursorY += rowH;
+                }
+
+                // Compact Baton / Late Repair Kit line if active
+                string tools = "";
+                if (RunManager.HasInstance && RunManager.Instance.HasElectricBaton)
+                {
+                    tools += "<color=#38bdf8>[Baton Ready]</color>  ";
+                }
+                if (RunManager.HasInstance && RunManager.Instance.HasAvailableLateRepairKit)
+                {
+                    bool after3Am = NightClock.HasInstance && NightClock.Instance.CurrentHourProgress >= 3.0f;
+                    tools += after3Am
+                        ? "<color=#4ade80>[Repair Kit READY: R]</color>"
+                        : "<color=#9ca3af>[Repair Kit @ 3 AM]</color>";
+                }
+                if (!string.IsNullOrEmpty(tools))
+                {
+                    GUI.Label(new Rect(inner.x + 8f * scale, cursorY, inner.width - 14f * scale, 18f * scale), tools, _doorRowStyle);
+                }
+
+                // 3. BOTTOM: 4 Weapon Silhouette Icons (office.panel.icons.png — bright green = not used, dark/faded = used!)
+                float iconRowH = 44f * scale;
+                Rect iconRowRect = new Rect(inner.x + 12f * scale, inner.yMax - iconRowH - 6f * scale, inner.width - 24f * scale, iconRowH);
+                if (BossController.HasInstance && BossController.Instance.IsNight7TrueVesselActive)
+                {
+                    var boss = BossController.Instance;
+                    string readyTag = boss.IsSoulBreakerReady
+                        ? "<color=#4ade80><b>[READY — Q]</b></color>"
+                        : $"<color=#facc15>[{boss.SoulBreakerCooldownRemaining:F1}s]</color>";
+                    GUI.Label(iconRowRect, $"<color=#ffd700><b>★ SOUL BREAKER</b></color> {readyTag}  •  HITS: <b>{boss.TrueVesselCriticalHits}/4</b>", _panelHeaderStyle);
+                }
+                else
+                {
+                    DrawPanelWeaponIcons(iconRowRect);
+                }
+
+                // Layer 3: Textured monitor bezel frame (office.panel.front.png) drawn ON TOP of the screen
+                if (_artConfig != null && _artConfig.officePanelFront != null && _artConfig.officePanelFront.texture != null)
+                {
+                    GUI.DrawTextureWithTexCoords(panelRect, _artConfig.officePanelFront.texture, OfficePanelCropUv, true);
+                }
+            }
+
+            // Attached Rear-Tablet Pull-Tab Handle (always anchored to the right edge of the sliding tablet)
+            float tabW = Mathf.Round(56f * scale);
+            float tabH = Mathf.Round(86f * scale);
+            float tabX = Mathf.Max(0f, panelX + panelW - Mathf.Round(2f * scale));
+            float tabY = panelY + (panelH - tabH) * 0.5f;
+            Rect tabRect = new Rect(tabX, tabY, tabW, tabH);
+
+            _tabletTabBtnStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(13f * scale));
+            string tabLabel = _isStatusTabletOpen
+                ? "◂\n<size=10>CLOSE</size>\n<size=10><color=#9ca3af>[Z]</color></size>"
+                : "▸\n<size=10>STATUS</size>\n<size=10><color=#fde047>[Z]</color></size>";
+
+            if (GUI.Button(tabRect, tabLabel, _tabletTabBtnStyle))
+            {
+                ToggleStatusTablet();
+            }
+
+            // Crisp metallic rim accent on the pull-tab outer edge so it reads clearly even in dark rooms
+            GUI.color = _isStatusTabletOpen
+                ? new Color(0.65f, 0.68f, 0.72f, 0.55f)
+                : new Color(0.95f, 0.85f, 0.42f, 0.72f);
+            GUI.DrawTexture(new Rect(tabRect.xMax - 2f, tabRect.y + 4f, 2f, tabRect.height - 8f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        private void DrawPanelWeaponIcons(Rect rowRect)
+        {
+            float slotW = rowRect.width / 4f;
+            for (int i = 0; i < 4; i++)
+            {
+                string wId = WeaponTable[i, 0];
+                bool owned = RunManager.HasInstance && RunManager.Instance.State.weaponsOwned.Contains(wId);
+                bool used = RunManager.HasInstance && RunManager.Instance.State.HasUsedWeaponThisRun(wId);
+
+                // Reference annotation: bright glowing green = "not used" (ready); darkened low-alpha = "used"
+                Color tint;
+                if (owned && !used)
+                    tint = new Color(0.55f, 1.0f, 0.62f, 1.0f);
+                else if (used)
+                    tint = new Color(0.32f, 0.44f, 0.34f, 0.36f);
+                else
+                    tint = new Color(0.24f, 0.30f, 0.26f, 0.20f);
+
+                Rect slotRect = new Rect(rowRect.x + i * slotW, rowRect.y, slotW, rowRect.height);
+                Sprite iconSpr = (_artConfig != null && _artConfig.officeWeaponIcons != null && i < _artConfig.officeWeaponIcons.Length)
+                    ? _artConfig.officeWeaponIcons[i]
+                    : null;
+
+                if (iconSpr != null && iconSpr.texture != null)
+                {
+                    Rect tr = iconSpr.textureRect;
+                    Texture tex = iconSpr.texture;
+                    Rect uv = new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height);
+
+                    float aspect = tr.width / Mathf.Max(1f, tr.height);
+                    float maxW = slotW * 0.80f;
+                    float maxH = rowRect.height * 0.72f;
+                    float drawW = maxW;
+                    float drawH = drawW / aspect;
+                    if (drawH > maxH)
+                    {
+                        drawH = maxH;
+                        drawW = drawH * aspect;
+                    }
+
+                    Rect drawRect = new Rect(
+                        slotRect.x + (slotRect.width - drawW) * 0.5f,
+                        slotRect.y + (slotRect.height - drawH) * 0.5f,
+                        drawW,
+                        drawH);
+
+                    GUI.color = tint;
+                    GUI.DrawTextureWithTexCoords(drawRect, tex, uv, true);
+                    GUI.color = Color.white;
+                }
+                else
+                {
+                    GUI.color = tint;
+                    GUI.Label(slotRect, wId, _panelHeaderStyle);
+                    GUI.color = Color.white;
+                }
+            }
         }
 
         private void DrawMaskVisorOverlay(int screenW, int screenH)
@@ -625,22 +948,22 @@ namespace Tylerland.Office
                     if (doorIdx == 0)
                     {
                         edgeRect = new Rect(20, screenH * 0.42f, 290, 58);
-                        arrowText = $"◄◄ LEFT DOOR: {attacker.Config.displayName.ToUpper()}!\n[Press 'A' to Look & Close] ({remTime:F1}s)";
+                        arrowText = $"◄◄ LEFT DOOR: {attacker.Config.displayName.ToUpper()}!\n[Turn A/D & Press 'W' to Enter] ({remTime:F1}s)";
                     }
                     else if (doorIdx == 1)
                     {
                         edgeRect = new Rect((screenW - 360) * 0.5f, 20, 360, 56);
-                        arrowText = $"▲▲ CENTER DOOR: {attacker.Config.displayName.ToUpper()}!\n[Press 'W' to Look & Close] ({remTime:F1}s)";
+                        arrowText = $"▲▲ CENTER DOOR: {attacker.Config.displayName.ToUpper()}!\n[Turn A/D & Press 'W' to Enter] ({remTime:F1}s)";
                     }
                     else if (doorIdx == 2)
                     {
                         edgeRect = new Rect(screenW - 310, screenH * 0.42f, 290, 58);
-                        arrowText = $"►► RIGHT DOOR: {attacker.Config.displayName.ToUpper()}!\n[Press 'D' to Look & Close] ({remTime:F1}s)";
+                        arrowText = $"►► RIGHT DOOR: {attacker.Config.displayName.ToUpper()}!\n[Turn A/D & Press 'W' to Enter] ({remTime:F1}s)";
                     }
                     else
                     {
                         edgeRect = new Rect((screenW - 380) * 0.5f, screenH - 140, 380, 56);
-                        arrowText = $"▼▼ REAR DOOR (BEHIND YOU): {attacker.Config.displayName.ToUpper()}!\n[Press 'S' to Turn Back & Close] ({remTime:F1}s)";
+                        arrowText = $"▼▼ REAR DOOR (BEHIND YOU): {attacker.Config.displayName.ToUpper()}!\n[Turn A/D & Press 'W' to Enter] ({remTime:F1}s)";
                     }
 
                     GUI.color = pulse ? new Color(0.80f, 0.08f, 0.08f, 0.95f) : new Color(0.45f, 0.05f, 0.05f, 0.92f);
@@ -662,9 +985,9 @@ namespace Tylerland.Office
         private void DrawViewCompassWidget(int screenW, int screenH)
         {
             int w = 560;
-            int h = 64;
-            Rect rect = new Rect((screenW - w) / 2, screenH - h - 15, w, h);
-            GUI.Box(rect, "");
+            int h = 58;
+            Rect rect = new Rect((screenW - w) / 2, screenH - h - 14, w, h);
+            GUI.Box(rect, "", _transparentGrayBoxStyle);
 
             GUILayout.BeginArea(new Rect((screenW - w) / 2 + 10, screenH - h - 10, w - 20, h));
 
@@ -692,7 +1015,7 @@ namespace Tylerland.Office
             }
 
             GUILayout.Label($"<b>Position:</b> {locTag}  |  <b>Facing:</b> <color=cyan>{facing}</color>", _centerStyle);
-            GUILayout.Label("<color=#aaaaaa>A/D/W/S: Turn | SHIFT/TAB: Move Station/Desk | X: Desk Mask | SPACE: Local Cam | E: Door | F: Flashlight</color>", _centerStyle);
+            GUILayout.Label("<color=#aaaaaa>A/D: Turn | W: Enter Room | S: Exit Room | X: Mask | SPACE: Cam | E: Door | F: Light | Z: Status Tab</color>", _centerStyle);
             GUILayout.EndArea();
         }
 
@@ -736,89 +1059,68 @@ namespace Tylerland.Office
             string[] stationShort = { "LEFT (ERLE)", "CENTER (TYLER)", "RIGHT (ORVILLE)", "REAR (SANDY)" };
             string facedName = stationShort[Mathf.Clamp(facingIdx, 0, 3)];
 
-            int panelW = 355;
-            int panelH = 148;
-            int panelX = screenW - panelW - 20;
-            int panelY = screenH - panelH - 85;
-            Rect panelRect = new Rect(panelX, panelY, panelW, panelH);
+            int panelW = 360;
+            int panelX = screenW - panelW - 22;
 
             if (view.IsAtCentralOffice)
             {
-                GUI.color = new Color(0.08f, 0.10f, 0.16f, 0.94f);
-                GUI.Box(panelRect, "");
-                GUI.color = Color.white;
+                // Sleek transparent gray action buttons with text (matching reference annotation!)
+                int btnH = 44;
+                int gap = 8;
+                int baseY = screenH - (btnH * 2 + gap) - 24;
 
-                GUI.Label(new Rect(panelX + 10, panelY + 6, panelW - 20, 24),
-                    "<b><color=#fde047>CENTRAL OFFICE DESK</color></b>", _compStyle);
-
-                // Button 1: Equip / Remove Mask [X]
                 bool maskAllowed = view.CanUseMaskTonight;
-                GUI.backgroundColor = !maskAllowed
-                    ? new Color(0.30f, 0.16f, 0.18f)
-                    : (view.IsMaskEquipped ? new Color(0.95f, 0.55f, 0.15f) : new Color(0.25f, 0.65f, 0.85f));
-
                 string maskBtnText = !maskAllowed
-                    ? "🎭 MASK DISABLED (NIGHT 6 VESSEL)"
-                    : (view.IsMaskEquipped ? "🎭 REMOVE MASK [X]" : "🎭 EQUIP DESK MASK [X]");
+                    ? "MASK DISABLED (NIGHT 6 VESSEL)"
+                    : (view.IsMaskEquipped ? "REMOVE MASK [X]" : "EQUIP DESK MASK [X]");
 
-                if (GUI.Button(new Rect(panelX + 14, panelY + 36, panelW - 28, 44), maskBtnText))
+                GUI.color = maskAllowed ? Color.white : new Color(0.75f, 0.75f, 0.78f, 0.65f);
+                if (GUI.Button(new Rect(panelX, baseY, panelW, btnH), maskBtnText, _transparentGrayBtnStyle))
                 {
                     if (maskAllowed) view.ToggleMask();
                 }
 
-                // Button 2: Move to Faced Directional Station [SHIFT / TAB]
-                GUI.backgroundColor = view.IsMaskEquipped
-                    ? new Color(0.22f, 0.24f, 0.28f)
-                    : new Color(0.18f, 0.68f, 0.35f);
-
                 string moveText = view.IsMaskEquipped
-                    ? "Remove Mask [X] to Leave Desk"
-                    : $"▶ ENTER {facedName} DARK ROOM [SHIFT / TAB]";
+                    ? "REMOVE MASK [X] TO LEAVE DESK"
+                    : $"ENTER {facedName} DARK ROOM [W]";
 
-                if (GUI.Button(new Rect(panelX + 14, panelY + 88, panelW - 28, 46), moveText))
+                GUI.color = view.IsMaskEquipped ? new Color(0.75f, 0.75f, 0.78f, 0.65f) : Color.white;
+                if (GUI.Button(new Rect(panelX, baseY + btnH + gap, panelW, btnH), moveText, _transparentGrayBtnStyle))
                 {
                     if (!view.IsMaskEquipped) view.MoveToFacedStation();
                 }
-                GUI.backgroundColor = Color.white;
+                GUI.color = Color.white;
             }
             else
             {
-                // At a Directional Station: Local Wall Monitor + Return to Central Desk + Door/Flashlight shortcuts
-                GUI.color = new Color(0.05f, 0.14f, 0.12f, 0.95f);
-                GUI.Box(panelRect, "");
-                GUI.color = Color.white;
-
-                GUI.Label(new Rect(panelX + 10, panelY + 5, panelW - 20, 22),
-                    $"<b><color=#4ade80>DARK ROOM: {facedName}</color></b>", _compStyle);
+                // At a Directional Station: transparent gray buttons with crisp text (no gradients!)
+                int btnH = 38;
+                int gap = 8;
+                int baseY = screenH - (btnH * 3 + gap * 2) - 24;
 
                 // Row 1: Open Local Station Monitor [SPACE]
-                GUI.backgroundColor = new Color(0.16f, 0.62f, 0.42f);
-                if (GUI.Button(new Rect(panelX + 14, panelY + 30, panelW - 28, 36), $"🖥 LOCAL CAM {facingIdx + 1:00} MONITOR [SPACE]"))
+                if (GUI.Button(new Rect(panelX, baseY, panelW, btnH), $"LOCAL CAM {facingIdx + 1:00} MONITOR [SPACE]", _transparentGrayBtnStyle))
                 {
                     view.SetMonitorState(true);
                 }
 
                 // Row 2: Iron Door [E] & Portable Flashlight [F]
-                int halfW = (panelW - 36) / 2;
-                GUI.backgroundColor = new Color(0.75f, 0.22f, 0.22f);
-                if (GUI.Button(new Rect(panelX + 14, panelY + 71, halfW, 32), "IRON DOOR [E]"))
+                int halfW = (panelW - gap) / 2;
+                if (GUI.Button(new Rect(panelX, baseY + btnH + gap, halfW, btnH), "IRON DOOR [E]", _transparentGrayBtnStyle))
                 {
                     if (DoorSystemManager.HasInstance) DoorSystemManager.Instance.ToggleDoor(facingIdx);
                 }
 
-                GUI.backgroundColor = view.IsFlashlightOn ? new Color(0.95f, 0.80f, 0.20f) : new Color(0.32f, 0.42f, 0.56f);
-                if (GUI.Button(new Rect(panelX + 22 + halfW, panelY + 71, halfW, 32), view.IsFlashlightOn ? "🔦 LIGHT ON [F]" : "🔦 FLASHLIGHT [F]"))
+                if (GUI.Button(new Rect(panelX + halfW + gap, baseY + btnH + gap, halfW, btnH), view.IsFlashlightOn ? "LIGHT ON [F]" : "FLASHLIGHT [F]", _transparentGrayBtnStyle))
                 {
                     view.ToggleFlashlight();
                 }
 
-                // Row 3: Return to Central Office Desk [S / SHIFT / TAB]
-                GUI.backgroundColor = new Color(0.28f, 0.46f, 0.72f);
-                if (GUI.Button(new Rect(panelX + 14, panelY + 108, panelW - 28, 32), "← RETURN TO CENTRAL OFFICE [S / SHIFT / TAB]"))
+                // Row 3: Return to Central Office Desk [S]
+                if (GUI.Button(new Rect(panelX, baseY + (btnH + gap) * 2, panelW, btnH), "← RETURN TO CENTRAL OFFICE [S]", _transparentGrayBtnStyle))
                 {
                     view.ReturnToCentralOffice();
                 }
-                GUI.backgroundColor = Color.white;
             }
         }
 
@@ -831,6 +1133,30 @@ namespace Tylerland.Office
 
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             var state = GameFlowManager.HasInstance ? GameFlowManager.Instance.CurrentState : GameState.NightActive;
+
+            // Reset the slide-out status tablet closed cleanly at the start of every shift
+            if (state == GameState.NightActive && _lastObservedHudState != GameState.NightActive)
+            {
+                _isStatusTabletOpen = false;
+                _panelSlideT = 0f;
+            }
+            _lastObservedHudState = state;
+
+            if (state == GameState.NightActive)
+            {
+                bool blocked = (GameFlowManager.HasInstance && GameFlowManager.Instance.IsPaused)
+                    || (JumpscareManager.HasInstance && JumpscareManager.Instance.IsJumpscarePlaying)
+                    || (PlayerViewController.HasInstance && PlayerViewController.Instance.IsMonitorOpen)
+                    || (CameraMonitorSystem.HasInstance && CameraMonitorSystem.Instance.IsMonitorRaised);
+
+                if (!blocked && keyboard != null && (keyboard.zKey.wasPressedThisFrame || keyboard.iKey.wasPressedThisFrame))
+                {
+                    ToggleStatusTablet();
+                }
+
+                float targetSlide = (!blocked && _isStatusTabletOpen) ? 1f : 0f;
+                _panelSlideT = Mathf.MoveTowards(_panelSlideT, targetSlide, Time.unscaledDeltaTime * 6.8f);
+            }
 
             if (state == GameState.NightEnd || state == GameState.Salary || state == GameState.Choice || state == GameState.Shop || state == GameState.Minigame || state == GameState.Dead || state == GameState.Victory)
             {

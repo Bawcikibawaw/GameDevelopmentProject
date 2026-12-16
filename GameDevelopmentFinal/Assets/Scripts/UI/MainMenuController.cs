@@ -1,16 +1,19 @@
 using System.IO;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Tylerland.Config;
 using Tylerland.Core;
 
 namespace Tylerland.UI
 {
     /// <summary>
     /// Controller for the dedicated MainMenu scene (Assets/Scenes/MainMenu.unity).
-    /// Renders an atmospheric UGUI main menu with New 5-Night Shift, Night Select,
-    /// Settings (Voice/Audio/Display sliders), persistent Soul Coin stats, and Quit.
+    /// Displays the live 45-degree, 360-rotating office diorama with doorway animatronics behind
+    /// the centered "Tylerland: Animal Kingdom" logo and clean vertical menu (NEW GAME, CONTINUE,
+    /// EXTRAS, SETTINGS, EXIT), with bone-gothic Extras (Night Select + Briefing + Stats) and Settings overlays.
     /// </summary>
     public class MainMenuController : MonoBehaviour
     {
@@ -18,12 +21,17 @@ namespace Tylerland.UI
         [SerializeField] private string _gameplaySceneName = "SampleScene";
 
         private Canvas _canvas;
-        private GameObject _mainPanel;
+        private GameObject _titleScreenGroup;
+        private GameObject _extrasPanel;
         private SettingsPanelUI _settingsPanel;
+        private Text _continueSubLabel;
+        private LayoutElement _continueBtnLayout;
         private Text _statsText;
-        private Image _vignetteGlow;
         private Text _statusNotice;
+        private int _savedBestNight = 1;
         private bool _isLaunching = false;
+
+        private static Texture2D _vignetteTex;
 
         private void Awake()
         {
@@ -39,156 +47,334 @@ namespace Tylerland.UI
             }
 
             AudioSettingsManager.EnsureLoaded();
+            BuildOfficeDioramaBackground();
             BuildMenuUI();
             RefreshPersistentStats();
         }
 
+        private void BuildOfficeDioramaBackground()
+        {
+            var diorama = GetComponent<MainMenuOfficeDiorama>();
+            if (diorama == null)
+            {
+                diorama = gameObject.AddComponent<MainMenuOfficeDiorama>();
+            }
+            diorama.Build();
+        }
+
         private void Update()
         {
-            // Subtle horror title ambience pulse
-            if (_vignetteGlow != null)
-            {
-                float pulse = 0.08f + 0.05f * Mathf.Sin(Time.unscaledTime * 1.4f);
-                _vignetteGlow.color = new Color(0.55f, 0.06f, 0.08f, pulse);
-            }
-
             var kb = Keyboard.current;
             bool escPressed = kb != null && kb.escapeKey.wasPressedThisFrame;
 #if !ENABLE_INPUT_SYSTEM || ENABLE_LEGACY_INPUT_MANAGER
             if (!escPressed && Input.GetKeyDown(KeyCode.Escape)) escPressed = true;
 #endif
-            if (escPressed && _settingsPanel != null && _settingsPanel.IsVisible)
+            if (!escPressed) return;
+
+            if (_settingsPanel != null && _settingsPanel.IsVisible)
             {
                 _settingsPanel.SetVisible(false);
-                if (_mainPanel != null) _mainPanel.SetActive(true);
+                if (_titleScreenGroup != null) _titleScreenGroup.SetActive(true);
+            }
+            else if (_extrasPanel != null && _extrasPanel.activeSelf)
+            {
+                _extrasPanel.SetActive(false);
+                if (_titleScreenGroup != null) _titleScreenGroup.SetActive(true);
             }
         }
 
         private void BuildMenuUI()
         {
+            var art = ShopUIArtConfig.LoadOrResolve();
             _canvas = TylerlandUIKit.CreateOverlayCanvas("MainMenu_Canvas", 100, transform);
 
-            // Deep obsidian background
-            var bg = TylerlandUIKit.CreatePanel(_canvas.transform, "Background", new Color(0.025f, 0.028f, 0.045f, 1f), true);
+            // Transparent root container so the live 45-deg rotating 3D office diorama renders directly behind the UI!
+            var rootGo = new GameObject("MainMenuRoot", typeof(RectTransform));
+            rootGo.transform.SetParent(_canvas.transform, false);
+            var root = rootGo.GetComponent<RectTransform>();
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.one;
+            root.offsetMin = Vector2.zero;
+            root.offsetMax = Vector2.zero;
 
-            // Atmospheric crimson glow band across top
-            var glowRt = TylerlandUIKit.CreatePanel(bg, "CrimsonAtmosphere", new Color(0.55f, 0.06f, 0.08f, 0.10f), false);
-            glowRt.anchorMin = new Vector2(0f, 0.55f);
-            glowRt.anchorMax = new Vector2(1f, 1f);
-            glowRt.offsetMin = Vector2.zero;
-            glowRt.offsetMax = Vector2.zero;
-            _vignetteGlow = glowRt.GetComponent<Image>();
+            // Atmospheric dark side & edge vignette (matching the reference's dark frame while keeping the rotating office clear!)
+            var vigGo = new GameObject("MenuVignette", typeof(RectTransform), typeof(RawImage));
+            vigGo.transform.SetParent(root, false);
+            var vigRt = vigGo.GetComponent<RectTransform>();
+            vigRt.anchorMin = Vector2.zero;
+            vigRt.anchorMax = Vector2.one;
+            vigRt.offsetMin = Vector2.zero;
+            vigRt.offsetMax = Vector2.zero;
+            var vigImg = vigGo.GetComponent<RawImage>();
+            vigImg.texture = GetOrCreateMenuVignetteTexture();
+            vigImg.color = Color.white;
+            vigImg.raycastTarget = false;
 
-            // Decorative subtle side security frame
-            var sideAccent = TylerlandUIKit.CreatePanel(bg, "LeftRedBar", TylerlandUIKit.AccentCrimson, false);
-            sideAccent.anchorMin = new Vector2(0.06f, 0.12f);
-            sideAccent.anchorMax = new Vector2(0.065f, 0.88f);
-            sideAccent.offsetMin = Vector2.zero;
-            sideAccent.offsetMax = Vector2.zero;
+            // --- CENTERED TITLE SCREEN GROUP (Logo + Vertical Text Menu) ---
+            var titleGroupGo = new GameObject("TitleScreenGroup", typeof(RectTransform));
+            titleGroupGo.transform.SetParent(root, false);
+            var tgRt = titleGroupGo.GetComponent<RectTransform>();
+            tgRt.anchorMin = Vector2.zero;
+            tgRt.anchorMax = Vector2.one;
+            tgRt.offsetMin = Vector2.zero;
+            tgRt.offsetMax = Vector2.zero;
+            _titleScreenGroup = titleGroupGo;
 
-            // Main Left-Center Menu Column
-            var mainContainer = TylerlandUIKit.CreatePanel(bg, "MainMenuPanel", TylerlandUIKit.PanelDark, false);
-            mainContainer.anchorMin = new Vector2(0.09f, 0.10f);
-            mainContainer.anchorMax = new Vector2(0.56f, 0.90f);
-            mainContainer.offsetMin = Vector2.zero;
-            mainContainer.offsetMax = Vector2.zero;
-            TylerlandUIKit.AddBorder(mainContainer.gameObject, TylerlandUIKit.BorderSubtle, 2f);
-            _mainPanel = mainContainer.gameObject;
+            // 1. Top-Center Oval Crest Logo (mainmenu.logo.png)
+            if (art != null && art.mainMenuLogo != null)
+            {
+                var logoGo = new GameObject("MainMenuLogo", typeof(RectTransform), typeof(Image));
+                logoGo.transform.SetParent(titleGroupGo.transform, false);
+                var logoRt = logoGo.GetComponent<RectTransform>();
+                logoRt.anchorMin = new Vector2(0.26f, 0.565f);
+                logoRt.anchorMax = new Vector2(0.74f, 0.975f);
+                logoRt.offsetMin = Vector2.zero;
+                logoRt.offsetMax = Vector2.zero;
+                var logoImg = logoGo.GetComponent<Image>();
+                logoImg.sprite = art.mainMenuLogo;
+                logoImg.preserveAspect = true;
+                logoImg.raycastTarget = false;
 
-            var vlg = mainContainer.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(46, 46, 40, 36);
-            vlg.spacing = 16f;
+                var logoShadow = logoGo.AddComponent<Shadow>();
+                logoShadow.effectColor = new Color(0f, 0f, 0f, 0.72f);
+                logoShadow.effectDistance = new Vector2(0f, -6f);
+            }
+            else
+            {
+                var fallbackLogo = TylerlandUIKit.CreateText(titleGroupGo.transform, "TYLERLAND\n<size=24>ANIMAL KINGDOM</size>", 72, TylerlandUIKit.BoneText, TextAnchor.MiddleCenter, FontStyle.Bold);
+                fallbackLogo.rectTransform.anchorMin = new Vector2(0.25f, 0.62f);
+                fallbackLogo.rectTransform.anchorMax = new Vector2(0.75f, 0.94f);
+                fallbackLogo.rectTransform.offsetMin = Vector2.zero;
+                fallbackLogo.rectTransform.offsetMax = Vector2.zero;
+            }
+
+            // 2. Centered Vertical Text Menu directly under the logo (matching reference image!)
+            var menuCol = new GameObject("CenteredMenuColumn", typeof(RectTransform));
+            menuCol.transform.SetParent(titleGroupGo.transform, false);
+            var mcRt = menuCol.GetComponent<RectTransform>();
+            mcRt.anchorMin = new Vector2(0.32f, 0.11f);
+            mcRt.anchorMax = new Vector2(0.68f, 0.555f);
+            mcRt.offsetMin = Vector2.zero;
+            mcRt.offsetMax = Vector2.zero;
+
+            var vlg = menuCol.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 10f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            // Title & Subtitle
-            var title = TylerlandUIKit.CreateText(mainContainer, "TYLERLAND", 74, TylerlandUIKit.AccentCrimsonHover, TextAnchor.MiddleLeft, FontStyle.Bold);
-            title.gameObject.AddComponent<LayoutElement>().preferredHeight = 84f;
+            CreateTitleTextButton(menuCol.transform, "NEW GAME", () => LaunchGameplay(newRun: true, night: 1), out _);
+            var continueBtn = CreateTitleTextButton(menuCol.transform, "CONTINUE", () => LaunchGameplay(newRun: false, night: Mathf.Clamp(_savedBestNight, 1, 7)), out var continueTitleTxt);
+            _continueBtnLayout = continueBtn.GetComponent<LayoutElement>();
 
-            var subtitle = TylerlandUIKit.CreateText(mainContainer, "ANIMAL KINGDOM  •  7-NIGHT SURVIVAL HORROR ROGUELITE", 20, TylerlandUIKit.TextMuted, TextAnchor.MiddleLeft, FontStyle.Italic);
-            subtitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 30f;
+            // Night progression sub-label tucked directly UNDER "CONTINUE" (collapsed cleanly when no progression exists)
+            var subGo = new GameObject("ContinueNightSubLabel", typeof(RectTransform));
+            subGo.transform.SetParent(continueBtn.transform, false);
+            var subRt = subGo.GetComponent<RectTransform>();
+            subRt.anchorMin = new Vector2(0f, 0f);
+            subRt.anchorMax = new Vector2(1f, 0.34f);
+            subRt.offsetMin = Vector2.zero;
+            subRt.offsetMax = Vector2.zero;
 
-            var div1 = TylerlandUIKit.CreatePanel(mainContainer, "Div1", TylerlandUIKit.AccentCrimson, false);
-            div1.gameObject.AddComponent<LayoutElement>().preferredHeight = 3f;
+            _continueSubLabel = TylerlandUIKit.CreateText(subGo.transform, "", 20, new Color(0.76f, 0.72f, 0.66f, 0.94f), TextAnchor.UpperCenter, FontStyle.Bold);
+            _continueSubLabel.raycastTarget = false;
+            _continueSubLabel.rectTransform.anchorMin = Vector2.zero;
+            _continueSubLabel.rectTransform.anchorMax = Vector2.one;
+            _continueSubLabel.rectTransform.offsetMin = Vector2.zero;
+            _continueSubLabel.rectTransform.offsetMax = Vector2.zero;
+            var subOut = _continueSubLabel.gameObject.AddComponent<Outline>();
+            subOut.effectColor = new Color(0.05f, 0.04f, 0.04f, 0.90f);
+            subOut.effectDistance = new Vector2(1.5f, -1.5f);
+
+            // Shift "CONTINUE" text slightly upward only when sub-label is shown (managed in RefreshPersistentStats)
+            continueTitleTxt.name = "ContinueMainText";
+
+            CreateTitleTextButton(menuCol.transform, "EXTRAS", () =>
+            {
+                AudioSettingsManager.PlayTestTone(false);
+                _titleScreenGroup.SetActive(false);
+                if (_extrasPanel != null) _extrasPanel.SetActive(true);
+            }, out _);
+            CreateTitleTextButton(menuCol.transform, "SETTINGS", () =>
+            {
+                AudioSettingsManager.PlayTestTone(false);
+                _titleScreenGroup.SetActive(false);
+                _settingsPanel.SetVisible(true);
+            }, out _);
+            CreateTitleTextButton(menuCol.transform, "EXIT", QuitGame, out _);
+
+            // Subtle error/status line at bottom center
+            _statusNotice = TylerlandUIKit.CreateText(titleGroupGo.transform, "", 16, new Color(1f, 0.55f, 0.55f), TextAnchor.MiddleCenter);
+            _statusNotice.rectTransform.anchorMin = new Vector2(0.15f, 0.02f);
+            _statusNotice.rectTransform.anchorMax = new Vector2(0.85f, 0.07f);
+            _statusNotice.rectTransform.offsetMin = Vector2.zero;
+            _statusNotice.rectTransform.offsetMax = Vector2.zero;
+
+            // --- EXTRAS OVERLAY PANEL (Bone-Gothic mainmenu.panel.png: Night Select + Briefing + Stats) ---
+            BuildExtrasPanel(root);
+
+            // --- SETTINGS OVERLAY PANEL (Shared Bone-Gothic SettingsPanelUI) ---
+            _settingsPanel = new SettingsPanelUI(root, () =>
+            {
+                if (_titleScreenGroup != null) _titleScreenGroup.SetActive(true);
+            });
+        }
+
+        private static Button CreateTitleTextButton(Transform parent, string label, UnityAction onClick, out Text labelText)
+        {
+            var go = new GameObject("MenuBtn_" + label, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+
+            // Transparent hit area (subtle translucent hover strip so text stays crisp over the rotating office)
+            var hitImg = go.GetComponent<Image>();
+            hitImg.sprite = TylerlandUIKit.WhiteSprite;
+            hitImg.color = new Color(0f, 0f, 0f, 0f);
+            hitImg.raycastTarget = true;
+
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredHeight = 72f;
+            le.minHeight = 64f;
+
+            var txt = TylerlandUIKit.CreateText(go.transform, label, 50, TylerlandUIKit.BoneText, TextAnchor.MiddleCenter, FontStyle.Bold);
+            txt.raycastTarget = false;
+            var trt = txt.rectTransform;
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+
+            var outline = txt.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.05f, 0.04f, 0.04f, 0.92f);
+            outline.effectDistance = new Vector2(2.5f, -2.5f);
+
+            var shadow = txt.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.90f);
+            shadow.effectDistance = new Vector2(0f, -4f);
+
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = txt;
+            btn.transition = Selectable.Transition.ColorTint;
+            var cb = btn.colors;
+            cb.normalColor = new Color(0.88f, 0.85f, 0.79f, 1f);
+            cb.highlightedColor = new Color(1.0f, 0.99f, 0.95f, 1f);
+            cb.pressedColor = new Color(0.68f, 0.64f, 0.58f, 1f);
+            cb.selectedColor = Color.white;
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            if (onClick != null) btn.onClick.AddListener(onClick);
+            labelText = txt;
+            return btn;
+        }
+
+        private void BuildExtrasPanel(Transform parent)
+        {
+            var panel = TylerlandUIKit.CreateGothicPanel(parent, "ExtrasPanel", withHeaderBar: true);
+            panel.anchorMin = new Vector2(0.14f, 0.06f);
+            panel.anchorMax = new Vector2(0.86f, 0.94f);
+            panel.offsetMin = Vector2.zero;
+            panel.offsetMax = Vector2.zero;
+            _extrasPanel = panel.gameObject;
+
+            // Header inside mainmenu.panel.png's top band
+            var header = TylerlandUIKit.CreateText(panel, "EXTRAS — NIGHT SELECT & SECURITY BRIEFING", 30, TylerlandUIKit.BoneText, TextAnchor.MiddleCenter, FontStyle.Bold);
+            header.rectTransform.anchorMin = new Vector2(0.03f, 0.892f);
+            header.rectTransform.anchorMax = new Vector2(0.97f, 0.978f);
+            header.rectTransform.offsetMin = Vector2.zero;
+            header.rectTransform.offsetMax = Vector2.zero;
+
+            // Body below divider
+            var body = new GameObject("ExtrasBody", typeof(RectTransform));
+            body.transform.SetParent(panel, false);
+            var brt = body.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.035f, 0.035f);
+            brt.anchorMax = new Vector2(0.965f, 0.875f);
+            brt.offsetMin = Vector2.zero;
+            brt.offsetMax = Vector2.zero;
+
+            var vlg = body.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(28, 28, 16, 14);
+            vlg.spacing = 14f;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
 
             // Persistent Meta Stats Bar
-            _statsText = TylerlandUIKit.CreateText(mainContainer, "", 19, TylerlandUIKit.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _statsText.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
+            _statsText = TylerlandUIKit.CreateText(body.transform, "", 20, TylerlandUIKit.BoneFill, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _statsText.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
 
-            // Primary Play Button
-            TylerlandUIKit.CreateButton(mainContainer, "▶  START NEW 7-NIGHT SHIFT", TylerlandUIKit.AccentEmerald, () => LaunchGameplay(newRun: true, night: 1), 66f, 24);
-
-            // Quick Night Select Row (Nights 1 - 7)
-            var nightLabel = TylerlandUIKit.CreateText(mainContainer, "OR JUMP DIRECTLY TO NIGHT (1–7):", 15, TylerlandUIKit.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            nightLabel.gameObject.AddComponent<LayoutElement>().preferredHeight = 22f;
+            // Quick Night Select Row (N1 - N7)
+            var nightLabel = TylerlandUIKit.CreateText(body.transform, "JUMP DIRECTLY TO NIGHT (1–7):", 17, TylerlandUIKit.BoneTextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            nightLabel.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
 
             var nightRow = new GameObject("NightSelectRow", typeof(RectTransform));
-            nightRow.transform.SetParent(mainContainer, false);
+            nightRow.transform.SetParent(body.transform, false);
             var nightHlg = nightRow.AddComponent<HorizontalLayoutGroup>();
-            nightHlg.spacing = 8f;
+            nightHlg.spacing = 10f;
             nightHlg.childForceExpandWidth = true;
-            nightRow.AddComponent<LayoutElement>().preferredHeight = 46f;
+            nightRow.AddComponent<LayoutElement>().preferredHeight = 56f;
 
             for (int n = 1; n <= 7; n++)
             {
                 int nightIdx = n;
-                Color btnCol = n >= 6 ? TylerlandUIKit.AccentPurple : TylerlandUIKit.BtnNeutral;
-                TylerlandUIKit.CreateButton(nightRow.transform, $"N{n}", btnCol, () => LaunchGameplay(newRun: true, night: nightIdx), 44f, 17);
+                TylerlandUIKit.CreateGothicButton(nightRow.transform, $"NIGHT {n}", isExitStyle: n >= 6, () => LaunchGameplay(newRun: true, night: nightIdx), 54f, 17);
             }
 
-            // Settings Button
-            TylerlandUIKit.CreateButton(mainContainer, "⚙  SETTINGS (VOICE, AUDIO & DISPLAY)", TylerlandUIKit.AccentBlue, () =>
-            {
-                _mainPanel.SetActive(false);
-                _settingsPanel.SetVisible(true);
-            }, 58f, 21);
-
-            // Quit Button
-            TylerlandUIKit.CreateButton(mainContainer, "✕  QUIT GAME", TylerlandUIKit.AccentCrimson, QuitGame, 54f, 20);
-
-            // Notice line
-            _statusNotice = TylerlandUIKit.CreateText(mainContainer, "", 16, new Color(1f, 0.55f, 0.55f), TextAnchor.MiddleLeft);
-            _statusNotice.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
-
-            // Right-Side Briefing Card (New Mechanics & Controls Overview)
-            var intelCard = TylerlandUIKit.CreatePanel(bg, "BriefingCard", TylerlandUIKit.CardBg, false);
-            intelCard.anchorMin = new Vector2(0.60f, 0.16f);
-            intelCard.anchorMax = new Vector2(0.94f, 0.84f);
-            intelCard.offsetMin = Vector2.zero;
-            intelCard.offsetMax = Vector2.zero;
-            TylerlandUIKit.AddBorder(intelCard.gameObject, TylerlandUIKit.BorderSubtle, 1.5f);
-
-            var intelVlg = intelCard.gameObject.AddComponent<VerticalLayoutGroup>();
-            intelVlg.padding = new RectOffset(30, 30, 28, 28);
-            intelVlg.spacing = 14f;
-            intelVlg.childForceExpandWidth = true;
-
-            var intelTitle = TylerlandUIKit.CreateText(intelCard, "SECURITY GUARD BRIEFING", 24, TylerlandUIKit.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            intelTitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
-
-            var intelDiv = TylerlandUIKit.CreatePanel(intelCard, "IntelDiv", TylerlandUIKit.BorderSubtle, false);
-            intelDiv.gameObject.AddComponent<LayoutElement>().preferredHeight = 2f;
+            // Security Guard Briefing & Controls
+            var briefHdr = TylerlandUIKit.CreateText(body.transform, "SECURITY GUARD BRIEFING & CONTROLS", 18, TylerlandUIKit.BoneTextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            briefHdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
 
             string briefingBody =
-                "<b><color=#f87171>• HUB-AND-STATION OFFICE & DARK-ROOM DEFENSES</color></b>\n" +
-                "Start at the <b>Central Office Desk</b> (Mask + Phone). Move to any of the 4 <b>Directional Stations</b> to access its local Iron Door, local Wall Monitor, and dark intermediate room. If an open/broken door lets an enemy breach, counter it with your <b>Finite-Battery Flashlight</b> or <b>Central Desk Mask</b>!\n\n" +
-                "<b><color=#c084fc>• SHATTERED, NIGHTMARE FORMS & TRUE ENDING</color></b>\n" +
-                "Each door has permanent-break <b>Durability</b>. Minigames unlock 1-use/run counter-weapons (Shattered tonight -> Nightmare next night). Encounter all 4 Nightmares in one run to unlock <b>Night 6 Vessel</b> and <b>Night 7 True Vessel</b>.\n\n" +
-                "<b><color=#38bdf8>• OFFICE CONTROLS</color></b>\n" +
-                "<b>A / D / W / S</b> — Face Left, Right, Center, Rear\n" +
-                "<b>SHIFT / TAB</b> — Move to Faced Station / Return to Central Desk\n" +
-                "<b>X</b> — Equip/Remove Mask (Central Desk only; disabled Night 6)\n" +
-                "<b>SPACE</b> — Open/Close Local Station Monitor (at Station) / QTE\n" +
-                "<b>E</b> — Local Iron Door  |  <b>F</b> — Portable Flashlight  |  <b>Q</b> — Weapon  |  <b>R</b> — Repair Kit  |  <b>ESC</b> — Pause";
+                "<b><color=#dfd7c8>• HUB-AND-STATION OFFICE & DARK-ROOM DEFENSES</color></b>\n" +
+                "Start at the <b>Central Office Desk</b> (Mask + Phone). Move to any of the 4 <b>Directional Stations</b> to access its local Iron Door, local Wall Monitor, and dark intermediate room. Counter breaches with your <b>Portable Flashlight (100s battery)</b> or <b>Central Desk Mask</b>.\n\n" +
+                "<b><color=#dfd7c8>• SHATTERED, NIGHTMARE FORMS & TRUE ENDING</color></b>\n" +
+                "Each door has permanent-break <b>Durability</b>. Minigames unlock 1-use/run counter-weapons (Shattered tonight -> Nightmare next night). Encounter all 4 Nightmares in one run to unlock <b>CREATE</b>, <b>Night 6 Vessel</b>, and <b>Night 7 True Vessel</b>.\n\n" +
+                "<b><color=#dfd7c8>• OFFICE CONTROLS</color></b>\n" +
+                "<b>A / D</b> — Turn Left / Right   |   <b>W</b> — Enter Faced Dark Room   |   <b>S</b> — Return to Desk\n" +
+                "<b>X</b> — Equip/Remove Mask (Central Desk only; disabled Night 6)   |   <b>SPACE</b> — Local Monitor / QTE\n" +
+                "<b>E</b> — Local Iron Door   |   <b>F</b> — Portable Flashlight   |   <b>Z</b> — Status Tab   |   <b>Q</b> — Weapon   |   <b>R</b> — Repair Kit   |   <b>ESC</b> — Pause";
 
-            var bodyTxt = TylerlandUIKit.CreateText(intelCard, briefingBody, 17, TylerlandUIKit.TextPrimary, TextAnchor.UpperLeft);
+            var bodyTxt = TylerlandUIKit.CreateText(body.transform, briefingBody, 18, TylerlandUIKit.BoneText, TextAnchor.UpperLeft);
             bodyTxt.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
 
-            // Settings Overlay Panel (shared UGUI SettingsPanelUI)
-            _settingsPanel = new SettingsPanelUI(bg, () =>
+            // Back Button
+            var backBtn = TylerlandUIKit.CreateGothicButton(body.transform, "←  BACK TO MAIN MENU  [ESC]", isExitStyle: false, () =>
             {
-                if (_mainPanel != null) _mainPanel.SetActive(true);
-            });
+                AudioSettingsManager.PlayTestTone(false);
+                _extrasPanel.SetActive(false);
+                if (_titleScreenGroup != null) _titleScreenGroup.SetActive(true);
+            }, 60f, 20);
+            backBtn.gameObject.AddComponent<LayoutElement>().preferredHeight = 60f;
+
+            _extrasPanel.SetActive(false);
+        }
+
+        private static Texture2D GetOrCreateMenuVignetteTexture()
+        {
+            if (_vignetteTex != null) return _vignetteTex;
+            const int W = 256;
+            const int H = 144;
+            _vignetteTex = new Texture2D(W, H, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var px = new Color32[W * H];
+            for (int y = 0; y < H; y++)
+            {
+                float ny = (y / (float)(H - 1)) * 2f - 1f;
+                for (int x = 0; x < W; x++)
+                {
+                    float nx = (x / (float)(W - 1)) * 2f - 1f;
+                    // Stronger side framing (matching the black left/right edges in the reference) + soft center readability veil
+                    float sideFade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.32f, 0.88f, Mathf.Abs(nx)));
+                    float vertFade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.60f, 1.05f, Mathf.Abs(ny))) * 0.55f;
+                    float alpha = Mathf.Clamp01(0.18f + sideFade * 0.82f + vertFade * 0.40f);
+                    px[y * W + x] = new Color32(4, 4, 6, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+            _vignetteTex.SetPixels32(px);
+            _vignetteTex.Apply(false, true);
+            return _vignetteTex;
         }
 
         private void RefreshPersistentStats()
@@ -220,6 +406,32 @@ namespace Tylerland.UI
                         }
                     }
                     catch { /* ignore corrupted preview read */ }
+                }
+            }
+
+            _savedBestNight = Mathf.Clamp(bestNight, 1, 7);
+
+            bool hasProgression = _savedBestNight > 1;
+            if (_continueSubLabel != null)
+            {
+                _continueSubLabel.transform.parent.gameObject.SetActive(hasProgression);
+                _continueSubLabel.text = hasProgression ? $"NIGHT {_savedBestNight}" : "";
+
+                // Keep the button compact when blank, and neatly roomed for the sub-label underneath when progressed
+                if (_continueBtnLayout != null)
+                {
+                    _continueBtnLayout.preferredHeight = hasProgression ? 86f : 72f;
+                    _continueBtnLayout.minHeight = hasProgression ? 82f : 64f;
+                    var mainTxtTf = _continueBtnLayout.transform.Find("ContinueMainText");
+                    if (mainTxtTf != null)
+                    {
+                        var mrt = mainTxtTf.GetComponent<RectTransform>();
+                        if (mrt != null)
+                        {
+                            mrt.anchorMin = new Vector2(0f, hasProgression ? 0.24f : 0f);
+                            mrt.anchorMax = Vector2.one;
+                        }
+                    }
                 }
             }
 

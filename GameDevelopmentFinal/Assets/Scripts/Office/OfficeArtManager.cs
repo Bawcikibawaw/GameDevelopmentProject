@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using Tylerland.Animatronics;
 using Tylerland.Config;
 
@@ -180,6 +181,44 @@ namespace Tylerland.Office
         private readonly bool[] _lastLightStates = new bool[4];
         private bool _lightingInitialized = false;
 
+        // Real movable conical flashlight beam shader state (DarkRoomFlashlightSprite.shader)
+        private static readonly int FlashOriginProp = Shader.PropertyToID("_DarkRoomFlashOrigin");
+        private static readonly int FlashDirProp    = Shader.PropertyToID("_DarkRoomFlashDir");
+        private static readonly int FlashParamsProp = Shader.PropertyToID("_DarkRoomFlashParams");
+        private static readonly int FlashColorProp  = Shader.PropertyToID("_DarkRoomFlashColor");
+        private static Material _cachedFlashlightMaterial;
+
+        private Vector3 _smoothedFlashDir = Vector3.forward;
+        private bool _wasFlashlightActiveLastFrame = false;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetFlashlightMaterialCache()
+        {
+            _cachedFlashlightMaterial = null;
+        }
+
+        private static Material GetOrLoadFlashlightMaterial()
+        {
+            if (_cachedFlashlightMaterial != null) return _cachedFlashlightMaterial;
+            _cachedFlashlightMaterial = Resources.Load<Material>("DarkRoomFlashlightSprite");
+            if (_cachedFlashlightMaterial == null)
+            {
+                var sh = Shader.Find("Tylerland/DarkRoomFlashlightSprite");
+                if (sh != null) _cachedFlashlightMaterial = new Material(sh);
+            }
+            return _cachedFlashlightMaterial;
+        }
+
+        private static void ApplyFlashlightMaterial(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+            var mat = GetOrLoadFlashlightMaterial();
+            if (mat != null && sr.sharedMaterial != mat)
+            {
+                sr.sharedMaterial = mat;
+            }
+        }
+
         private void OnEnable()
         {
             Instance = this;
@@ -227,6 +266,7 @@ namespace Tylerland.Office
                 SyncDoorwayAnimatronicSprites();
                 _lightingInitialized = false;
                 UpdateCorridorLighting();
+                UpdateDarkRoomFlashlightBeam();
             }
         }
 
@@ -240,6 +280,7 @@ namespace Tylerland.Office
         {
             if (!Application.isPlaying) return;
             UpdateCorridorLighting();
+            UpdateDarkRoomFlashlightBeam();
         }
 
         private void HandleAnimatronicStageChanged(string animatronicId, int oldStage, int newStage)
@@ -754,6 +795,7 @@ namespace Tylerland.Office
             if (sr == null) sr = t.gameObject.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
             sr.sortingOrder = sortingOrder;
+            ApplyFlashlightMaterial(sr);
             if (sprite != null)
             {
                 FitSpriteRendererToSize(sr, targetSize);
@@ -766,6 +808,18 @@ namespace Tylerland.Office
             if (doorIndex < 0 || doorIndex >= _darkRooms.Length) return;
             var set = _darkRooms[doorIndex];
             if (set == null) return;
+
+            if (GetOrLoadFlashlightMaterial() != null)
+            {
+                // World-space spotlight shader handles dim ambient + movable circular flashlight cone directly
+                Color neutral = Color.white;
+                if (set.frontWall != null) { ApplyFlashlightMaterial(set.frontWall); set.frontWall.color = neutral; }
+                if (set.leftWall != null)  { ApplyFlashlightMaterial(set.leftWall);  set.leftWall.color = neutral; }
+                if (set.rightWall != null) { ApplyFlashlightMaterial(set.rightWall); set.rightWall.color = neutral; }
+                if (set.floor != null)     { ApplyFlashlightMaterial(set.floor);     set.floor.color = neutral; }
+                if (set.ceiling != null)   { ApplyFlashlightMaterial(set.ceiling);   set.ceiling.color = neutral; }
+                return;
+            }
 
             // darkroom.* sprites are already painted dark/grungy: keep deeply dim when OFF, full crisp brightness when Flashlight ON
             Color darkWall = new Color(0.24f, 0.24f, 0.27f, 1f);
@@ -781,6 +835,131 @@ namespace Tylerland.Office
             if (set.rightWall != null) set.rightWall.color = wCol;
             if (set.floor != null) set.floor.color = fCol;
             if (set.ceiling != null) set.ceiling.color = fCol;
+        }
+
+        /// <summary>
+        /// Drives a real world-space movable circular flashlight cone inside the Dark Room following the mouse cursor.
+        /// </summary>
+        private void UpdateDarkRoomFlashlightBeam()
+        {
+            // 0.055 Linear (~0.25 sRGB) preserves the exact original Dark Room dim look when OFF and outside the cone
+            const float baseDarkAmbient = 0.055f;
+            Color beamColor = new Color(1.00f, 0.96f, 0.88f, baseDarkAmbient);
+
+            // Focused realistic handheld spotlight cone:
+            // 10 deg bright hotspot, 18 deg smooth rim, 28 deg soft penumbra spill, 12m range
+            Vector4 coneParams = new Vector4(
+                Mathf.Cos(10.0f * Mathf.Deg2Rad),
+                Mathf.Cos(18.0f * Mathf.Deg2Rad),
+                Mathf.Cos(28.0f * Mathf.Deg2Rad),
+                12.0f);
+
+            int activeDoor = -1;
+            if (PlayerViewController.HasInstance && PlayerViewController.Instance.IsFlashlightOn && PlayerViewController.Instance.IsAtDirectionalStation)
+            {
+                activeDoor = PlayerViewController.Instance.ActiveStationDoorIndex;
+            }
+            else if (DoorSystemManager.HasInstance)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    var d = DoorSystemManager.Instance.GetDoor(i);
+                    if (d != null && d.IsLightOn)
+                    {
+                        activeDoor = i;
+                        break;
+                    }
+                }
+            }
+
+            if (activeDoor < 0)
+            {
+                _wasFlashlightActiveLastFrame = false;
+                Shader.SetGlobalVector(FlashOriginProp, Vector4.zero);
+                Shader.SetGlobalVector(FlashDirProp, new Vector4(0f, 0f, 1f, 0f));
+                Shader.SetGlobalVector(FlashParamsProp, coneParams);
+                Shader.SetGlobalVector(FlashColorProp, beamColor);
+                return;
+            }
+
+            Camera cam = Camera.main;
+            Vector3 origin;
+            Vector3 forward;
+            Vector3 right;
+            Vector3 up;
+
+            if (cam != null)
+            {
+                Transform ct = cam.transform;
+                forward = ct.forward;
+                right = ct.right;
+                up = ct.up;
+                origin = ct.position + right * 0.20f - up * 0.14f + forward * 0.10f;
+            }
+            else
+            {
+                Vector3 dir = CardinalDirections[Mathf.Clamp(activeDoor, 0, 3)];
+                origin = GetDarkRoomCameraPosition(activeDoor);
+                forward = dir;
+                right = Vector3.Cross(Vector3.up, forward).normalized;
+                up = Vector3.up;
+            }
+
+            // Smooth mouse cursor aiming across the Dark Room (converged onto the 4.65m front wall plane)
+            Vector3 targetDir = forward;
+            if (cam != null)
+            {
+                Vector2 mousePos = Mouse.current != null
+                    ? Mouse.current.position.ReadValue()
+                    : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+
+                Ray ray = cam.ScreenPointToRay(mousePos);
+                Vector3 localDir = cam.transform.InverseTransformDirection(ray.direction);
+                if (localDir.z > 0.05f)
+                {
+                    float lx = Mathf.Clamp(localDir.x / localDir.z, -1.15f, 1.15f);
+                    float ly = Mathf.Clamp(localDir.y / localDir.z, -0.68f, 0.68f);
+                    Vector3 clampedRayDir = cam.transform.TransformDirection(new Vector3(lx, ly, 1f).normalized);
+                    Vector3 aimPoint = cam.transform.position + clampedRayDir * 4.65f;
+                    targetDir = (aimPoint - origin).normalized;
+                }
+            }
+
+            // Subtle organic handheld breathing sway
+            float t = Time.time;
+            targetDir = (targetDir + right * (Mathf.Sin(t * 1.9f) * 0.005f) + up * (Mathf.Cos(t * 2.4f) * 0.004f)).normalized;
+
+            if (!_wasFlashlightActiveLastFrame)
+            {
+                _smoothedFlashDir = targetDir;
+                _wasFlashlightActiveLastFrame = true;
+            }
+            else
+            {
+                _smoothedFlashDir = Vector3.Slerp(_smoothedFlashDir, targetDir, 1f - Mathf.Exp(-18f * Time.deltaTime)).normalized;
+            }
+
+            // Realistic bulb intensity + low-battery sputter below 20%
+            float intensity = 1.0f;
+            float batteryPct = PlayerViewController.HasInstance ? PlayerViewController.Instance.FlashlightBatteryPercent : 100f;
+            if (!Tylerland.Core.AudioSettingsManager.ReduceFlashing)
+            {
+                float micro = Mathf.Lerp(0.96f, 1.02f, Mathf.PerlinNoise(t * 16f, activeDoor * 7.3f));
+                intensity *= micro;
+                if (batteryPct < 20f)
+                {
+                    float lowFactor = Mathf.Clamp01(batteryPct / 20f);
+                    float sputter = Mathf.PerlinNoise(t * 30f, 3.1f) > (0.28f * (1f - lowFactor)) ? 1f : 0.35f;
+                    intensity *= Mathf.Lerp(0.60f, 1.0f, lowFactor) * sputter;
+                }
+            }
+
+            const float indirectBounce = 0.02f;
+
+            Shader.SetGlobalVector(FlashOriginProp, new Vector4(origin.x, origin.y, origin.z, intensity));
+            Shader.SetGlobalVector(FlashDirProp, new Vector4(_smoothedFlashDir.x, _smoothedFlashDir.y, _smoothedFlashDir.z, indirectBounce));
+            Shader.SetGlobalVector(FlashParamsProp, coneParams);
+            Shader.SetGlobalVector(FlashColorProp, beamColor);
         }
 
         /// <summary>
@@ -807,12 +986,14 @@ namespace Tylerland.Office
                     {
                         slot.blindspotAnimatronicRenderer.transform.localPosition = new Vector3(dir.x * DarkRoomAnimatronicDist, 1.42f, dir.z * DarkRoomAnimatronicDist);
                         slot.blindspotAnimatronicRenderer.transform.localRotation = OfficeWallRotations[i];
+                        ApplyFlashlightMaterial(slot.blindspotAnimatronicRenderer);
                     }
                     if (slot.corridorSpriteRenderer != null)
                     {
                         slot.corridorSpriteRenderer.transform.localPosition = new Vector3(dir.x * DarkRoomCorridorDist, DarkRoomCorridorY, dir.z * DarkRoomCorridorDist);
                         slot.corridorSpriteRenderer.transform.localRotation = OfficeWallRotations[i];
                         slot.corridorTargetSize = DarkRoomCorridorSize;
+                        ApplyFlashlightMaterial(slot.corridorSpriteRenderer);
                         if (slot.corridorSpriteRenderer.sprite != null)
                         {
                             FitSpriteRendererToSize(slot.corridorSpriteRenderer, DarkRoomCorridorSize);
@@ -834,6 +1015,7 @@ namespace Tylerland.Office
                     for (int s = 0; s < srs.Length; s++)
                     {
                         srs[s].sortingOrder = 3;
+                        ApplyFlashlightMaterial(srs[s]);
                     }
                 }
             }
@@ -1068,9 +1250,17 @@ namespace Tylerland.Office
                         slot.corridorSpriteRenderer.sprite = targetCorridor;
                         FitSpriteRendererToSize(slot.corridorSpriteRenderer, slot.corridorTargetSize);
                     }
-                    slot.corridorSpriteRenderer.color = isLightOn
-                        ? Color.Lerp(new Color(0.55f, 0.56f, 0.62f, 1f), Color.white, flicker)
-                        : new Color(0.08f, 0.08f, 0.10f, 1f);
+                    if (GetOrLoadFlashlightMaterial() != null)
+                    {
+                        ApplyFlashlightMaterial(slot.corridorSpriteRenderer);
+                        slot.corridorSpriteRenderer.color = Color.white;
+                    }
+                    else
+                    {
+                        slot.corridorSpriteRenderer.color = isLightOn
+                            ? Color.Lerp(new Color(0.55f, 0.56f, 0.62f, 1f), Color.white, flicker)
+                            : new Color(0.08f, 0.08f, 0.10f, 1f);
+                    }
                 }
 
                 if (slot.blindspotAnimatronicRenderer != null)
@@ -1080,7 +1270,15 @@ namespace Tylerland.Office
                     slot.blindspotAnimatronicRenderer.enabled = isLightOn && hasAnim;
                     if (isLightOn && hasAnim)
                     {
-                        slot.blindspotAnimatronicRenderer.color = animatronicColor;
+                        if (GetOrLoadFlashlightMaterial() != null)
+                        {
+                            ApplyFlashlightMaterial(slot.blindspotAnimatronicRenderer);
+                            slot.blindspotAnimatronicRenderer.color = Color.white;
+                        }
+                        else
+                        {
+                            slot.blindspotAnimatronicRenderer.color = animatronicColor;
+                        }
                     }
                 }
             }

@@ -123,7 +123,7 @@ namespace Tylerland.Animatronics
                 }
                 if (!PlayerViewController.Instance.IsAtStation(doorIndex))
                 {
-                    ShowStatus("Move to the Directional Station [SHIFT / TAB] to fire at this doorway!");
+                    ShowStatus("Enter the Dark Room [W] to fire at this doorway!");
                     return false;
                 }
             }

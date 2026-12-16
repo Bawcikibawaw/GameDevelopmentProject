@@ -35,94 +35,114 @@ namespace Tylerland.UI
         {
             AudioSettingsManager.EnsureLoaded();
 
-            var panel = TylerlandUIKit.CreatePanel(parent, "SettingsPanel", TylerlandUIKit.PanelDark, false);
-            panel.anchorMin = new Vector2(0.18f, 0.10f);
-            panel.anchorMax = new Vector2(0.82f, 0.90f);
+            var panel = TylerlandUIKit.CreateGothicPanel(parent, "SettingsPanel", withHeaderBar: true);
+            panel.anchorMin = new Vector2(0.125f, 0.045f);
+            panel.anchorMax = new Vector2(0.875f, 0.955f);
             panel.offsetMin = Vector2.zero;
             panel.offsetMax = Vector2.zero;
-            TylerlandUIKit.AddBorder(panel.gameObject, TylerlandUIKit.AccentCrimson, 2.5f);
             Root = panel.gameObject;
 
-            var vlg = panel.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(40, 40, 30, 30);
-            vlg.spacing = 12f;
+            // Top Header Band — sits dead-center inside mainmenu.panel.png's carved top banner (y = 89.2%..97.8%)
+            var headerBand = new GameObject("SettingsHeaderBand", typeof(RectTransform));
+            headerBand.transform.SetParent(panel, false);
+            var hrt = headerBand.GetComponent<RectTransform>();
+            hrt.anchorMin = new Vector2(0.03f, 0.892f);
+            hrt.anchorMax = new Vector2(0.97f, 0.978f);
+            hrt.offsetMin = Vector2.zero;
+            hrt.offsetMax = Vector2.zero;
+
+            var hhlg = headerBand.AddComponent<HorizontalLayoutGroup>();
+            hhlg.spacing = 14f;
+            hhlg.childAlignment = TextAnchor.MiddleCenter;
+            hhlg.childForceExpandWidth = false;
+            hhlg.childForceExpandHeight = false;
+
+            TylerlandUIKit.CreateMenuIcon(headerBand.transform, MenuIconKind.Gear, 34f, TylerlandUIKit.BoneText);
+            var title = TylerlandUIKit.CreateText(headerBand.transform, "SETTINGS — AUDIO, VOICE & DISPLAY", 32, TylerlandUIKit.BoneText, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+            // Body Content Area strictly below mainmenu.panel.png's top ivory divider bar
+            var body = new GameObject("SettingsBody", typeof(RectTransform));
+            body.transform.SetParent(panel, false);
+            var brt = body.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.028f, 0.032f);
+            brt.anchorMax = new Vector2(0.972f, 0.876f);
+            brt.offsetMin = Vector2.zero;
+            brt.offsetMax = Vector2.zero;
+
+            var vlg = body.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(24, 24, 10, 12);
+            vlg.spacing = 10f;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            // Header
-            var title = TylerlandUIKit.CreateText(panel, "⚙ SETTINGS — AUDIO, VOICE & DISPLAY", 32, TylerlandUIKit.AccentGold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            title.gameObject.AddComponent<LayoutElement>().preferredHeight = 46f;
-
-            var div = TylerlandUIKit.CreatePanel(panel, "Div", TylerlandUIKit.BorderSubtle, false);
-            div.gameObject.AddComponent<LayoutElement>().preferredHeight = 2f;
-
             // Audio Section Header
-            var audioHdr = TylerlandUIKit.CreateText(panel, "AUDIO & VOICE CHANNELS", 18, TylerlandUIKit.AccentCrimsonHover, TextAnchor.MiddleLeft, FontStyle.Bold);
-            audioHdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
+            var audioHdr = TylerlandUIKit.CreateText(body.transform, "AUDIO & VOICE CHANNELS", 17, TylerlandUIKit.BoneTextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            audioHdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
 
-            _masterSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Master Volume", 0f, 1f, AudioSettingsManager.MasterVolume, true, v => AudioSettingsManager.SetMasterVolume(v), out _masterValLabel);
-            _voiceSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Voice / Phone Volume", 0f, 1f, AudioSettingsManager.VoiceVolume, true, v => AudioSettingsManager.SetVoiceVolume(v), out _voiceValLabel);
-            _sfxSlider = TylerlandUIKit.CreateLabeledSlider(panel, "SFX Volume", 0f, 1f, AudioSettingsManager.SfxVolume, true, v => AudioSettingsManager.SetSfxVolume(v), out _sfxValLabel);
-            _musicSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Music / Ambience", 0f, 1f, AudioSettingsManager.MusicVolume, true, v => AudioSettingsManager.SetMusicVolume(v), out _musicValLabel);
+            _masterSlider = TylerlandUIKit.CreateGothicSlider(body.transform, "Master Volume", 0f, 1f, AudioSettingsManager.MasterVolume, true, v => AudioSettingsManager.SetMasterVolume(v), out _masterValLabel);
+            _voiceSlider = TylerlandUIKit.CreateGothicSlider(body.transform, "Voice / Phone Volume", 0f, 1f, AudioSettingsManager.VoiceVolume, true, v => AudioSettingsManager.SetVoiceVolume(v), out _voiceValLabel);
+            _sfxSlider = TylerlandUIKit.CreateGothicSlider(body.transform, "SFX Volume", 0f, 1f, AudioSettingsManager.SfxVolume, true, v => AudioSettingsManager.SetSfxVolume(v), out _sfxValLabel);
+            _musicSlider = TylerlandUIKit.CreateGothicSlider(body.transform, "Music / Ambience", 0f, 1f, AudioSettingsManager.MusicVolume, true, v => AudioSettingsManager.SetMusicVolume(v), out _musicValLabel);
 
-            // Quick Audio Test Row
+            // Quick Audio Test Row (bone double-bordered black buttons)
             var testRow = new GameObject("AudioTestRow", typeof(RectTransform));
-            testRow.transform.SetParent(panel, false);
+            testRow.transform.SetParent(body.transform, false);
             var testHlg = testRow.AddComponent<HorizontalLayoutGroup>();
-            testHlg.spacing = 16f;
+            testHlg.spacing = 18f;
             testHlg.childForceExpandWidth = true;
-            testRow.AddComponent<LayoutElement>().preferredHeight = 40f;
+            testRow.AddComponent<LayoutElement>().preferredHeight = 58f;
 
-            TylerlandUIKit.CreateButton(testRow.transform, "🔊 TEST VOICE CHANNEL", TylerlandUIKit.AccentBlue, () => AudioSettingsManager.PlayTestTone(true), 38f, 17);
-            TylerlandUIKit.CreateButton(testRow.transform, "🔊 TEST SFX CHANNEL", TylerlandUIKit.BtnNeutral, () => AudioSettingsManager.PlayTestTone(false), 38f, 17);
+            TylerlandUIKit.CreateGothicButton(testRow.transform, "TEST VOICE CHANNEL", isExitStyle: false, () => AudioSettingsManager.PlayTestTone(true), 56f, 17);
+            TylerlandUIKit.CreateGothicButton(testRow.transform, "TEST SFX CHANNEL", isExitStyle: false, () => AudioSettingsManager.PlayTestTone(false), 56f, 17);
 
             // Display & Accessibility Header
-            var dispHdr = TylerlandUIKit.CreateText(panel, "DISPLAY & ACCESSIBILITY", 18, TylerlandUIKit.AccentCrimsonHover, TextAnchor.MiddleLeft, FontStyle.Bold);
-            dispHdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
+            var dispHdr = TylerlandUIKit.CreateText(body.transform, "DISPLAY & ACCESSIBILITY", 17, TylerlandUIKit.BoneTextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            dispHdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
 
-            _brightnessSlider = TylerlandUIKit.CreateLabeledSlider(panel, "Brightness", 0.7f, 1.3f, AudioSettingsManager.Brightness, true, v => AudioSettingsManager.SetBrightness(v), out _brightnessValLabel);
+            _brightnessSlider = TylerlandUIKit.CreateGothicSlider(body.transform, "Brightness", 0.7f, 1.3f, AudioSettingsManager.Brightness, true, v => AudioSettingsManager.SetBrightness(v), out _brightnessValLabel);
 
-            // 2-Column Toggles Grid
+            // 2-Column Toggles Grid (bone star-ring + center dot)
             var toggleGrid = new GameObject("ToggleGrid", typeof(RectTransform));
-            toggleGrid.transform.SetParent(panel, false);
+            toggleGrid.transform.SetParent(body.transform, false);
             var glg = toggleGrid.AddComponent<GridLayoutGroup>();
-            glg.cellSize = new Vector2(520f, 44f);
-            glg.spacing = new Vector2(20f, 8f);
+            glg.cellSize = new Vector2(590f, 46f);
+            glg.spacing = new Vector2(26f, 8f);
             glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             glg.constraintCount = 2;
-            toggleGrid.AddComponent<LayoutElement>().preferredHeight = 156f;
+            toggleGrid.AddComponent<LayoutElement>().preferredHeight = 160f;
 
-            _subtitlesToggle = TylerlandUIKit.CreateLabeledToggle(toggleGrid.transform, "Show Phone & Voice Subtitles", AudioSettingsManager.SubtitlesEnabled, v => AudioSettingsManager.SetSubtitlesEnabled(v));
-            _fullscreenToggle = TylerlandUIKit.CreateLabeledToggle(toggleGrid.transform, "Fullscreen Display", AudioSettingsManager.Fullscreen, v => AudioSettingsManager.SetFullscreen(v));
-            _fpsToggle = TylerlandUIKit.CreateLabeledToggle(toggleGrid.transform, "Show FPS Performance Counter", AudioSettingsManager.ShowFpsCounter, v => AudioSettingsManager.SetShowFpsCounter(v));
-            _reduceFlashToggle = TylerlandUIKit.CreateLabeledToggle(toggleGrid.transform, "Reduce Hallway Fluorescent Flicker", AudioSettingsManager.ReduceFlashing, v => AudioSettingsManager.SetReduceFlashing(v));
-            _shakeToggle = TylerlandUIKit.CreateLabeledToggle(toggleGrid.transform, "Camera Screen Shake", AudioSettingsManager.ScreenShakeEnabled, v => AudioSettingsManager.SetScreenShakeEnabled(v));
+            _subtitlesToggle = TylerlandUIKit.CreateGothicToggle(toggleGrid.transform, "Show Phone & Voice Subtitles", AudioSettingsManager.SubtitlesEnabled, v => AudioSettingsManager.SetSubtitlesEnabled(v));
+            _fullscreenToggle = TylerlandUIKit.CreateGothicToggle(toggleGrid.transform, "Fullscreen Display", AudioSettingsManager.Fullscreen, v => AudioSettingsManager.SetFullscreen(v));
+            _fpsToggle = TylerlandUIKit.CreateGothicToggle(toggleGrid.transform, "Show FPS Performance Counter", AudioSettingsManager.ShowFpsCounter, v => AudioSettingsManager.SetShowFpsCounter(v));
+            _reduceFlashToggle = TylerlandUIKit.CreateGothicToggle(toggleGrid.transform, "Reduce Hallway Fluorescent Flicker", AudioSettingsManager.ReduceFlashing, v => AudioSettingsManager.SetReduceFlashing(v));
+            _shakeToggle = TylerlandUIKit.CreateGothicToggle(toggleGrid.transform, "Camera Screen Shake", AudioSettingsManager.ScreenShakeEnabled, v => AudioSettingsManager.SetScreenShakeEnabled(v));
 
             // Spacer
             var spacer = new GameObject("Spacer", typeof(RectTransform));
-            spacer.transform.SetParent(panel, false);
+            spacer.transform.SetParent(body.transform, false);
             spacer.AddComponent<LayoutElement>().flexibleHeight = 1f;
 
-            // Footer Buttons
+            // Footer Buttons (bone double-bordered black buttons matching reference)
             var footer = new GameObject("SettingsFooter", typeof(RectTransform));
-            footer.transform.SetParent(panel, false);
+            footer.transform.SetParent(body.transform, false);
             var footerHlg = footer.AddComponent<HorizontalLayoutGroup>();
-            footerHlg.spacing = 20f;
+            footerHlg.spacing = 22f;
             footerHlg.childForceExpandWidth = true;
-            footer.AddComponent<LayoutElement>().preferredHeight = 56f;
+            footer.AddComponent<LayoutElement>().preferredHeight = 64f;
 
-            TylerlandUIKit.CreateButton(footer.transform, "↺ RESET DEFAULTS", TylerlandUIKit.BtnNeutral, () =>
+            TylerlandUIKit.CreateGothicButton(footer.transform, "↺  RESET DEFAULTS", isExitStyle: false, () =>
             {
                 AudioSettingsManager.ResetToDefaults();
                 RefreshControlsFromManager();
-            }, 52f, 19);
+            }, 62f, 19);
 
-            TylerlandUIKit.CreateButton(footer.transform, "✓ SAVE & BACK [ESC]", TylerlandUIKit.AccentEmerald, () =>
+            TylerlandUIKit.CreateGothicButton(footer.transform, "✓  SAVE & BACK [ESC]", isExitStyle: false, () =>
             {
                 AudioSettingsManager.FlushPendingSave();
                 SetVisible(false);
                 onClose?.Invoke();
-            }, 52f, 20);
+            }, 62f, 20);
 
             Root.SetActive(false);
         }

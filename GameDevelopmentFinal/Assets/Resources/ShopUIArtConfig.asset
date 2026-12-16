@@ -46,3 +46,41 @@ MonoBehaviour:
   darkRoomFrontWall: {fileID: 21300000, guid: 191d26ee466a3254ea41350052d4d44a, type: 3}
   darkRoomFloor: {fileID: 21300000, guid: f6493be0a41057f4abfe314d9b41ba33, type: 3}
   darkRoomCeiling: {fileID: 21300000, guid: 8c62f390a5763f245a87bcd6bdbe8690, type: 3}
+  mainMenuLogo: {fileID: 21300000, guid: c1f59d71f45fef0448d217a88f08f408, type: 3}
+  mainMenuPanel: {fileID: 21300000, guid: 4da0ec074b495c44ab8e610a734bc61e, type: 3}
+  pauseMenuPanel: {fileID: 21300000, guid: a528bda9cba92974dbaa93691db59bb5, type: 3}
+  mainMenuButton: {fileID: 21300000, guid: 902840dedc224f14a8e4a7dee612206d, type: 3}
+  mainMenuExitButton: {fileID: 21300000, guid: 6562511ea5660044dba7d1bb6e7786e5, type: 3}
+  mainMenuSliderHandle: {fileID: 21300000, guid: a7ab726726feb1d41a6344eb4a1632be, type: 3}
+  mainMenuToggleDot: {fileID: -948351647, guid: 60526998591193e4681d97d44a3922a3, type: 3}
+  mainMenuToggleRing: {fileID: 1387619544, guid: 60526998591193e4681d97d44a3922a3, type: 3}
+  mainMenuIconsSheet: {fileID: 1424268169, guid: 5eb0f79b6180ad0408851961d6dc97d5, type: 3}
+  officePanelBack: {fileID: 21300000, guid: 57f7889090ddf1348b9229b1914fb15d, type: 3}
+  officePanelFront: {fileID: 21300000, guid: 386788f4d51ed1646b0638cb6bfc1d14, type: 3}
+  officeWeaponIcons:
+  - {fileID: 1693622318, guid: e209e66bf73736e4086b1051c6dc1e15, type: 3}
+  - {fileID: 959387085, guid: e209e66bf73736e4086b1051c6dc1e15, type: 3}
+  - {fileID: 1330589026, guid: e209e66bf73736e4086b1051c6dc1e15, type: 3}
+  - {fileID: -241095273, guid: e209e66bf73736e4086b1051c6dc1e15, type: 3}
+  dioramaWalls:
+  - {fileID: 21300000, guid: 85f688a09e8d6ab4da363fbff9ed44d3, type: 3}
+  - {fileID: 21300000, guid: 52327c4f7725000449c9b41e36f9985b, type: 3}
+  - {fileID: 21300000, guid: f38acf9ab437da84e9c8492251352cae, type: 3}
+  - {fileID: 21300000, guid: f35d65ff51b514546b1a56a4a8dcd1a8, type: 3}
+  dioramaFloor: {fileID: 21300000, guid: c41a74fde1c49164895403345b891bd8, type: 3}
+  dioramaCorridorDark: {fileID: 21300000, guid: 0192e3c2ab4f10d47b89d5a5da813ee3, type: 3}
+  dioramaDesk: {fileID: 1485896532, guid: d37e7ac5e0c902e4a9350b8100c84c20, type: 3}
+  dioramaDeskLamp: {fileID: -1835444443, guid: d37e7ac5e0c902e4a9350b8100c84c20, type: 3}
+  dioramaDeskClock: {fileID: -867416136, guid: d37e7ac5e0c902e4a9350b8100c84c20, type: 3}
+  dioramaDeskMonitor: {fileID: -341093935, guid: d37e7ac5e0c902e4a9350b8100c84c20, type: 3}
+  dioramaDeskPlushie: {fileID: 1191520827, guid: d37e7ac5e0c902e4a9350b8100c84c20, type: 3}
+  dioramaDoorwayNormal:
+  - {fileID: 21300000, guid: 3a8502af6a17c8545939b1a436640c30, type: 3}
+  - {fileID: 21300000, guid: fd480025da7a99941bc8700f782bdab2, type: 3}
+  - {fileID: 21300000, guid: 2a0e2fa29e01ea64ca89025355d936f9, type: 3}
+  - {fileID: 21300000, guid: d4066db473f34234992fdd3141fc543b, type: 3}
+  dioramaDoorwayNightmare:
+  - {fileID: 21300000, guid: 8ed0ef54ee9d72e4d9ef1cc8355bfb61, type: 3}
+  - {fileID: 21300000, guid: 63e0b87496dfff145826a4bc42686e9a, type: 3}
+  - {fileID: 21300000, guid: 24c6a002ac66e47498d9e5271d5a9d5e, type: 3}
+  - {fileID: 21300000, guid: f7907ba64cd5bf34e884c98268318ba7, type: 3}

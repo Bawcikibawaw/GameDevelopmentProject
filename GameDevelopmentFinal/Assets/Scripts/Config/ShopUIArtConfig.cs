@@ -19,6 +19,11 @@ namespace Tylerland.Config
         private const string ShopV2Folder = "Assets/Sprites/shop.ver2/";
         private const string SoulShopV2Folder = "Assets/Sprites/soulshop.ver2/";
         private const string DarkRoomFolder = "Assets/Sprites/darkroom/";
+        private const string MainMenuUIFolder = "Assets/Sprites/main menu and UI/";
+        private const string DuvarlarFolder = "Assets/Sprites/Duvarlar/";
+        private const string CorridorFolder = "Assets/Sprites/office.corridor.dark/";
+        private const string DoorwayFolder = "Assets/Sprites/doorway/";
+        private const string DeskSheetPath = "Assets/Sprites/office.table.1.png";
 
         [Header("Night End / Between-Nights Clipboard")]
         public Sprite nightEndClipboard;
@@ -56,9 +61,37 @@ namespace Tylerland.Config
         public Sprite darkRoomFloor;      // darkroom.floor.png
         public Sprite darkRoomCeiling;    // darkroom.celling.png
 
+        [Header("Main Menu, Settings, Pause & Office HUD (Assets/Sprites/main menu and UI/)")]
+        public Sprite mainMenuLogo;           // mainmenu.logo.png (Tylerland Animal Kingdom oval crest)
+        public Sprite mainMenuPanel;          // mainmenu.panel.png (bone-bordered black lion panel with top header bar)
+        public Sprite pauseMenuPanel;         // pausemenu.panel.png (bone-bordered black lion panel without header bar)
+        public Sprite mainMenuButton;         // mainmenu.button.png (bone double-bordered black button)
+        public Sprite mainMenuExitButton;     // mainmenu.button.exit.png (red/orange double-bordered black button)
+        public Sprite mainMenuSliderHandle;   // mainmenu.slider.png (ornate vertical bone pill-diamond slider knob)
+        public Sprite mainMenuToggleDot;      // mainmenu.littlebutton_0 (bone inner dot checkmark)
+        public Sprite mainMenuToggleRing;     // mainmenu.littlebutton_1 (bone 4-point ring toggle frame)
+        public Sprite mainMenuIconsSheet;     // mainmenu.icons_0 (texture holds Gear, Pause, Play, Close icons)
+        public Sprite officePanelBack;        // office.panel.back.png (dark monitor screen backing)
+        public Sprite officePanelFront;       // office.panel.front.png (grungy sliding bezel with left rails)
+        public Sprite[] officeWeaponIcons = new Sprite[4]; // office.panel.icons_0..3: Electric Gun, Shotgun, Harpoon, Spiked Mace
+
+        [Header("Main Menu 45-Deg Rotating Office Diorama Sprites")]
+        public Sprite[] dioramaWalls = new Sprite[4];            // [0]=Left, [1]=Center, [2]=Right, [3]=Rear
+        public Sprite dioramaFloor;                              // spr_floor.png
+        public Sprite dioramaCorridorDark;                       // office.corridor.dark.png
+        public Sprite dioramaDesk;                               // office.table.1_4
+        public Sprite dioramaDeskLamp;                           // office.table.1_0
+        public Sprite dioramaDeskClock;                          // office.table.1_1
+        public Sprite dioramaDeskMonitor;                        // office.table.1_2
+        public Sprite dioramaDeskPlushie;                        // office.table.1_3
+        public Sprite[] dioramaDoorwayNormal = new Sprite[4];    // [0]=Erle, [1]=Tyler, [2]=Orville, [3]=Sandy
+        public Sprite[] dioramaDoorwayNightmare = new Sprite[4]; // [0]=Erle, [1]=Tyler, [2]=Orville, [3]=Sandy
+
         public bool HasNightEndArt => nightEndClipboard != null && nightEndRoutePaper != null;
         public bool HasNormalShopArt => normalShopBackground != null && normalShopForeground != null;
         public bool HasSoulShopArt => soulShopBackground != null && soulShopForeground != null;
+        public bool HasMainMenuArt => mainMenuPanel != null && mainMenuButton != null;
+        public bool HasOfficeHudPanelArt => officePanelFront != null && officePanelBack != null;
 
         private static ShopUIArtConfig _cached;
 
@@ -146,6 +179,69 @@ namespace Tylerland.Config
             if (darkRoomFrontWall == null) darkRoomFrontWall = LoadFirstSprite(DarkRoomFolder + "darkroom.wall2.png");
             if (darkRoomFloor == null) darkRoomFloor = LoadFirstSprite(DarkRoomFolder + "darkroom.floor.png");
             if (darkRoomCeiling == null) darkRoomCeiling = LoadFirstSprite(DarkRoomFolder + "darkroom.celling.png");
+
+            // Main Menu, Settings, Pause & Office HUD sprites
+            if (mainMenuLogo == null) mainMenuLogo = LoadFirstSprite(MainMenuUIFolder + "mainmenu.logo.png");
+            if (mainMenuPanel == null) mainMenuPanel = LoadFirstSprite(MainMenuUIFolder + "mainmenu.panel.png");
+            if (pauseMenuPanel == null) pauseMenuPanel = LoadFirstSprite(MainMenuUIFolder + "pausemenu.panel.png");
+            if (mainMenuButton == null) mainMenuButton = LoadFirstSprite(MainMenuUIFolder + "mainmenu.button.png");
+            if (mainMenuExitButton == null) mainMenuExitButton = LoadFirstSprite(MainMenuUIFolder + "mainmenu.button.exit.png");
+            if (mainMenuSliderHandle == null) mainMenuSliderHandle = LoadFirstSprite(MainMenuUIFolder + "mainmenu.slider.png");
+            if (mainMenuIconsSheet == null) mainMenuIconsSheet = LoadFirstSprite(MainMenuUIFolder + "mainmenu.icons.png");
+            if (officePanelBack == null) officePanelBack = LoadFirstSprite(MainMenuUIFolder + "office.panel.back.png");
+            if (officePanelFront == null) officePanelFront = LoadFirstSprite(MainMenuUIFolder + "office.panel.front.png");
+
+            if (mainMenuToggleDot == null || mainMenuToggleRing == null)
+            {
+                var all = AssetDatabase.LoadAllAssetsAtPath(MainMenuUIFolder + "mainmenu.littlebutton.png");
+                if (all != null)
+                {
+                    foreach (var obj in all)
+                    {
+                        if (!(obj is Sprite sp)) continue;
+                        if (sp.name.EndsWith("_0") && mainMenuToggleDot == null) mainMenuToggleDot = sp;
+                        else if (sp.name.EndsWith("_1") && mainMenuToggleRing == null) mainMenuToggleRing = sp;
+                    }
+                }
+            }
+
+            FillCharacterIcons(MainMenuUIFolder + "office.panel.icons.png", ref officeWeaponIcons);
+
+            // Main Menu 45-degree rotating office diorama sprites
+            if (dioramaWalls == null || dioramaWalls.Length != 4) dioramaWalls = new Sprite[4];
+            string[] wallFiles = { "spr_wall_left.png", "spr_wall_center.png", "spr_wall_right.png", "spr_wall_rear.png" };
+            for (int i = 0; i < 4; i++)
+            {
+                if (dioramaWalls[i] == null) dioramaWalls[i] = LoadFirstSprite(DuvarlarFolder + wallFiles[i]);
+            }
+            if (dioramaFloor == null) dioramaFloor = LoadFirstSprite(DuvarlarFolder + "spr_floor.png");
+            if (dioramaCorridorDark == null) dioramaCorridorDark = LoadFirstSprite(CorridorFolder + "office.corridor.dark.png");
+
+            if (dioramaDesk == null || dioramaDeskLamp == null || dioramaDeskClock == null || dioramaDeskMonitor == null || dioramaDeskPlushie == null)
+            {
+                var deskAll = AssetDatabase.LoadAllAssetsAtPath(DeskSheetPath);
+                if (deskAll != null)
+                {
+                    foreach (var obj in deskAll)
+                    {
+                        if (!(obj is Sprite sp)) continue;
+                        if (sp.name == "office.table.1_0" && dioramaDeskLamp == null) dioramaDeskLamp = sp;
+                        else if (sp.name == "office.table.1_1" && dioramaDeskClock == null) dioramaDeskClock = sp;
+                        else if (sp.name == "office.table.1_2" && dioramaDeskMonitor == null) dioramaDeskMonitor = sp;
+                        else if (sp.name == "office.table.1_3" && dioramaDeskPlushie == null) dioramaDeskPlushie = sp;
+                        else if (sp.name == "office.table.1_4" && dioramaDesk == null) dioramaDesk = sp;
+                    }
+                }
+            }
+
+            if (dioramaDoorwayNormal == null || dioramaDoorwayNormal.Length != 4) dioramaDoorwayNormal = new Sprite[4];
+            if (dioramaDoorwayNightmare == null || dioramaDoorwayNightmare.Length != 4) dioramaDoorwayNightmare = new Sprite[4];
+            string[] animOrder = { "erle", "tyler", "orville", "sandy" };
+            for (int i = 0; i < 4; i++)
+            {
+                if (dioramaDoorwayNormal[i] == null) dioramaDoorwayNormal[i] = LoadFirstSprite($"{DoorwayFolder}doorway.{animOrder[i]}.normal.png");
+                if (dioramaDoorwayNightmare[i] == null) dioramaDoorwayNightmare[i] = LoadFirstSprite($"{DoorwayFolder}doorway.{animOrder[i]}.nightmare.png");
+            }
         }
 
         private static void FillCharacterIcons(string assetPath, ref Sprite[] target)

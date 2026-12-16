@@ -103,17 +103,17 @@ namespace Tylerland.Office
         private static readonly string[] ShortNames = { "CAM 01 Erle", "CAM 02 Tyler", "CAM 03 Orville", "CAM 04 Sandy" };
         private static readonly string[] DoorHintNames =
         {
-            "LEFT DOOR (Press 'A' -> 'E' / Red Button)",
-            "CENTER DOOR (Press 'W' -> 'E' / Red Button)",
-            "RIGHT DOOR (Press 'D' -> 'E' / Red Button)",
-            "REAR DOOR (Press 'S' -> 'E' / Red Button)"
+            "LEFT DOOR (Face Left -> 'W' Enter -> 'E' Door)",
+            "CENTER DOOR (Face Center -> 'W' Enter -> 'E' Door)",
+            "RIGHT DOOR (Face Right -> 'W' Enter -> 'E' Door)",
+            "REAR DOOR (Face Rear -> 'W' Enter -> 'E' Door)"
         };
         private static readonly string[] DoorDirLabels =
         {
-            "LEFT OFFICE DOOR (Press 'A')",
-            "CENTER OFFICE DOOR (Press 'W')",
-            "RIGHT OFFICE DOOR (Press 'D')",
-            "REAR OFFICE DOOR (Press 'S')"
+            "LEFT OFFICE DOOR",
+            "CENTER OFFICE DOOR",
+            "RIGHT OFFICE DOOR",
+            "REAR OFFICE DOOR"
         };
         private static readonly Color[] RoomAccents =
         {
@@ -133,6 +133,11 @@ namespace Tylerland.Office
         private GUIStyle _titleStyle;
         private GUIStyle _officeTagStyle;
         private GUIStyle _markerStyle;
+        private GUIStyle _grayBtnStyle;
+        private GUIStyle _grayBtnSmallStyle;
+        private static Texture2D _grayNormalTex;
+        private static Texture2D _grayHoverTex;
+        private static Texture2D _grayActiveTex;
         private static Texture2D _staticNoiseTex;
 
         public bool IsMonitorRaised => _isMonitorRaised;
@@ -565,21 +570,47 @@ namespace Tylerland.Office
             // 4. Bottom-Right: Interactive 4-Room Cross Map with Live Animatronic Pointers
             DrawFourRoomTabletMap(screenRect);
 
-            // 5. Always-Available Exit Bar on Bottom Bezel of Tablet
+            // 5. Always-Available Exit Bar on Bottom Bezel of Tablet (transparent gray with text)
             float exitW = Mathf.Min(440f, panelW - 40f);
             float exitH = 40f;
             Rect exitBarRect = new Rect((sw - exitW) * 0.5f, tabletRect.y + tabletRect.height - exitH - 6, exitW, exitH);
-            GUI.backgroundColor = new Color(0.18f, 0.45f, 0.65f, 0.98f);
-            if (GUI.Button(exitBarRect, "<b>⬇ LOWER MONITOR (RETURN TO OFFICE) [SPACE] ⬇</b>"))
+            if (GUI.Button(exitBarRect, "⬇ LOWER MONITOR (RETURN TO OFFICE) [SPACE] ⬇", _grayBtnStyle))
             {
                 SetMonitorRaised(false);
             }
-            GUI.backgroundColor = Color.white;
+        }
+
+        private static Texture2D MakeSolidGrayTex(Color col)
+        {
+            var t = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            t.SetPixel(0, 0, col);
+            t.Apply(false, true);
+            return t;
         }
 
         private void EnsureGuiStyles()
         {
             if (_statusStyle != null) return;
+
+            if (_grayNormalTex == null) _grayNormalTex = MakeSolidGrayTex(new Color(0.18f, 0.19f, 0.21f, 0.62f));
+            if (_grayHoverTex == null)  _grayHoverTex  = MakeSolidGrayTex(new Color(0.28f, 0.29f, 0.32f, 0.78f));
+            if (_grayActiveTex == null) _grayActiveTex = MakeSolidGrayTex(new Color(0.12f, 0.13f, 0.15f, 0.84f));
+
+            _grayBtnStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 14,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true
+            };
+            _grayBtnStyle.normal.background = _grayNormalTex;
+            _grayBtnStyle.hover.background = _grayHoverTex;
+            _grayBtnStyle.active.background = _grayActiveTex;
+            _grayBtnStyle.focused.background = _grayNormalTex;
+            _grayBtnStyle.normal.textColor = new Color(0.93f, 0.93f, 0.95f, 0.96f);
+            _grayBtnStyle.hover.textColor = Color.white;
+
+            _grayBtnSmallStyle = new GUIStyle(_grayBtnStyle) { fontSize = 11, fontStyle = FontStyle.Bold };
 
             _statusStyle = new GUIStyle(GUI.skin.label)
             {
@@ -872,12 +903,10 @@ namespace Tylerland.Office
             );
 
             Rect btnRect = new Rect(alertRect.x + 90, alertRect.y + 104, boxW - 180, 38);
-            GUI.backgroundColor = new Color(1f, 0.35f, 0.25f);
-            if (GUI.Button(btnRect, "⬇ STEP BACK FROM LOCAL MONITOR [SPACE]"))
+            if (GUI.Button(btnRect, "⬇ STEP BACK FROM LOCAL MONITOR [SPACE]", _grayBtnStyle))
             {
                 SetMonitorRaised(false);
             }
-            GUI.backgroundColor = Color.white;
         }
 
         private static bool HasAnySprite(Sprite[] sprites)
@@ -976,11 +1005,12 @@ namespace Tylerland.Office
                 if (isLockedOut)
                 {
                     // 30 Nov GDD (p. 5): Other stations' feeds are NOT visible or selectable from this station's monitor!
-                    GUI.backgroundColor = new Color(0.12f, 0.14f, 0.18f, 0.85f);
-                    if (GUI.Button(_mapBtnRects[i], $"<color=#667788>{ShortNames[i]}\n[OTHER STATION]</color>"))
+                    GUI.color = new Color(0.75f, 0.75f, 0.78f, 0.65f);
+                    if (GUI.Button(_mapBtnRects[i], $"<color=#88929e>{ShortNames[i]}\n[OTHER STATION]</color>", _grayBtnSmallStyle))
                     {
                         SwitchCameraFeed(i); // Triggers lock notice
                     }
+                    GUI.color = Color.white;
                     continue;
                 }
 
@@ -992,7 +1022,7 @@ namespace Tylerland.Office
                 {
                     if (isAtDoor)
                     {
-                        stageBadge = "\n🚨 BREACHED!";
+                        stageBadge = "\n<color=#f87171>BREACHED!</color>";
                     }
                     else if (unit.IsPassiveObserverOnly)
                     {
@@ -1004,11 +1034,11 @@ namespace Tylerland.Office
                     }
                 }
 
-                GUI.backgroundColor = isAtDoor
-                    ? new Color(0.95f, 0.20f, 0.20f)
-                    : (isCurrent ? new Color(0.2f, 0.9f, 0.4f) : new Color(0.18f, 0.24f, 0.34f));
+                string btnLabel = isCurrent
+                    ? $"<color=#ffffff>{ShortNames[i]}</color>{stageBadge}"
+                    : $"<color=#cbd5e1>{ShortNames[i]}</color>{stageBadge}";
 
-                if (GUI.Button(_mapBtnRects[i], $"{ShortNames[i]}{stageBadge}"))
+                if (GUI.Button(_mapBtnRects[i], btnLabel, _grayBtnSmallStyle))
                 {
                     SwitchCameraFeed(i);
                 }

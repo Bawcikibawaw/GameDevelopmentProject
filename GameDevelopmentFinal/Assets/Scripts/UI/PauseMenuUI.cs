@@ -109,58 +109,68 @@ namespace Tylerland.UI
         {
             _canvas = TylerlandUIKit.CreateOverlayCanvas("PauseMenu_Canvas", 500, transform);
 
-            var bg = TylerlandUIKit.CreatePanel(_canvas.transform, "PauseBackdrop", new Color(0.01f, 0.015f, 0.03f, 0.84f), true);
+            var bg = TylerlandUIKit.CreatePanel(_canvas.transform, "PauseBackdrop", new Color(0.03f, 0.03f, 0.035f, 0.88f), true);
             _backdrop = bg.gameObject;
 
-            // Main Pause Card
-            var card = TylerlandUIKit.CreatePanel(bg, "MainPausePanel", TylerlandUIKit.PanelDark, false);
-            card.anchorMin = new Vector2(0.32f, 0.20f);
-            card.anchorMax = new Vector2(0.68f, 0.80f);
+            // Main Pause Card — custom hand-drawn bone-bordered lion panel (pausemenu.panel.png)
+            var card = TylerlandUIKit.CreateGothicPanel(bg, "MainPausePanel", withHeaderBar: false);
+            card.anchorMin = new Vector2(0.30f, 0.14f);
+            card.anchorMax = new Vector2(0.70f, 0.86f);
             card.offsetMin = Vector2.zero;
             card.offsetMax = Vector2.zero;
-            TylerlandUIKit.AddBorder(card.gameObject, TylerlandUIKit.AccentCrimson, 2.5f);
             _mainPausePanel = card.gameObject;
 
             var vlg = card.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(44, 44, 36, 36);
+            vlg.padding = new RectOffset(52, 52, 46, 44);
             vlg.spacing = 16f;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            var title = TylerlandUIKit.CreateText(card, "⏸  GAME PAUSED", 38, TylerlandUIKit.TextPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
-            title.gameObject.AddComponent<LayoutElement>().preferredHeight = 52f;
+            // Header row with custom Pause icon (mainmenu.icons.png)
+            var titleRow = new GameObject("PauseTitleRow", typeof(RectTransform));
+            titleRow.transform.SetParent(card, false);
+            var thlg = titleRow.AddComponent<HorizontalLayoutGroup>();
+            thlg.spacing = 16f;
+            thlg.childAlignment = TextAnchor.MiddleCenter;
+            thlg.childForceExpandWidth = false;
+            thlg.childForceExpandHeight = false;
+            titleRow.AddComponent<LayoutElement>().preferredHeight = 56f;
 
-            _shiftSubtitle = TylerlandUIKit.CreateText(card, "Surveillance Suspended", 18, TylerlandUIKit.TextMuted, TextAnchor.MiddleCenter, FontStyle.Italic);
+            TylerlandUIKit.CreateMenuIcon(titleRow.transform, MenuIconKind.Pause, 34f, TylerlandUIKit.BoneText);
+            var title = TylerlandUIKit.CreateText(titleRow.transform, "GAME PAUSED", 38, TylerlandUIKit.BoneText, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+            _shiftSubtitle = TylerlandUIKit.CreateText(card, "Surveillance Suspended", 18, TylerlandUIKit.BoneTextMuted, TextAnchor.MiddleCenter, FontStyle.Italic);
             _shiftSubtitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
 
-            var div = TylerlandUIKit.CreatePanel(card, "Div", TylerlandUIKit.BorderSubtle, false);
+            var div = TylerlandUIKit.CreatePanel(card, "Div", new Color(0.84f, 0.80f, 0.72f, 0.35f), false);
             div.gameObject.AddComponent<LayoutElement>().preferredHeight = 2f;
 
-            TylerlandUIKit.CreateButton(card, "▶  RESUME SHIFT  [ESC]", TylerlandUIKit.AccentEmerald, () =>
+            TylerlandUIKit.CreateGothicButton(card, "RESUME SHIFT  [ESC]", isExitStyle: false, () =>
             {
                 if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsPaused)
                     GameFlowManager.Instance.TogglePause();
-            }, 58f, 22);
+            }, 64f, 21, MenuIconKind.Play);
 
-            TylerlandUIKit.CreateButton(card, "⚙  SETTINGS (VOICE / AUDIO / DISPLAY)", TylerlandUIKit.AccentBlue, () =>
+            TylerlandUIKit.CreateGothicButton(card, "SETTINGS (VOICE / AUDIO / DISPLAY)", isExitStyle: false, () =>
             {
                 _mainPausePanel.SetActive(false);
                 _settingsPanel.SetVisible(true);
-            }, 56f, 20);
+            }, 62f, 19, MenuIconKind.Gear);
 
-            TylerlandUIKit.CreateButton(card, "🔄  RESTART CURRENT NIGHT", TylerlandUIKit.BtnNeutral, () =>
+            TylerlandUIKit.CreateGothicButton(card, "RESTART CURRENT NIGHT", isExitStyle: false, () =>
             {
                 if (GameFlowManager.HasInstance)
                     GameFlowManager.Instance.RestartCurrentNight();
-            }, 52f, 20);
+            }, 58f, 19);
 
-            TylerlandUIKit.CreateButton(card, "🏠  RETURN TO MAIN MENU", TylerlandUIKit.BtnNeutral, () =>
+            TylerlandUIKit.CreateGothicButton(card, "RETURN TO MAIN MENU", isExitStyle: false, () =>
             {
                 if (GameFlowManager.HasInstance)
                     GameFlowManager.Instance.ReturnToMainMenuScene();
-            }, 52f, 20);
+            }, 58f, 19);
 
-            TylerlandUIKit.CreateButton(card, "✕  QUIT GAME", TylerlandUIKit.AccentCrimson, () =>
+            TylerlandUIKit.CreateGothicButton(card, "QUIT GAME", isExitStyle: true, () =>
             {
                 if (MetaProgressionManager.HasInstance) MetaProgressionManager.Instance.SaveToDisk();
 #if UNITY_EDITOR
@@ -168,9 +178,9 @@ namespace Tylerland.UI
 #else
                 Application.Quit();
 #endif
-            }, 50f, 19);
+            }, 58f, 19, MenuIconKind.Close);
 
-            // Settings Sub-Panel (shared component!)
+            // Settings Sub-Panel (shared bone-gothic component!)
             _settingsPanel = new SettingsPanelUI(bg, () =>
             {
                 if (_mainPausePanel != null) _mainPausePanel.SetActive(true);

@@ -326,7 +326,7 @@ namespace Tylerland.Office
             }
             else if (IsAtCentralOffice && !_isMaskEquipped)
             {
-                ShowNotice("Move into a Dark Room [SHIFT / TAB] to use its local camera monitor!");
+                ShowNotice("Enter a Dark Room [W] to use its local camera monitor!");
             }
         }
 
@@ -334,19 +334,13 @@ namespace Tylerland.Office
         {
             var keyboard = Keyboard.current;
             bool maskPressed = keyboard != null && keyboard.xKey.wasPressedThisFrame;
-            bool movePressed = keyboard != null && (keyboard.tabKey.wasPressedThisFrame || keyboard.leftShiftKey.wasPressedThisFrame);
 #if !ENABLE_INPUT_SYSTEM || ENABLE_LEGACY_INPUT_MANAGER
             if (!maskPressed && Input.GetKeyDown(KeyCode.X)) maskPressed = true;
-            if (!movePressed && (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.LeftShift))) movePressed = true;
 #endif
 
             if (maskPressed)
             {
                 ToggleMask();
-            }
-            else if (movePressed)
-            {
-                ToggleStationPosition();
             }
         }
 
@@ -512,7 +506,7 @@ namespace Tylerland.Office
                 }
                 if (!IsAtCentralOffice || _isMovingStation || _isRotating)
                 {
-                    ShowNotice("Step back to the Central Desk [S / SHIFT / TAB] to equip the Mask!");
+                    ShowNotice("Step back to the Central Desk [S] to equip the Mask!");
                     return false;
                 }
                 if (_isMonitorOpen) SetMonitorState(false);
@@ -548,7 +542,7 @@ namespace Tylerland.Office
                 }
                 if (!IsAtDirectionalStation || _isMovingStation || _isRotating)
                 {
-                    ShowNotice("Enter a Dark Room [SHIFT / TAB] to shine your Portable Flashlight!");
+                    ShowNotice("Enter a Dark Room [W] to shine your Portable Flashlight!");
                     return false;
                 }
                 if (_isMonitorOpen)
@@ -638,48 +632,56 @@ namespace Tylerland.Office
         }
         #endregion
 
-        #region Central Office 4-Direction Head Turning (Disabled Inside Dark Rooms!)
+        #region Central Office Head Turning (A/D) & Dark Room Enter/Exit (W/S)
         private void HandleKeyboardInput()
         {
-            if (_justClosedMonitorThisFrame || _isRotating || _isMovingStation || _isMaskEquipped) return;
+            if (_justClosedMonitorThisFrame || _isRotating || _isMovingStation) return;
 
             var keyboard = Keyboard.current;
             bool turnLeft = false;
             bool turnRight = false;
-            bool turnBack = false;
-            bool turnCenter = false;
+            bool stepForward = false;
+            bool stepBack = false;
 
             if (keyboard != null)
             {
                 turnLeft = keyboard.aKey.wasPressedThisFrame || keyboard.leftArrowKey.wasPressedThisFrame;
                 turnRight = keyboard.dKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame;
-                turnBack = keyboard.sKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame;
-                turnCenter = keyboard.wKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame;
+                stepForward = keyboard.wKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame;
+                stepBack = keyboard.sKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame;
             }
 
 #if !ENABLE_INPUT_SYSTEM || ENABLE_LEGACY_INPUT_MANAGER
             if (!turnLeft && (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow))) turnLeft = true;
             if (!turnRight && (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow))) turnRight = true;
-            if (!turnBack && (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow))) turnBack = true;
-            if (!turnCenter && (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))) turnCenter = true;
+            if (!stepForward && (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))) stepForward = true;
+            if (!stepBack && (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow))) stepBack = true;
 #endif
+
+            if (_isMaskEquipped)
+            {
+                if (stepForward && IsAtCentralOffice)
+                {
+                    ShowNotice("Remove the Mask [X] before entering a Dark Room!");
+                }
+                return;
+            }
 
             // Inside a Dark Room: NO head-turning (fixed 3-direction depth room POV)!
             // Pressing S steps back out of the Dark Room into the Central Office.
             if (IsAtDirectionalStation)
             {
-                if (turnBack)
+                if (stepBack)
                 {
                     ReturnToCentralOffice();
                 }
                 return;
             }
 
-            // Inside the Central Office: original 4-direction head-turning!
-            if (turnLeft) RequestTurn(-1);
+            // Inside the Central Office: A/D rotate between the 4 walls; W walks into the faced Dark Room.
+            if (stepForward) MoveToFacedStation();
+            else if (turnLeft) RequestTurn(-1);
             else if (turnRight) RequestTurn(1);
-            else if (turnBack) TurnToDirection(OfficeViewDirection.Back);
-            else if (turnCenter) TurnToDirection(OfficeViewDirection.Center);
         }
 
         public void LookInDirection(OfficeViewDirection direction)
