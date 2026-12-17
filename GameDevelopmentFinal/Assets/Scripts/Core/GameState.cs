@@ -34,6 +34,8 @@ namespace Tylerland.Core
         /// </summary>
         public static bool CanPause(GameState state)
         {
+            if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsNightEndCutsceneActive)
+                return false;
             return state == GameState.NightActive;
         }
 
@@ -42,6 +44,8 @@ namespace Tylerland.Core
         /// </summary>
         public static bool IsGameplayActive(GameState state)
         {
+            if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsNightEndCutsceneActive)
+                return false;
             return state == GameState.NightActive;
         }
 

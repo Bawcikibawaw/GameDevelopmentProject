@@ -16,10 +16,10 @@ MonoBehaviour:
   realSecondsPerGameHour: 50
   nightIntroDuration: 3
   tylerAILevel: 0
-  sharkAILevel: 3
-  eagleAILevel: 3
-  snakeAILevel: 7
+  sharkAILevel: 6
+  eagleAILevel: 7
+  snakeAILevel: 6
   bossActive: 0
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: Uh, hello again! You're doing great, seriously. Just a quick heads up for tonight—Sheriff Erle is patrolling the left hallway now. His identity scanner is kind of busted, so, uh, watch the left door closely and don't close it unless he's actually standing right there.
+  phoneCallSubtitles: Dun, dun, duuun! You little criminal! I heard you set a new high score on one of our arcade machines last night! Sheriff Erle is coming to arrest you for your crimes!
   muteAllowed: 1

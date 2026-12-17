@@ -55,8 +55,8 @@ namespace Tylerland.Office
 
         [Header("Portable Flashlight (Finite Battery — Non-Regenerating)")]
         [SerializeField] private float _flashlightMaxBattery = 100f;
-        [SerializeField] private float _flashlightDrainPerSecond = 3.6f;
-        [SerializeField] private float _flashlightPulseCost = 1.5f;
+        [SerializeField] private float _flashlightDrainPerSecond = 1.0f;
+        [SerializeField] private float _flashlightPulseCost = 0f;
 
         [Header("Runtime State (Read Only)")]
         [SerializeField] private OfficeLocationState _locationState = OfficeLocationState.CentralOffice;

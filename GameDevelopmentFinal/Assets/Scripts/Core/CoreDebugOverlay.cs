@@ -28,12 +28,16 @@ namespace Tylerland.Core
         private void Awake()
         {
 #if !UNITY_EDITOR && !DEVELOPMENT_BUILD
-            _showOverlay = false; // Press 'H' or 'O' anytime in builds to toggle the debug overlay
+            _showOverlay = false;
+            enabled = false;
 #endif
         }
 
         private void Update()
         {
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            return;
+#else
             if (_cheatToastTimer > 0f)
             {
                 _cheatToastTimer = Mathf.Max(0f, _cheatToastTimer - Time.unscaledDeltaTime);
@@ -155,10 +159,16 @@ namespace Tylerland.Core
                 ShowCheatToast("[CHEAT] Full Run Reset!");
                 GameEvents.TriggerRunReset();
             }
+#endif
         }
 
         private void OnGUI()
         {
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            return;
+#else
+            Tylerland.UI.TylerlandUIKit.ApplyGlobalGuiFont();
+
             // Always show brief cheat confirmation toast even when debug overlay is hidden in builds
             if (_cheatToastTimer > 0f && !string.IsNullOrEmpty(_cheatToastMessage))
             {
@@ -244,6 +254,7 @@ namespace Tylerland.Core
             GUILayout.Label("<color=cyan><b>Cheats (Editor & Build):</b>\n[N] Jump to 6:00 AM (Finish)  | [K] Skip +1 Hour\n[T] Advance Phase +1 Stage    | [B] Summon Faced to Hallway\n[Y] Summon ALL 4 to Hallways  | [G] Unlock All 4 Weapons\n[M] +$100  [C] +5 Coins       | [J] Jumpscare  [F9] Reset\n[F5-F8] Sandy/Orville/Erle/Tyler VHS | [F10] CREATE VHS</color>");
 
             GUILayout.EndArea();
+#endif
         }
     }
 }

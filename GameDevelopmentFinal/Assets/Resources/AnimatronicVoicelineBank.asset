@@ -1,0 +1,92 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f3a2c41e7b940269d51a6c8e0f47b23, type: 3}
+  m_Name: AnimatronicVoicelineBank
+  m_EditorClassIdentifier: Assembly-CSharp::Tylerland.Config.AnimatronicVoicelineBank
+  erleNormalClips:
+  - {fileID: 8300000, guid: cfeab4a6a55fc8a4c8dc44825cecd516, type: 3}
+  - {fileID: 8300000, guid: 2f2989d394f325540a129386b847654e, type: 3}
+  - {fileID: 8300000, guid: b13adcdaa7689484fbedcd8c4b311954, type: 3}
+  - {fileID: 8300000, guid: 5f7275579a5f23a489f2c5818df3ec25, type: 3}
+  - {fileID: 8300000, guid: 45a97989f66c2994484dfbf18cc08545, type: 3}
+  erleNightmareGoodCopClips:
+  - {fileID: 8300000, guid: 133560e78063a8347b1e8fead2a8d3d2, type: 3}
+  - {fileID: 8300000, guid: ef3ed93e5f9a14d4b973512972850472, type: 3}
+  - {fileID: 8300000, guid: 299be72e560fd074da709065877c399f, type: 3}
+  - {fileID: 8300000, guid: a1f26d971f106784da0ee0a5db5fe1c6, type: 3}
+  - {fileID: 8300000, guid: b110e032a1223ff41a8f7060cf9b6d21, type: 3}
+  erleNightmareBadCopClips:
+  - {fileID: 8300000, guid: bb8f71d5c1660a34eb7f4b29a3e5b2d1, type: 3}
+  - {fileID: 8300000, guid: b0727aee75acfb14ebde1893d20e90b0, type: 3}
+  - {fileID: 8300000, guid: 1ebaa1f6d6a2c19428e05c6a28e3bd67, type: 3}
+  - {fileID: 8300000, guid: 703016864268b08478f8a885ba63a0e6, type: 3}
+  - {fileID: 8300000, guid: 2bfd900a928b41646b476eb9eac4f388, type: 3}
+  tylerPhase1Clips:
+  - {fileID: 8300000, guid: d5f20d29f69b8024191daa76f90619ab, type: 3}
+  - {fileID: 8300000, guid: d4140c8e993e6b04eb666666e40280a0, type: 3}
+  - {fileID: 8300000, guid: 6350a4c355b6329458163f0fee6897e9, type: 3}
+  - {fileID: 8300000, guid: 015f6337a1f60ea468f796e775afe1b6, type: 3}
+  - {fileID: 8300000, guid: 058d0e29ec4642b4abc88e4eab7dfa8a, type: 3}
+  - {fileID: 8300000, guid: 9e527e5eec48d3c49873485595bc8784, type: 3}
+  tylerPhase2Clips:
+  - {fileID: 8300000, guid: 19f8600ea7e59554f82f26fd4121f18b, type: 3}
+  - {fileID: 8300000, guid: c9fe7cbde79aa1b41bba77fcdba62747, type: 3}
+  - {fileID: 8300000, guid: 13f115331ddf84f4f8afc0c5b2db95c5, type: 3}
+  - {fileID: 8300000, guid: 842b98beb09b6d6489750c77084acdb4, type: 3}
+  - {fileID: 8300000, guid: cc252d0e1a176dd4197ebead23cbd65a, type: 3}
+  - {fileID: 8300000, guid: 4450209ec7a922942b105afeb1dbdeed, type: 3}
+  tylerPhase3Clips:
+  - {fileID: 8300000, guid: 9af0f3795df3a1140bd8983905fd2a7c, type: 3}
+  - {fileID: 8300000, guid: 648c729a2f87f84439f0ae0964e366d9, type: 3}
+  - {fileID: 8300000, guid: 463a77782de591747afbd33983f5d9e1, type: 3}
+  - {fileID: 8300000, guid: 2036f96cb290015478125bae8cbd8c6b, type: 3}
+  - {fileID: 8300000, guid: 8990dfecb8e93a14cbea9ef369065264, type: 3}
+  - {fileID: 8300000, guid: 276e841d9ebf502459805daf69180c76, type: 3}
+  tylerPhase4Clips:
+  - {fileID: 8300000, guid: ec39da5ece3a82c40a9a47ac47e29e18, type: 3}
+  - {fileID: 8300000, guid: 5841661546c5ae94faf6088dd4b27b97, type: 3}
+  - {fileID: 8300000, guid: 5ea8a782c7aa1a146ad80036678db3f8, type: 3}
+  - {fileID: 8300000, guid: baa166996d295d644b71ece2cf87a30c, type: 3}
+  - {fileID: 8300000, guid: 4573d09727856414e90cc4d5d4881fb5, type: 3}
+  tylerNormalAttackClips:
+  - {fileID: 8300000, guid: f922e8b62f2a1fb489f0f5b44140d2bb, type: 3}
+  - {fileID: 8300000, guid: c7b6030d9aa38e74e94c5950059be6d3, type: 3}
+  - {fileID: 8300000, guid: b3a8a75de2adb05418a3363d285549ab, type: 3}
+  tylerNormalDefendClips:
+  - {fileID: 8300000, guid: 470e92a6e85147d4ea01fc6416134187, type: 3}
+  - {fileID: 8300000, guid: ea69630537665b04b8f60cb6b77ca835, type: 3}
+  - {fileID: 8300000, guid: b2d5606d0344aff4db6a7c4306e525cc, type: 3}
+  - {fileID: 8300000, guid: a1188ba459f036d4ca24f485f1a7acd5, type: 3}
+  tylerGimmickHideYourFace: {fileID: 8300000, guid: 135e92831e7276c4da1732154f6fece9, type: 3}
+  tylerGimmickLookAtMe: {fileID: 8300000, guid: 3ab7e3e6922773b47855a182729dd77a, type: 3}
+  tylerGimmickDontMove: {fileID: 8300000, guid: c61ffe5165328194195b72df2589b265, type: 3}
+  tylerNightmareDefendClips:
+  - {fileID: 8300000, guid: 742d91e07df2c4d4cb1bbad8e8e49122, type: 3}
+  - {fileID: 8300000, guid: cef6f1321ddb0ca438c6e72f37bb7922, type: 3}
+  - {fileID: 8300000, guid: 031d318badc54a44a98b354b3211f598, type: 3}
+  - {fileID: 8300000, guid: ece203b6a2659e6449761239b254aff3, type: 3}
+  - {fileID: 8300000, guid: 4819b379af92f674fadbbeab3984e996, type: 3}
+  tylerNightmareRandomClips:
+  - {fileID: 8300000, guid: 95c03c24967aaaf488b0eb432b021825, type: 3}
+  - {fileID: 8300000, guid: fc60a40493fab804f938c6e28a80e802, type: 3}
+  - {fileID: 8300000, guid: 623aaf3a4f7eb03409d9941b59edb4af, type: 3}
+  - {fileID: 8300000, guid: e4081a8b4d95fb34faa6f145ab00c486, type: 3}
+  - {fileID: 8300000, guid: 2fc5b31261d6e744d90acab4905492e3, type: 3}
+  - {fileID: 8300000, guid: 82ab1b5c576c2e742b69327978164ee6, type: 3}
+  - {fileID: 8300000, guid: dafab02dc6278f6438dcd3691f20818f, type: 3}
+  orvilleIdleCall: {fileID: 8300000, guid: ba9fc2dd7f8b0d74bbe8274a5660a5ee, type: 3}
+  orvilleApproach: {fileID: 8300000, guid: 04d0b1d360be516489a49b050952afa2, type: 3}
+  orvilleSirenWarning: {fileID: 8300000, guid: bbed3cab623a12748b4a7c7feccb5c79, type: 3}
+  orvilleNormalJumpscare: {fileID: 8300000, guid: d4649295a2a682f41af6588ecbf0dd02, type: 3}
+  orvilleNightmareJumpscare: {fileID: 8300000, guid: 1bc5651405426fe46a4cb1446af9970a, type: 3}
+  sandyNormalJumpscare: {fileID: 8300000, guid: 37ed6b81cdda4984db67bb8c47655feb, type: 3}
+  sandyNightmareJumpscare: {fileID: 8300000, guid: cfc60da409a8cbe44991db38790d14e1, type: 3}

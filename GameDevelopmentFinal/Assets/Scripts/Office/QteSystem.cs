@@ -161,6 +161,8 @@ namespace Tylerland.Office
             if (!_isActive) return;
             if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsPaused) return;
 
+            Tylerland.UI.TylerlandUIKit.ApplyGlobalGuiFont();
+
             if (_titleStyle == null)
             {
                 _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, richText = true };

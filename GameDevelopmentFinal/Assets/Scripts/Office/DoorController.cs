@@ -392,6 +392,23 @@ namespace Tylerland.Office
             return true;
         }
 
+        /// <summary>
+        /// Adjusted 1C rule: If the player closed this Iron Door while an animatronic was ALREADY inside the Dark Room
+        /// and then successfully completes the post-breach defense, the retreating animatronic slams straight through
+        /// the shut door and breaks it immediately for the rest of the night.
+        /// </summary>
+        public bool ForceSlamBreakFromInside(string animatronicName)
+        {
+            if (_state != DoorState.Closed && _state != DoorState.Closing)
+                return false;
+
+            _currentDurability = 0f;
+            BreakDoor();
+            NotifyStatsIfChanged(force: true);
+            Debug.LogWarning($"[Door {_doorIndex}] {animatronicName} SLAMMED through the closed door while retreating — DOOR BROKEN IMMEDIATELY!");
+            return true;
+        }
+
         private void BreakDoor()
         {
             if (_movementRoutine != null)

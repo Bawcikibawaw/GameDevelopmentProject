@@ -347,8 +347,9 @@ namespace Tylerland.Office
                 switch (threat.defenseKind)
                 {
                     case BreachDefenseKind.MaskOnly:
-                        // Sandy Normal & Shattered: Return to Central Desk & equip Mask until audio cue.
-                        if (isMasked)
+                        // 2B: Sandy Normal & Shattered — must be at Central Desk, FACING Rear (Sandy), and wearing Mask until audio cue.
+                        bool facingSandy = view != null && (int)view.CurrentDirection == threat.doorIndex;
+                        if (isMasked && facingSandy)
                         {
                             threat.defenseProgress += Time.deltaTime;
                             if (threat.defenseProgress >= _maskDefenseHoldSeconds)
@@ -660,7 +661,8 @@ namespace Tylerland.Office
                 threat.commandGraceTimer = 0.85f;
                 threat.stillBaselineActionTime = view != null ? view.LastPlayerActionTime : Time.time;
                 threat.activeSpokenCue = FormatTylerCommandCue(threat.tylerCommands[1], 2);
-                ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetCommandStepChimeClip(), 0.92f);
+                ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetCommandStepChimeClip(), 0.72f);
+                AnimatronicVoicelinePlayer.PlayTylerNightmareGimmick(threat.tylerCommands[1]);
                 Debug.Log($"[Nightmare Tyler] Command 1/2 obeyed! Next command -> {threat.activeSpokenCue}");
                 return false;
             }
@@ -669,16 +671,39 @@ namespace Tylerland.Office
             return true;
         }
 
+        private bool TrySlamBreakClosedDoorOnRetreat(int doorIndex, string displayName)
+        {
+            if (!DoorSystemManager.HasInstance) return false;
+            var door = DoorSystemManager.Instance.GetDoor(doorIndex);
+            if (door != null && door.ForceSlamBreakFromInside(displayName))
+            {
+                return true;
+            }
+            return false;
+        }
+
         private void CompletePostBreachDefense(int listIndex, ActiveThreat threat, bool playAudioCueOnly, string customMsg = "")
         {
             threat.isResolved = true;
             _activeThreats.RemoveAt(listIndex);
 
+            // Adjusted 1C: If the player shut the iron door while this animatronic was already inside the Dark Room,
+            // completing the defense makes the retreating animatronic slam straight through the closed door and break it immediately!
+            bool slammedDoor = TrySlamBreakClosedDoorOnRetreat(threat.doorIndex, threat.displayName);
+
             // 30 Nov GDD (p. 8): Always play unmistakable Defense Success audio cue!
             // For Mask completions, rely on audio cue rather than a text banner.
             ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetDefenseSuccessCueClip(), 0.92f);
 
-            if (!playAudioCueOnly && !string.IsNullOrEmpty(customMsg))
+            if (slammedDoor)
+            {
+                if (!playAudioCueOnly)
+                {
+                    _lastBlockStatusMessage = $"💥 {threat.displayName.ToUpper()} SLAMMED THROUGH THE CLOSED DOOR — DOOR BROKEN!";
+                    _blockStatusTimer = 3.8f;
+                }
+            }
+            else if (!playAudioCueOnly && !string.IsNullOrEmpty(customMsg))
             {
                 _lastBlockStatusMessage = customMsg;
                 _blockStatusTimer = 3.2f;
@@ -749,7 +774,10 @@ namespace Tylerland.Office
                         RunManager.Instance.ConsumeElectricBaton();
                         if (success)
                         {
-                            _lastBlockStatusMessage = $"⚡ ELECTRIC BATON SAVED YOU! Interrupted {attackerName.ToUpper()} (Baton Consumed)";
+                            bool slammedDoor = TrySlamBreakClosedDoorOnRetreat(doorIdx, attackerName);
+                            _lastBlockStatusMessage = slammedDoor
+                                ? $"⚡ BATON SAVED YOU — BUT {attackerName.ToUpper()} SLAMMED & BROKE THE CLOSED DOOR!"
+                                : $"⚡ ELECTRIC BATON SAVED YOU! Interrupted {attackerName.ToUpper()} (Baton Consumed)";
                             _blockStatusTimer = 4.0f;
                             retreatCb?.Invoke(false);
                         }
@@ -814,14 +842,20 @@ namespace Tylerland.Office
             if (defenseKind == BreachDefenseKind.TylerObedienceTwoCommands)
             {
                 RollTylerObedienceCommands(threat);
-                ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetCommandStepChimeClip(), 0.90f);
+                if (!AnimatronicVoicelinePlayer.PlayTylerNightmareGimmick(threat.tylerCommands[0]))
+                {
+                    ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetCommandStepChimeClip(), 0.90f);
+                }
             }
             else if (defenseKind == BreachDefenseKind.ErleGoodBadCop)
             {
                 threat.activeSpokenCue = isErleBadCop
                     ? "NIGHTMARE ERLE (BAD COP): \"DROP IT! YOU'RE UNDER ARREST!\""
                     : "NIGHTMARE ERLE (GOOD COP): \"Howdy, partner! Step into the light for inspection.\"";
-                ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetErleCopCueClip(isErleBadCop), 0.90f);
+                if (!AnimatronicVoicelinePlayer.PlayErleNightmareCop(isErleBadCop, highPriority: true))
+                {
+                    ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetErleCopCueClip(isErleBadCop), 0.90f);
+                }
             }
 
             _activeThreats.Add(threat);
@@ -894,7 +928,12 @@ namespace Tylerland.Office
             {
                 if (string.Equals(_activeThreats[i].animatronicId, animatronicId, StringComparison.OrdinalIgnoreCase))
                 {
+                    var threat = _activeThreats[i];
                     _activeThreats.RemoveAt(i);
+                    if (threat.defenseKind != BreachDefenseKind.BossDoorBlockOnly)
+                    {
+                        TrySlamBreakClosedDoorOnRetreat(threat.doorIndex, threat.displayName);
+                    }
                     return true;
                 }
             }

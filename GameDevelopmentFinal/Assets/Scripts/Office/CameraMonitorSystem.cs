@@ -135,10 +135,15 @@ namespace Tylerland.Office
         private GUIStyle _markerStyle;
         private GUIStyle _grayBtnStyle;
         private GUIStyle _grayBtnSmallStyle;
+        private GUIStyle _camTabBtnStyle;
+        private ShopUIArtConfig _artConfig;
         private static Texture2D _grayNormalTex;
         private static Texture2D _grayHoverTex;
         private static Texture2D _grayActiveTex;
         private static Texture2D _staticNoiseTex;
+
+        // Horizontally mirrored crop of office.panel.front.png & office.panel.back.png so mounting rails hug the RIGHT edge
+        private static readonly Rect RightCameraPanelCropUv = new Rect(495f / 575f, 112f / 512f, -495f / 575f, 347f / 512f);
 
         public bool IsMonitorRaised => _isMonitorRaised;
         public float AnimProgress => _animProgress;
@@ -303,6 +308,17 @@ namespace Tylerland.Office
 
         private void Update()
         {
+            // Camera rear-panel is ONLY available while standing inside a Dark Room; auto-close immediately on exit
+            bool inDarkRoom = PlayerViewController.HasInstance
+                && PlayerViewController.Instance.IsAtDirectionalStation
+                && !PlayerViewController.Instance.IsMovingStation
+                && !PlayerViewController.Instance.IsMaskEquipped;
+
+            if (!inDarkRoom && (_isMonitorRaised || _animProgress > 0.001f))
+            {
+                SetMonitorRaised(false, immediate: true);
+            }
+
             // Fail-safe watchdog: ensure animProgress snaps to exact bounds when coroutine ends
             if (!_isMonitorRaised && _monitorTransitionRoutine == null && _animProgress > 0f)
             {
@@ -522,62 +538,114 @@ namespace Tylerland.Office
         }
         #endregion
 
-        #region 4-Room 2D Sprite Security Tablet GUI (OnGUI)
+        #region Adjacent-Room Sliding Rear-Panel Camera Tablet (Dark Room Only)
         private void OnGUI()
         {
-            if (_animProgress <= 0.01f) return;
-            if (GameFlowManager.HasInstance && (GameFlowManager.Instance.CurrentState != GameState.NightActive || GameFlowManager.Instance.IsPaused)) return;
+            if (GameFlowManager.HasInstance && (GameFlowManager.Instance.CurrentState != GameState.NightActive || GameFlowManager.Instance.IsPaused || GameFlowManager.Instance.IsNightEndCutsceneActive)) return;
+            if (JumpscareManager.HasInstance && JumpscareManager.Instance.IsVisualJumpscareActive) return;
+            if (QteSystem.HasInstance && QteSystem.Instance.IsQteActive) return;
+
+            // ONLY shown and available when standing inside a Dark Room!
+            if (!PlayerViewController.HasInstance) return;
+            var pvc = PlayerViewController.Instance;
+            if (!pvc.IsAtDirectionalStation || pvc.IsMovingStation || pvc.IsMaskEquipped) return;
+
+            // Strictly lock camera feed to this Dark Room's adjacent room
+            int stationIdx = Mathf.Clamp(pvc.CurrentStationDoorIndex, 0, 3);
+            _lockedStationCameraIndex = stationIdx;
+            _currentCameraIndex = stationIdx;
+
+            Tylerland.UI.TylerlandUIKit.ApplyGlobalGuiFont();
+            EnsureGuiStyles();
+            if (_artConfig == null) _artConfig = ShopUIArtConfig.LoadOrResolve();
 
             int sw = Screen.width;
             int sh = Screen.height;
 
-            float panelW = sw * 0.90f;
-            float panelH = sh * 0.90f;
-            float startY = sh;
-            float targetY = (sh - panelH) / 2f;
-            float currentY = Mathf.Lerp(startY, targetY, _animProgress);
+            // Mirror the Left Office Status Tablet geometry cleanly on the RIGHT edge
+            float scale = Mathf.Clamp(sh / 1080f, 0.70f, 1.25f);
+            float panelW = Mathf.Clamp(Mathf.Round(sw * 0.44f), Mathf.Round(480f * scale), Mathf.Round(820f * scale));
+            float panelH = Mathf.Round(panelW * (347f / 495f));
+            float panelY = Mathf.Round(sh * 0.165f);
 
-            Rect tabletRect = new Rect((sw - panelW) / 2f, currentY, panelW, panelH);
+            float easedT = Mathf.SmoothStep(0f, 1f, _animProgress);
+            float panelX = Mathf.Lerp(sw, sw - panelW, easedT);
+            Rect panelRect = new Rect(panelX, panelY, panelW, panelH);
 
-            // Dark CRT Tablet Bezel
-            GUI.color = new Color(0.06f, 0.06f, 0.10f, 0.98f);
-            GUI.Box(tabletRect, "");
+            // Draw sliding camera rear-panel body & adjacent room feed only while extended (> 0.1%)
+            if (_animProgress > 0.001f)
+            {
+                // Layer 1: Mirrored dark monitor backing (office.panel.back.png)
+                if (_artConfig != null && _artConfig.officePanelBack != null && _artConfig.officePanelBack.texture != null)
+                {
+                    GUI.DrawTextureWithTexCoords(panelRect, _artConfig.officePanelBack.texture, RightCameraPanelCropUv, true);
+                }
+                else
+                {
+                    GUI.color = new Color(0.06f, 0.06f, 0.09f, 0.98f);
+                    GUI.Box(panelRect, "");
+                    GUI.color = Color.white;
+                }
+
+                // Inner screen cutout strictly matching horizontally mirrored office.panel.front.png window (x=4.6%..91.3%, y=7.8%..91.4%)
+                Rect screenRect = new Rect(
+                    panelRect.x + panelW * 0.052f,
+                    panelRect.y + panelH * 0.088f,
+                    panelW * 0.854f,
+                    panelH * 0.818f);
+
+                GUI.color = Color.black;
+                GUI.DrawTexture(screenRect, Texture2D.whiteTexture);
+                GUI.color = Color.white;
+
+                var room = CurrentRoom;
+
+                // 1. Adjacent Room 2D Artwork & Animatronic Sprite (strictly adjacent room only — no 4-room mini-map!)
+                if (room != null)
+                {
+                    DrawRoom2DArtwork(screenRect, room);
+                }
+
+                // 2. Static / Noise Burst overlay
+                if (_isStaticBursting || TotalNoiseLevel > 0.05f)
+                {
+                    DrawStaticNoiseOverlay(screenRect);
+                }
+
+                // 3. Compact Top-Left Channel Name & Blinking REC
+                DrawCameraHeader(screenRect, room);
+
+                // Layer 3: Mirrored textured monitor bezel frame (office.panel.front.png) drawn ON TOP of the camera feed
+                if (_artConfig != null && _artConfig.officePanelFront != null && _artConfig.officePanelFront.texture != null)
+                {
+                    GUI.DrawTextureWithTexCoords(panelRect, _artConfig.officePanelFront.texture, RightCameraPanelCropUv, true);
+                }
+            }
+
+            // Attached Rear-Tablet Pull-Tab Handle (anchored to the LEFT edge of the right-side sliding camera panel)
+            float tabW = Mathf.Round(62f * scale);
+            float tabH = Mathf.Round(86f * scale);
+            float tabX = Mathf.Min(sw - tabW, panelX - tabW + Mathf.Round(2f * scale));
+            float tabY = panelY + (panelH - tabH) * 0.5f;
+            Rect tabRect = new Rect(tabX, tabY, tabW, tabH);
+
+            _camTabBtnStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(13f * scale));
+            string tabLabel = _isMonitorRaised
+                ? "▸\n<size=10>CLOSE</size>\n<size=10><color=#9ca3af>[SPACE]</color></size>"
+                : $"◂\n<size=10>CAM 0{stationIdx + 1}</size>\n<size=10><color=#fde047>[SPACE]</color></size>";
+
+            if (GUI.Button(tabRect, tabLabel, _camTabBtnStyle))
+            {
+                ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetFlashlightClickClip(!_isMonitorRaised), 0.45f);
+                ToggleMonitor();
+            }
+
+            // Crisp metallic rim accent on the pull-tab outer (left) edge
+            GUI.color = _isMonitorRaised
+                ? new Color(0.65f, 0.68f, 0.72f, 0.55f)
+                : new Color(0.95f, 0.85f, 0.42f, 0.75f);
+            GUI.DrawTexture(new Rect(tabRect.x, tabRect.y + 4f, 2f, tabRect.height - 8f), Texture2D.whiteTexture);
             GUI.color = Color.white;
-
-            // Inner Viewport Screen
-            Rect screenRect = new Rect(tabletRect.x + 16, tabletRect.y + 16, tabletRect.width - 32, tabletRect.height - 32);
-            GUI.color = Color.black;
-            GUI.DrawTexture(screenRect, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            var room = CurrentRoom;
-
-            // 1. Draw 2D Room Artwork & 2D Animatronic Stage Sprite
-            if (room != null)
-            {
-                DrawRoom2DArtwork(screenRect, room);
-            }
-
-            // 2. Static / Noise Burst overlay
-            if (_isStaticBursting || TotalNoiseLevel > 0.05f)
-            {
-                DrawStaticNoiseOverlay(screenRect);
-            }
-
-            // 3. Top-Left: Channel Name & Blinking REC
-            DrawCameraHeader(screenRect, room);
-
-            // 4. Bottom-Right: Interactive 4-Room Cross Map with Live Animatronic Pointers
-            DrawFourRoomTabletMap(screenRect);
-
-            // 5. Always-Available Exit Bar on Bottom Bezel of Tablet (transparent gray with text)
-            float exitW = Mathf.Min(440f, panelW - 40f);
-            float exitH = 40f;
-            Rect exitBarRect = new Rect((sw - exitW) * 0.5f, tabletRect.y + tabletRect.height - exitH - 6, exitW, exitH);
-            if (GUI.Button(exitBarRect, "⬇ LOWER MONITOR (RETURN TO OFFICE) [SPACE] ⬇", _grayBtnStyle))
-            {
-                SetMonitorRaised(false);
-            }
         }
 
         private static Texture2D MakeSolidGrayTex(Color col)
@@ -612,11 +680,22 @@ namespace Tylerland.Office
 
             _grayBtnSmallStyle = new GUIStyle(_grayBtnStyle) { fontSize = 11, fontStyle = FontStyle.Bold };
 
+            _camTabBtnStyle = new GUIStyle(_grayBtnStyle)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true,
+                wordWrap = false,
+                padding = new RectOffset(2, 2, 4, 4)
+            };
+
             _statusStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 16,
+                fontSize = 14,
                 alignment = TextAnchor.LowerLeft,
                 fontStyle = FontStyle.Bold,
+                wordWrap = true,
                 richText = true
             };
             _statusStyle.normal.textColor = Color.white;
@@ -688,6 +767,13 @@ namespace Tylerland.Office
                 ? AnimatronicManager.Instance.GetAnimatronic(OwnerIds[Mathf.Clamp(_currentCameraIndex, 0, 3)])
                 : null;
 
+            // Nightmare Tyler breaks CAM 02 after his first hallway attack
+            if (_currentCameraIndex == 1 && roomOwner != null && roomOwner.IsCameraDestroyed)
+            {
+                DrawDestroyedCameraScreen(screenRect, roomOwner, room);
+                return;
+            }
+
             Sprite fixedRoomSprite = room.emptyRoomSprite;
             if (fixedRoomSprite == null && roomOwner != null && roomOwner.Config != null)
             {
@@ -707,8 +793,10 @@ namespace Tylerland.Office
                 if (_occupantsBuffer.Count > 0)
                 {
                     var primary = _occupantsBuffer[0];
-                    bool useDamagedVisual = primary.IsDamagedForm;
-                    Sprite[] stageSprites = useDamagedVisual
+                    // 6A+6B: Only true NIGHTMARE uses Nightmare sprites; SHATTERED keeps Normal sprites with heavy dark shading + glitch + subtle cracks!
+                    bool useNightmareVisual = primary.IsNightmare;
+                    bool isShatteredOnly = primary.IsShattered && !primary.IsNightmare;
+                    Sprite[] stageSprites = useNightmareVisual
                         ? (HasAnySprite(room.nightmarePresentSprites)
                             ? room.nightmarePresentSprites
                             : (primary.Config != null ? primary.Config.nightmareCameraStageSprites : null))
@@ -728,7 +816,7 @@ namespace Tylerland.Office
                     bool drawTylerCurtainMask = (_currentCameraIndex == 1)
                         && room.stageBackdropMaskSprite != null
                         && room.stageBackdropMaskSprite.texture != null
-                        && (useDamagedVisual || stageIdx >= 1);
+                        && (useNightmareVisual || isShatteredOnly || stageIdx >= 1);
 
                     if (drawTylerCurtainMask)
                     {
@@ -737,7 +825,45 @@ namespace Tylerland.Office
 
                     if (stageSprites != null && stageSprites.Length > 0 && stageSprites[stageIdx] != null && stageSprites[stageIdx].texture != null)
                     {
-                        GUI.DrawTexture(screenRect, stageSprites[stageIdx].texture, ScaleMode.ScaleToFit);
+                        Texture2D stageTex = stageSprites[stageIdx].texture;
+                        if (isShatteredOnly)
+                        {
+                            // Heavy 6A Shattered shading pass: deep bruised/charred shadow tint + subtle electrical instability
+                            float t = Time.unscaledTime;
+                            bool reduceFlash = AudioSettingsManager.ReduceFlashing;
+                            bool glitchPulse = !reduceFlash && Mathf.PerlinNoise(t * 9.5f, _currentCameraIndex * 4.1f) > 0.74f;
+                            float jitterX = glitchPulse ? Mathf.Sin(t * 78f) * 4.5f : 0f;
+                            float shadeDip = glitchPulse ? 0.76f : 1.0f;
+
+                            Rect drawRect = new Rect(screenRect.x + jitterX, screenRect.y, screenRect.width, screenRect.height);
+
+                            // Subtle offset bruised silhouette shadow behind the Shattered animatronic
+                            GUI.color = new Color(0.08f, 0.04f, 0.09f, 0.42f);
+                            GUI.DrawTexture(new Rect(drawRect.x + 3f, drawRect.y + 2f, drawRect.width, drawRect.height), stageTex, ScaleMode.ScaleToFit);
+
+                            // Heavily shaded charred/damaged Normal sprite
+                            GUI.color = new Color(0.36f * shadeDip, 0.29f * shadeDip, 0.34f * shadeDip, 1f);
+                            GUI.DrawTexture(drawRect, stageTex, ScaleMode.ScaleToFit);
+
+                            // Tasteful 6B procedural fracture lines & occasional faint electric spark over the Shattered silhouette
+                            Texture2D crackTex = Procedural2DSpriteFactory.GetOrCreateShatteredCracksOverlayTexture();
+                            if (crackTex != null)
+                            {
+                                float crackSize = Mathf.Min(screenRect.width, screenRect.height) * 0.68f;
+                                Rect crackRect = new Rect(
+                                    screenRect.x + (screenRect.width - crackSize) * 0.5f + jitterX,
+                                    screenRect.y + (screenRect.height - crackSize) * 0.52f,
+                                    crackSize,
+                                    crackSize);
+                                GUI.color = glitchPulse ? new Color(1f, 0.88f, 0.76f, 0.72f) : new Color(0.85f, 0.80f, 0.84f, 0.48f);
+                                GUI.DrawTexture(crackRect, crackTex, ScaleMode.ScaleToFit);
+                            }
+                            GUI.color = Color.white;
+                        }
+                        else
+                        {
+                            GUI.DrawTexture(screenRect, stageTex, ScaleMode.ScaleToFit);
+                        }
                     }
                 }
 
@@ -851,20 +977,20 @@ namespace Tylerland.Office
                         : "";
                     string voiceLine = !string.IsNullOrEmpty(u.LastVoiceLine) ? $"\n   <color=#dddddd><i>{u.LastVoiceLine}</i></color>" : "";
 
-                    statusText += $"\n<color=#{hex}>● {formTag}{u.DisplayName.ToUpper()}: Stage {u.CurrentStage + 1}/{u.MaxStage}{passiveTag}{copTag}</color>{voiceLine}";
+                    statusText += $"\n<color=#{hex}>● {formTag}{u.DisplayName.ToUpper()}{passiveTag}{copTag}</color>{voiceLine}";
                 }
                 if (showSandyDecoy)
                 {
-                    statusText += $"\n<color=#88cc88>○ SHED DECOY SHELL DETECTED AT STAGE {sandyUnit.DecoyShellStage + 1}/{sandyUnit.MaxStage} (Hollow Eyes)</color>";
+                    statusText += "\n<color=#88cc88>○ SHED DECOY SHELL DETECTED ON FEED (Hollow Eyes)</color>";
                 }
                 if (_currentCameraIndex == 3 && sandyUnit != null && sandyUnit.IsNightmareSilhouetteRevealed)
                 {
-                    statusText += $"\n<color=#38bdf8>★ VISIBLE TRACES: Real Nightmare Sandy silhouette detected at Stage {sandyUnit.CurrentStage + 1}/{sandyUnit.MaxStage}!</color>";
+                    statusText += "\n<color=#38bdf8>★ VISIBLE TRACES: Real Nightmare Sandy silhouette detected on feed!</color>";
                 }
             }
             else if (showSandyDecoy)
             {
-                statusText = $"<color=#ff9944>⚠ SHED DECOY SHELL AT STAGE {sandyUnit.DecoyShellStage + 1}/{sandyUnit.MaxStage} — REAL NIGHTMARE SANDY IS AT YOUR REAR DOOR!</color>";
+                statusText = "<color=#ff9944>⚠ SHED DECOY SHELL ON FEED — REAL NIGHTMARE SANDY IS AT YOUR REAR DOOR!</color>";
             }
             else
             {
@@ -872,7 +998,7 @@ namespace Tylerland.Office
                 statusText = $"<color=#ff4444>🚨 ROOM IS EMPTY — ANIMATRONIC IS AT YOUR {dName}!</color>";
             }
 
-            GUI.Label(new Rect(screenRect.x + 24, screenRect.y + screenRect.height - 135, screenRect.width - 375, 115), statusText, _statusStyle);
+            GUI.Label(new Rect(screenRect.x + 14, screenRect.y + screenRect.height - 96, screenRect.width - 28, 86), statusText, _statusStyle);
         }
 
         private void DrawLeftRoomDoorPointerBanner(Rect screenRect, AnimatronicUnit roomOwner)
@@ -880,11 +1006,11 @@ namespace Tylerland.Office
             int doorIdx = Mathf.Clamp(roomOwner.TargetDoorIndex, 0, 3);
             float rem = AttackResolver.HasInstance ? AttackResolver.Instance.GetRemainingWindowForDoor(doorIdx) : 0f;
 
-            float boxW = 580f;
-            float boxH = 155f;
+            float boxW = Mathf.Min(480f, screenRect.width - 24f);
+            float boxH = 128f;
             Rect alertRect = new Rect(
                 screenRect.x + (screenRect.width - boxW) * 0.5f,
-                screenRect.y + (screenRect.height - boxH) * 0.45f,
+                screenRect.y + (screenRect.height - boxH) * 0.48f,
                 boxW,
                 boxH
             );
@@ -894,16 +1020,17 @@ namespace Tylerland.Office
             GUI.Box(alertRect, "");
             GUI.color = Color.white;
 
+            _alertStyle.fontSize = 14;
+            _alertStyle.wordWrap = true;
             GUI.Label(
-                new Rect(alertRect.x + 15, alertRect.y + 12, boxW - 30, 88),
-                $"<size=19><color=#ff5555>🚨 {roomOwner.DisplayName.ToUpper()} BREACHED INTO DARK ROOM! 🚨</color></size>\n" +
-                $"➔ ENTERED DARK INTERMEDIATE ROOM AT <color=yellow>{DoorDirLabels[doorIdx]}</color>!\n" +
-                $"Attack Countdown: <color=#44ff66>{rem:F1}s</color> (Step back [SPACE] — Use Flashlight [F] or Desk Mask [X]!)",
+                new Rect(alertRect.x + 12, alertRect.y + 8, boxW - 24, 72),
+                $"<color=#ff5555>🚨 {roomOwner.DisplayName.ToUpper()} BREACHED INTO DARK ROOM!</color>\n" +
+                $"Countdown: <color=#44ff66>{rem:F1}s</color> (Close Panel [SPACE] — Flashlight [F] or Desk Mask [X]!)",
                 _alertStyle
             );
 
-            Rect btnRect = new Rect(alertRect.x + 90, alertRect.y + 104, boxW - 180, 38);
-            if (GUI.Button(btnRect, "⬇ STEP BACK FROM LOCAL MONITOR [SPACE]", _grayBtnStyle))
+            Rect btnRect = new Rect(alertRect.x + 36, alertRect.y + 84, boxW - 72, 34);
+            if (GUI.Button(btnRect, "▸ CLOSE CAMERA PANEL [SPACE]", _grayBtnStyle))
             {
                 SetMonitorRaised(false);
             }
@@ -938,15 +1065,19 @@ namespace Tylerland.Office
                 GUI.color = Color.white;
             }
 
+            _brokenStyle.fontSize = 17;
+            _brokenStyle.wordWrap = true;
+            Rect textRect = new Rect(screenRect.x + 18f, screenRect.y + 42f, screenRect.width - 36f, screenRect.height - 60f);
+
             string audioHint = tylerUnit.IsAtDoorBlindspot
-                ? "<color=#ff2222>🔊 HEAVY FOOTSTEPS STOP RIGHT OUTSIDE YOUR CENTER DOOR!</color>"
-                : $"<color=#ffaa44>🔊 AUDIO TRACKING: Heavy footsteps & roars (Stage {tylerUnit.CurrentStage + 1}/{tylerUnit.MaxStage})</color>\n<color=#cccccc><i>{tylerUnit.LastVoiceLine}</i></color>";
+                ? "<color=#ff4444>🔊 HEAVY FOOTSTEPS STOP RIGHT OUTSIDE THE CENTER DOOR!</color>"
+                : "<color=#ffaa44>🔊 AUDIO ONLY — Listen for Nightmare Tyler's voice & commands!</color>";
 
             GUI.Label(
-                screenRect,
-                "<b>✖ CAM 02 VIDEO FEED DESTROYED BY NIGHTMARE TYLER ✖</b>\n\n" +
-                "<size=16><color=#aaaaaa>Shotgun blast shattered Tyler's head casing — he smashed this camera lens.\nRely on spatial audio cues (roars, speech & footsteps) for the rest of this run!</color></size>\n\n" +
-                audioHint,
+                textRect,
+                "<b>✖ CAM 02 DESTROYED BY NIGHTMARE TYLER ✖</b>\n\n" +
+                "<size=13><color=#cccccc>Nightmare Tyler smashed this camera lens on his first attack.\nRely on audio cues for the rest of the shift.</color></size>\n\n" +
+                $"<size=14>{audioHint}</size>",
                 _brokenStyle
             );
         }
@@ -954,13 +1085,13 @@ namespace Tylerland.Office
         private void DrawCameraHeader(Rect screenRect, HandDrawnCameraFeed room)
         {
             EnsureGuiStyles();
-            GUILayout.BeginArea(new Rect(screenRect.x + 20, screenRect.y + 20, 740, 105));
+            _titleStyle.fontSize = 15;
+            GUILayout.BeginArea(new Rect(screenRect.x + 14, screenRect.y + 10, screenRect.width - 28, 62));
             bool blink = (Time.time % 1.0f) < 0.6f;
             string recDot = blink ? "<color=red>● REC</color>" : "<color=#440000>○ REC</color>";
 
             string roomTitle = room != null ? room.cameraName : "UNKNOWN CHANNEL";
-            GUILayout.Label($"{recDot}  <b>{roomTitle}</b>  <color=#fbbf24>[LOCAL STATION MONITOR]</color>", _titleStyle);
-            GUILayout.Label("<color=#99aa99>Hardwired to this station only — Move to another Directional Station to inspect other rooms.</color>");
+            GUILayout.Label($"{recDot}  <b>{roomTitle}</b>", _titleStyle);
             if (Time.unscaledTime < _localLockNoticeUntil && !string.IsNullOrEmpty(_localLockNotice))
             {
                 GUILayout.Label($"<color=#ff8844><b>⚠ {_localLockNotice}</b></color>");
@@ -1030,7 +1161,7 @@ namespace Tylerland.Office
                     }
                     else
                     {
-                        stageBadge = $"\nStg {unit.CurrentStage + 1}/{unit.MaxStage}";
+                        stageBadge = "\n<color=#86efac>[LIVE FEED]</color>";
                     }
                 }
 

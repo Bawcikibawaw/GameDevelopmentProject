@@ -1106,5 +1106,131 @@ namespace Tylerland.Core
             return clip;
         }
         #endregion
+
+        #region 8. Night Intro Analog Sting (9A) & Classic 6:00 AM Westminster Chime (10A)
+        /// <summary>
+        /// Analog CRT power-on thump + tape-deck click + eerie low ambient swell for the 12:00 AM / NIGHT X intro card.
+        /// </summary>
+        public static AudioClip GetNightIntroCardClip()
+        {
+            const string key = "sfx_night_intro_card";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const float duration = 1.65f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(9012);
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / SampleRate;
+                float s = 0f;
+
+                // Crisp vintage CRT relay click + static burst in first 0.16s
+                if (t < 0.16f)
+                {
+                    float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                    float clickEnv = Mathf.Exp(-t * 36f);
+                    float staticEnv = Mathf.Exp(-t * 14f) * 0.22f;
+                    s += n * (clickEnv * 0.38f + staticEnv);
+                }
+
+                // Deep analog bass thump (pitch sweep 92Hz -> 44Hz)
+                float thumpFreq = Mathf.Lerp(92f, 44f, Mathf.Clamp01(t / 0.45f));
+                float thumpEnv = Mathf.Clamp01(t / 0.015f) * Mathf.Exp(-t * 2.4f);
+                s += Mathf.Sin(2f * Mathf.PI * thumpFreq * t) * thumpEnv * 0.48f;
+
+                // Subtle haunted minor fifth bell-tone shimmer (D3 + A3)
+                float padEnv = Mathf.Clamp01(t / 0.22f) * Mathf.Exp(-t * 1.65f);
+                float tone1 = Mathf.Sin(2f * Mathf.PI * 146.83f * t);
+                float tone2 = Mathf.Sin(2f * Mathf.PI * 220.00f * t) * 0.55f;
+                float tone3 = Mathf.Sin(2f * Mathf.PI * 349.23f * t) * 0.22f;
+                s += (tone1 + tone2 + tone3) * padEnv * 0.18f;
+
+                data[i] = Mathf.Clamp(s, -0.92f, 0.92f);
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+
+        /// <summary>
+        /// Classic FNAF-inspired 6:00 AM Westminster Quarters grandfather-clock tubular chimes
+        /// followed by a warm relieved music-box chord shimmer (~4.1s).
+        /// </summary>
+        public static AudioClip GetSixAmVictoryChimeClip()
+        {
+            const string key = "sfx_six_am_westminster_chime";
+            if (_cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const float duration = 4.10f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[samples];
+
+            // Westminster Quarters melody (E5 - C5 - D5 - G4  |  G4 - D5 - E5 - C5)
+            float[] noteStarts = { 0.06f, 0.48f, 0.90f, 1.32f, 1.92f, 2.34f, 2.76f, 3.18f };
+            float[] noteFreqs  = { 659.25f, 523.25f, 587.33f, 392.00f, 392.00f, 587.33f, 659.25f, 523.25f };
+            float[] noteDecays = { 2.3f, 2.3f, 2.3f, 1.8f, 2.3f, 2.3f, 2.3f, 1.15f };
+
+            // Pre-mix tubular bell notes with realistic metallic bell partials (1.0, 2.0, 2.756, 4.07)
+            for (int n = 0; n < noteStarts.Length; n++)
+            {
+                int startSample = Mathf.RoundToInt(noteStarts[n] * SampleRate);
+                float f = noteFreqs[n];
+                float decay = noteDecays[n];
+                float noteGain = (n == noteStarts.Length - 1) ? 0.36f : 0.28f;
+
+                for (int i = startSample; i < samples; i++)
+                {
+                    float lt = (float)(i - startSample) / SampleRate;
+                    if (lt > 2.4f) break;
+
+                    float attack = Mathf.Clamp01(lt / 0.008f);
+                    float env1 = attack * Mathf.Exp(-lt * decay);
+                    float env2 = attack * Mathf.Exp(-lt * (decay * 1.9f));
+                    float env3 = attack * Mathf.Exp(-lt * (decay * 3.4f));
+
+                    float bell =
+                        Mathf.Sin(2f * Mathf.PI * f * lt) * env1 * 1.00f +
+                        Mathf.Sin(2f * Mathf.PI * (f * 2.00f) * lt) * env2 * 0.42f +
+                        Mathf.Sin(2f * Mathf.PI * (f * 2.756f) * lt) * env3 * 0.24f +
+                        Mathf.Sin(2f * Mathf.PI * (f * 0.50f) * lt) * env1 * 0.22f;
+
+                    data[i] += bell * noteGain;
+                }
+            }
+
+            // Warm nostalgic relief chord bloom starting when the clock flips to 6:00 AM (~1.75s)
+            float[] chordFreqs = { 261.63f, 329.63f, 392.00f, 523.25f, 587.33f }; // C major 9
+            int chordStart = Mathf.RoundToInt(1.75f * SampleRate);
+            for (int i = chordStart; i < samples; i++)
+            {
+                float lt = (float)(i - chordStart) / SampleRate;
+                float fadeIn = Mathf.Clamp01(lt / 0.45f);
+                float fadeOut = Mathf.Clamp01((duration - (float)i / SampleRate) / 0.75f);
+                float env = fadeIn * fadeOut * 0.075f;
+                float chord = 0f;
+                for (int c = 0; c < chordFreqs.Length; c++)
+                {
+                    chord += Mathf.Sin(2f * Mathf.PI * chordFreqs[c] * lt);
+                }
+                data[i] += chord * env;
+            }
+
+            // Soft limiter & tail fade
+            for (int i = 0; i < samples; i++)
+            {
+                float tail = Mathf.Clamp01((samples - 1 - i) / (SampleRate * 0.08f));
+                data[i] = Mathf.Clamp((float)Math.Tanh(data[i] * 1.08f) * 0.88f * tail, -0.92f, 0.92f);
+            }
+
+            var clip = AudioClip.Create(key, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            _cache[key] = clip;
+            return clip;
+        }
+        #endregion
     }
 }

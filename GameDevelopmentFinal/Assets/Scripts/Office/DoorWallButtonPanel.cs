@@ -17,7 +17,7 @@ namespace Tylerland.Office
     [ExecuteAlways]
     public class DoorWallButtonPanel : MonoBehaviour
     {
-        private static readonly Vector2 BackplateTargetSize = new Vector2(0.42f, 0.78f);
+        private static readonly Vector2 BackplateTargetSize = new Vector2(0.42f, 0.44f);
         private static readonly Vector2 ButtonTargetSize = new Vector2(0.33f, 0.242f);
 
         [Header("Door Target")]
@@ -129,10 +129,11 @@ namespace Tylerland.Office
         }
 
         /// <summary>
-        /// Visibility & contrasted red dark-room lighting for the physical Door & Flashlight buttons:
+        /// Visibility & real flashlight-cone lighting for the single physical Door button:
+        /// - Flashlight button is permanently removed (portable flashlight uses [F]).
         /// - Outside / exiting Dark Room: completely hidden immediately.
-        /// - Inside Dark Room, Flashlight OFF: subtly revealed by a contrasted dim red light glow.
-        /// - Inside Dark Room, Flashlight ON: normal full visibility (Color.white, red glow off).
+        /// - Inside Dark Room: backplate & door button use DarkRoomFlashlightSprite.mat so they stay genuinely dark
+        ///   when the flashlight is OFF or aimed elsewhere, and illuminate ONLY where the flashlight beam hits them!
         /// </summary>
         private void SyncDarkRoomVisibility()
         {
@@ -140,38 +141,29 @@ namespace Tylerland.Office
                 || (PlayerViewController.HasInstance
                     && PlayerViewController.Instance.IsAtStation(_doorIndex));
 
-            bool isLit = !Application.isPlaying
-                || (PlayerViewController.HasInstance
-                    && PlayerViewController.Instance.IsFlashlightOn
-                    && PlayerViewController.Instance.FlashlightDoorIndex == _doorIndex);
-
-            // Subtle breathing pulse on the contrasted red light while inside the dark room with flashlight OFF
-            if (shouldShow && !isLit && _redGlowRenderer != null)
+            // Always keep the removed flashlight button & old ambient red glow hidden
+            if (_lightButton != null)
             {
-                float pulse = 0.42f + Mathf.Sin(Time.time * 2.2f) * 0.06f;
-                _redGlowRenderer.color = new Color(1f, 0.14f, 0.14f, pulse);
+                _lightButton.SetButtonVisible(false);
+                if (_lightButton.gameObject.activeSelf) _lightButton.gameObject.SetActive(false);
+            }
+            if (_redGlowRenderer != null && _redGlowRenderer.enabled)
+            {
+                _redGlowRenderer.enabled = false;
             }
 
-            if (_visibilityInitialized && shouldShow == _lastVisibleState && isLit == _lastLitState) return;
+            if (_visibilityInitialized && shouldShow == _lastVisibleState) return;
             _visibilityInitialized = true;
             _lastVisibleState = shouldShow;
-            _lastLitState = isLit;
+            _lastLitState = false;
 
             if (_backplateRenderer != null)
             {
                 _backplateRenderer.enabled = shouldShow;
                 if (shouldShow)
                 {
-                    _backplateRenderer.color = isLit ? Color.white : DarkRedBackplateTint;
-                }
-            }
-
-            if (_lightButton != null)
-            {
-                _lightButton.SetButtonVisible(shouldShow);
-                if (shouldShow)
-                {
-                    _lightButton.SetAmbientLightingTint(isLit ? Color.white : DarkRedLightBtnTint);
+                    OfficeArtManager.ApplyFlashlightMaterial(_backplateRenderer);
+                    _backplateRenderer.color = Color.white;
                 }
             }
 
@@ -180,16 +172,9 @@ namespace Tylerland.Office
                 _doorButton.SetButtonVisible(shouldShow);
                 if (shouldShow)
                 {
-                    _doorButton.SetAmbientLightingTint(isLit ? Color.white : DarkRedDoorBtnTint);
-                }
-            }
-
-            if (_redGlowRenderer != null)
-            {
-                _redGlowRenderer.enabled = shouldShow && !isLit;
-                if (shouldShow && !isLit)
-                {
-                    _redGlowRenderer.color = new Color(1f, 0.14f, 0.14f, 0.42f);
+                    _doorButton.SetAmbientLightingTint(Color.white);
+                    var doorSr = _doorButton.GetComponent<SpriteRenderer>();
+                    if (doorSr != null) OfficeArtManager.ApplyFlashlightMaterial(doorSr);
                 }
             }
         }
@@ -206,6 +191,8 @@ namespace Tylerland.Office
                     : Procedural2DSpriteFactory.GetOrCreateButtonPlateSprite();
                 _backplateRenderer.sprite = plate;
                 _backplateRenderer.sortingOrder = 12;
+                OfficeArtManager.ApplyFlashlightMaterial(_backplateRenderer);
+                _backplateRenderer.color = Color.white;
                 if (_backplateSprite != null)
                 {
                     OfficeArtManager.FitSpriteRendererToSize(_backplateRenderer, BackplateTargetSize);
@@ -216,16 +203,20 @@ namespace Tylerland.Office
                 }
             }
 
+            // Flashlight button removed: hide/disable any legacy serialized light button child
             if (_lightButton != null)
             {
-                _lightButton.transform.localPosition = new Vector3(0f, 0.163f, -0.02f);
-                _lightButton.SetCustomSprite(_lightButtonSprite, null, ButtonTargetSize);
+                _lightButton.SetButtonVisible(false);
+                _lightButton.gameObject.SetActive(false);
             }
 
             if (_doorButton != null)
             {
-                _doorButton.transform.localPosition = new Vector3(0f, -0.163f, -0.02f);
+                // Center the single Door button neatly on the compact backplate
+                _doorButton.transform.localPosition = new Vector3(0f, 0f, -0.02f);
                 _doorButton.SetCustomSprite(_doorButtonSprite, null, ButtonTargetSize);
+                var doorSr = _doorButton.GetComponent<SpriteRenderer>();
+                if (doorSr != null) OfficeArtManager.ApplyFlashlightMaterial(doorSr);
             }
         }
 
@@ -284,27 +275,15 @@ namespace Tylerland.Office
             plateSR.sortingOrder = 12; // Wall is 10, backplate is 12
             panel._backplateRenderer = plateSR;
 
-            // 2. White Light Button (Top)
-            var lightObj = new GameObject("Button_Light_White");
-            lightObj.transform.SetParent(panelObj.transform, false);
-            lightObj.transform.localPosition = new Vector3(0f, 0.17f, -0.02f); // in front of backplate
-            lightObj.transform.localRotation = Quaternion.identity;
-            var lightSR = lightObj.AddComponent<SpriteRenderer>();
-            lightSR.sprite = Procedural2DSpriteFactory.GetOrCreateLightButtonSprite(false);
-            lightSR.sortingOrder = 14;
-
-            var lightBtn = lightObj.AddComponent<DoorPhysicalButton>();
-            lightBtn.Setup(doorIndex, true, lightSR);
-            panel._lightButton = lightBtn;
-
-            // 3. Red Door Button (Bottom)
+            // 2. Single Centered Red Door Button (Flashlight button removed; [F] toggles portable flashlight)
             var doorObj = new GameObject("Button_Door_Red");
             doorObj.transform.SetParent(panelObj.transform, false);
-            doorObj.transform.localPosition = new Vector3(0f, -0.17f, -0.02f); // in front of backplate
+            doorObj.transform.localPosition = new Vector3(0f, 0f, -0.02f); // centered on backplate
             doorObj.transform.localRotation = Quaternion.identity;
             var doorSR = doorObj.AddComponent<SpriteRenderer>();
             doorSR.sprite = Procedural2DSpriteFactory.GetOrCreateDoorButtonSprite(false);
             doorSR.sortingOrder = 14;
+            OfficeArtManager.ApplyFlashlightMaterial(doorSR);
 
             var doorBtn = doorObj.AddComponent<DoorPhysicalButton>();
             doorBtn.Setup(doorIndex, false, doorSR);

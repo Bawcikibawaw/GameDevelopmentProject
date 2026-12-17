@@ -21,5 +21,5 @@ MonoBehaviour:
   snakeAILevel: 5
   bossActive: 0
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: Uh, hello? Hello, hello! Uh, welcome to your first night at Tylerland! Look, I just wanted to leave a quick message to help you get settled in. Keep an eye on the rear corridor, alright? Sandy the Snake gets, uh, pretty restless after midnight. Just check the cameras and close that back door if you hear him coming.
+  phoneCallSubtitles: Hello? Can you hear me? Ah, wonderful! My name is Elliot Mercer, one of the founders of Grail Robotics. First of all, welcome to Tylerland: Animal Kingdom!
   muteAllowed: 0

@@ -169,8 +169,8 @@ namespace Tylerland.Office
             _centerStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 12, richText = true };
             _centerStyle.normal.textColor = Color.white;
 
-            _subStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Italic, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            _subStyle.normal.textColor = Color.yellow;
+            _subStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Normal, alignment = TextAnchor.MiddleCenter, wordWrap = true, richText = true };
+            _subStyle.normal.textColor = new Color(0.96f, 0.92f, 0.72f, 1f);
 
             _compStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleCenter, richText = true };
             _compStyle.normal.textColor = Color.white;
@@ -191,6 +191,7 @@ namespace Tylerland.Office
         private void OnGUI()
         {
             if (!_showHUD) return;
+            Tylerland.UI.TylerlandUIKit.ApplyGlobalGuiFont();
             EnsureGuiStyles();
 
             int screenW = Screen.width;
@@ -209,15 +210,21 @@ namespace Tylerland.Office
                 return;
             }
 
+            // Hide EVERYTHING (clock, mask, status panel, buttons, FPS) during the 6:00 AM Night End cutscene!
+            if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsNightEndCutsceneActive)
+            {
+                return;
+            }
+
             if (state != GameState.NightActive)
             {
                 if (_showFpsCounter && AudioSettingsManager.ShowFpsCounter) DrawFpsCounter();
                 return;
             }
 
-            // Hide Office HUD during Pause or Jumpscare so IMGUI buttons never overlap jumpscare or menus
+            // Hide Office HUD during Pause or active Visual Jumpscare (keep texts & UI visible during pre-jumpscare voicelines!)
             if ((GameFlowManager.HasInstance && GameFlowManager.Instance.IsPaused) ||
-                (JumpscareManager.HasInstance && JumpscareManager.Instance.IsJumpscarePlaying))
+                (JumpscareManager.HasInstance && JumpscareManager.Instance.IsVisualJumpscareActive))
             {
                 if (_showFpsCounter && AudioSettingsManager.ShowFpsCounter) DrawFpsCounter();
                 return;
@@ -860,12 +867,12 @@ namespace Tylerland.Office
         }
 
         /// <summary>
-        /// Draws unmistakable Directional Pointers and Reaction Time Countdown Bars whenever any animatronic
-        /// has left its camera room and is standing at an Office Doorway!
+        /// Draws only brief confirmation feedback banners (weapon fire / door block).
+        /// Flashing top/edge "animatronic arrived" cheat-like warning bars are removed so players rely on audio, cameras, and flashlight.
         /// </summary>
         private void DrawDirectionalThreatPointers(int screenW, int screenH)
         {
-            // 1. Show Weapon or Door Block confirmation banner if recent
+            // Show Weapon or Door Block confirmation banner if recent
             string statusBanner = "";
             if (SpecialWeaponSystem.HasInstance && !string.IsNullOrEmpty(SpecialWeaponSystem.Instance.LastStatusMessage))
             {
@@ -883,102 +890,6 @@ namespace Tylerland.Office
                 GUI.Box(msgRect, "");
                 GUI.color = Color.white;
                 GUI.Label(msgRect, statusBanner, _msgStyle);
-            }
-
-            if (!AnimatronicManager.HasInstance) return;
-
-            int currentFacing = PlayerViewController.HasInstance ? (int)PlayerViewController.Instance.CurrentDirection : 1;
-            bool isMonitorOpen = PlayerViewController.HasInstance && PlayerViewController.Instance.IsMonitorOpen;
-            bool pulse = (Time.time % 0.5f) < 0.3f;
-
-            for (int doorIdx = 0; doorIdx < 4; doorIdx++)
-            {
-                var attacker = AnimatronicManager.Instance.GetAnimatronicAtDoorBlindspot(doorIdx);
-                if (attacker == null || attacker.Config == null) continue;
-
-                var threat = AttackResolver.HasInstance ? AttackResolver.Instance.GetActiveThreatAtDoor(doorIdx) : null;
-                float remTime = threat != null ? Mathf.Max(0f, threat.remainingWindow) : 0f;
-                float maxTime = (threat != null && threat.attackWindowDuration > 0.01f) ? threat.attackWindowDuration : 6f;
-                float pct = Mathf.Clamp01(remTime / maxTime);
-
-                bool doorClosed = DoorSystemManager.HasInstance && DoorSystemManager.Instance.IsDoorClosed(doorIdx);
-                string weaponName = SpecialWeaponSystem.GetDefaultWeaponForDoor(doorIdx);
-                string formPrefix = attacker.IsNightmare ? "NIGHTMARE " : (attacker.IsShattered ? "SHATTERED " : "");
-
-                if (!isMonitorOpen && currentFacing == doorIdx)
-                {
-                    Rect warnRect = new Rect((screenW - 680) / 2f, 82, 680, 62);
-                    GUI.color = doorClosed
-                        ? new Color(0.10f, 0.35f, 0.45f, 0.94f)
-                        : (pulse ? new Color(0.65f, 0.06f, 0.06f, 0.95f) : new Color(0.40f, 0.04f, 0.04f, 0.95f));
-                    GUI.Box(warnRect, "");
-                    GUI.color = Color.white;
-
-                    Rect barBg = new Rect(warnRect.x + 12, warnRect.y + warnRect.height - 12, warnRect.width - 24, 6);
-                    GUI.color = new Color(0.15f, 0.15f, 0.15f, 1f);
-                    GUI.DrawTexture(barBg, Texture2D.whiteTexture);
-                    GUI.color = doorClosed ? Color.cyan : Color.Lerp(Color.red, Color.yellow, pct);
-                    GUI.DrawTexture(new Rect(barBg.x, barBg.y, barBg.width * pct, barBg.height), Texture2D.whiteTexture);
-                    GUI.color = Color.white;
-
-                    bool isBossThreat = threat != null && threat.defenseKind == BreachDefenseKind.BossDoorBlockOnly;
-                    string actionHint;
-                    if (isBossThreat)
-                    {
-                        actionHint = doorClosed
-                            ? "<color=cyan>DOOR IS CLOSED — BLOCKING BOSS...</color>"
-                            : $"Reaction Time: <color=yellow>{remTime:F1}s</color> — At Station: <b>[E] Close Door</b> or <b>[Q] Fire Weapon</b>!";
-                    }
-                    else
-                    {
-                        actionHint = $"DARK ROOM BREACH ({remTime:F1}s) — Use <b>[F] Flashlight</b>, <b>Desk Mask [X]</b>, or <b>[Q] {weaponName}</b>!";
-                    }
-
-                    GUI.Label(
-                        new Rect(warnRect.x, warnRect.y + 4, warnRect.width, 44),
-                        $"▼ ⚠ {formPrefix}{attacker.Config.displayName.ToUpper()} BREACHED INTO DARK ROOM! ▼\n{actionHint}",
-                        _warnStyle
-                    );
-                }
-                else
-                {
-                    Rect edgeRect;
-                    string arrowText;
-
-                    if (doorIdx == 0)
-                    {
-                        edgeRect = new Rect(20, screenH * 0.42f, 290, 58);
-                        arrowText = $"◄◄ LEFT DOOR: {attacker.Config.displayName.ToUpper()}!\n[Turn A/D & Press 'W' to Enter] ({remTime:F1}s)";
-                    }
-                    else if (doorIdx == 1)
-                    {
-                        edgeRect = new Rect((screenW - 360) * 0.5f, 20, 360, 56);
-                        arrowText = $"▲▲ CENTER DOOR: {attacker.Config.displayName.ToUpper()}!\n[Turn A/D & Press 'W' to Enter] ({remTime:F1}s)";
-                    }
-                    else if (doorIdx == 2)
-                    {
-                        edgeRect = new Rect(screenW - 310, screenH * 0.42f, 290, 58);
-                        arrowText = $"►► RIGHT DOOR: {attacker.Config.displayName.ToUpper()}!\n[Turn A/D & Press 'W' to Enter] ({remTime:F1}s)";
-                    }
-                    else
-                    {
-                        edgeRect = new Rect((screenW - 380) * 0.5f, screenH - 140, 380, 56);
-                        arrowText = $"▼▼ REAR DOOR (BEHIND YOU): {attacker.Config.displayName.ToUpper()}!\n[Turn A/D & Press 'W' to Enter] ({remTime:F1}s)";
-                    }
-
-                    GUI.color = pulse ? new Color(0.80f, 0.08f, 0.08f, 0.95f) : new Color(0.45f, 0.05f, 0.05f, 0.92f);
-                    GUI.Box(edgeRect, "");
-                    GUI.color = Color.white;
-
-                    if (GUI.Button(edgeRect, arrowText, _edgeStyle))
-                    {
-                        if (PlayerViewController.HasInstance)
-                        {
-                            PlayerViewController.Instance.SetMonitorState(false);
-                            PlayerViewController.Instance.LookInDirection((OfficeViewDirection)doorIdx);
-                        }
-                    }
-                }
             }
         }
 
@@ -1027,14 +938,18 @@ namespace Tylerland.Office
             string sub = PhoneSystem.Instance.CurrentSubtitle;
             if (string.IsNullOrEmpty(sub)) return;
 
-            int w = 600;
-            int h = 60;
-            Rect rect = new Rect((screenW - w) / 2, 80, w, h);
-            GUI.Box(rect, "");
+            string speaker = PhoneSystem.Instance.CurrentSpeaker;
+            string formatted = string.IsNullOrEmpty(speaker)
+                ? $"“{sub}”"
+                : $"<color=#dfd7c8><size=13>{speaker}</size></color>\n“{sub}”";
 
-            GUILayout.BeginArea(new Rect((screenW - w) / 2 + 10, 85, w - 20, h - 10));
-            GUILayout.Label($"📞 \"{sub}\"", _subStyle);
-            GUILayout.EndArea();
+            float w = Mathf.Min(820f, screenW - 120f);
+            float contentH = _subStyle.CalcHeight(new GUIContent(formatted), w - 28f);
+            float h = Mathf.Clamp(contentH + 22f, 68f, 160f);
+            Rect rect = new Rect((screenW - w) * 0.5f, 22f, w, h);
+
+            GUI.Box(rect, "", _transparentGrayBoxStyle);
+            GUI.Label(new Rect(rect.x + 14f, rect.y + 8f, rect.width - 28f, rect.height - 16f), formatted, _subStyle);
         }
 
         /// <summary>
@@ -1093,31 +1008,20 @@ namespace Tylerland.Office
             }
             else
             {
-                // At a Directional Station: transparent gray buttons with crisp text (no gradients!)
-                int btnH = 38;
+                // At a Directional Station: Door button + Return to Desk only
+                // (Flashlight button removed — use [F]; Camera is now the right-side rear-panel tablet!)
+                int btnH = 42;
                 int gap = 8;
-                int baseY = screenH - (btnH * 3 + gap * 2) - 24;
+                int baseY = screenH - (btnH * 2 + gap) - 24;
 
-                // Row 1: Open Local Station Monitor [SPACE]
-                if (GUI.Button(new Rect(panelX, baseY, panelW, btnH), $"LOCAL CAM {facingIdx + 1:00} MONITOR [SPACE]", _transparentGrayBtnStyle))
-                {
-                    view.SetMonitorState(true);
-                }
-
-                // Row 2: Iron Door [E] & Portable Flashlight [F]
-                int halfW = (panelW - gap) / 2;
-                if (GUI.Button(new Rect(panelX, baseY + btnH + gap, halfW, btnH), "IRON DOOR [E]", _transparentGrayBtnStyle))
+                // Row 1: Iron Door [E]
+                if (GUI.Button(new Rect(panelX, baseY, panelW, btnH), "IRON DOOR [E]", _transparentGrayBtnStyle))
                 {
                     if (DoorSystemManager.HasInstance) DoorSystemManager.Instance.ToggleDoor(facingIdx);
                 }
 
-                if (GUI.Button(new Rect(panelX + halfW + gap, baseY + btnH + gap, halfW, btnH), view.IsFlashlightOn ? "LIGHT ON [F]" : "FLASHLIGHT [F]", _transparentGrayBtnStyle))
-                {
-                    view.ToggleFlashlight();
-                }
-
-                // Row 3: Return to Central Office Desk [S]
-                if (GUI.Button(new Rect(panelX, baseY + (btnH + gap) * 2, panelW, btnH), "← RETURN TO CENTRAL OFFICE [S]", _transparentGrayBtnStyle))
+                // Row 2: Return to Central Office Desk [S]
+                if (GUI.Button(new Rect(panelX, baseY + btnH + gap, panelW, btnH), "← RETURN TO CENTRAL OFFICE [S]", _transparentGrayBtnStyle))
                 {
                     view.ReturnToCentralOffice();
                 }
@@ -1144,8 +1048,15 @@ namespace Tylerland.Office
 
             if (state == GameState.NightActive)
             {
+                if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsNightEndCutsceneActive)
+                {
+                    _isStatusTabletOpen = false;
+                    _panelSlideT = 0f;
+                    return;
+                }
+
                 bool blocked = (GameFlowManager.HasInstance && GameFlowManager.Instance.IsPaused)
-                    || (JumpscareManager.HasInstance && JumpscareManager.Instance.IsJumpscarePlaying)
+                    || (JumpscareManager.HasInstance && JumpscareManager.Instance.IsVisualJumpscareActive)
                     || (PlayerViewController.HasInstance && PlayerViewController.Instance.IsMonitorOpen)
                     || (CameraMonitorSystem.HasInstance && CameraMonitorSystem.Instance.IsMonitorRaised);
 
@@ -1164,6 +1075,7 @@ namespace Tylerland.Office
                 return;
             }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (keyboard != null && keyboard.vKey.wasPressedThisFrame)
             {
                 if (state == GameState.Menu)
@@ -1177,6 +1089,7 @@ namespace Tylerland.Office
                     Debug.Log($"[OfficeHUD] Auto-Play Demo Bot: {(_autoPlayDemoActive ? "ENABLED" : "DISABLED")}");
                 }
             }
+#endif
 
             if (state == GameState.Menu)
             {

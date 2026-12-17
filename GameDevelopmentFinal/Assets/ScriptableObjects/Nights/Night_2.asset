@@ -16,10 +16,10 @@ MonoBehaviour:
   realSecondsPerGameHour: 50
   nightIntroDuration: 3
   tylerAILevel: 0
-  sharkAILevel: 3
+  sharkAILevel: 6
   eagleAILevel: 0
-  snakeAILevel: 6
+  snakeAILevel: 5
   bossActive: 0
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: Uh, hey! Hey, you made it through night one! Glad you came back. So, uh, tonight Orville the Orca wakes up in the medical bay on your right. Checking his camera usually spooks him back, uh, mostly... though sometimes he lunges forward instead, so stay ready on that right door.
+  phoneCallSubtitles: Hey, kid! Welcome back! I guess our little Sandy didn't give you too much trouble last night, huh? Hahaha!
   muteAllowed: 1

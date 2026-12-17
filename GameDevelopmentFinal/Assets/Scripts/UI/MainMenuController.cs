@@ -28,7 +28,8 @@ namespace Tylerland.UI
         private LayoutElement _continueBtnLayout;
         private Text _statsText;
         private Text _statusNotice;
-        private int _savedBestNight = 1;
+        private bool _hasActiveRun = false;
+        private int _continueNight = 1;
         private bool _isLaunching = false;
 
         private static Texture2D _vignetteTex;
@@ -164,7 +165,13 @@ namespace Tylerland.UI
             vlg.childForceExpandHeight = false;
 
             CreateTitleTextButton(menuCol.transform, "NEW GAME", () => LaunchGameplay(newRun: true, night: 1), out _);
-            var continueBtn = CreateTitleTextButton(menuCol.transform, "CONTINUE", () => LaunchGameplay(newRun: false, night: Mathf.Clamp(_savedBestNight, 1, 7)), out var continueTitleTxt);
+            var continueBtn = CreateTitleTextButton(menuCol.transform, "CONTINUE", () =>
+            {
+                if (_hasActiveRun)
+                    LaunchGameplay(newRun: false, night: Mathf.Clamp(_continueNight, 1, 7));
+                else
+                    LaunchGameplay(newRun: true, night: 1);
+            }, out var continueTitleTxt);
             _continueBtnLayout = continueBtn.GetComponent<LayoutElement>();
 
             // Night progression sub-label tucked directly UNDER "CONTINUE" (collapsed cleanly when no progression exists)
@@ -409,15 +416,17 @@ namespace Tylerland.UI
                 }
             }
 
-            _savedBestNight = Mathf.Clamp(bestNight, 1, 7);
+            // Read the ACTUAL saved active run (not lifetime bestNight!) for the CONTINUE button
+            _hasActiveRun = RunManager.TryLoadActiveRunFromDisk(out RunState activeRun);
+            _continueNight = _hasActiveRun ? Mathf.Clamp(activeRun.currentNight, 1, 7) : 1;
 
-            bool hasProgression = _savedBestNight > 1;
+            bool hasProgression = _hasActiveRun;
             if (_continueSubLabel != null)
             {
                 _continueSubLabel.transform.parent.gameObject.SetActive(hasProgression);
-                _continueSubLabel.text = hasProgression ? $"NIGHT {_savedBestNight}" : "";
+                _continueSubLabel.text = hasProgression ? $"NIGHT {_continueNight}" : "";
 
-                // Keep the button compact when blank, and neatly roomed for the sub-label underneath when progressed
+                // Keep the button compact when blank, and neatly roomed for the sub-label underneath when an active run exists
                 if (_continueBtnLayout != null)
                 {
                     _continueBtnLayout.preferredHeight = hasProgression ? 86f : 72f;
@@ -448,6 +457,11 @@ namespace Tylerland.UI
 
             AudioSettingsManager.PlayTestTone(false);
 
+            if (newRun)
+            {
+                RunManager.ClearSavedActiveRun();
+            }
+
             SceneLaunchRequest.LaunchedFromMainMenu = true;
             SceneLaunchRequest.StartNewRun = newRun;
             SceneLaunchRequest.RequestedNight = Mathf.Clamp(night, 1, 7);
@@ -459,8 +473,20 @@ namespace Tylerland.UI
 
             if (GameFlowManager.HasInstance && RunManager.HasInstance)
             {
-                if (newRun) RunManager.Instance.StartNewRun();
-                RunManager.Instance.State.currentNight = SceneLaunchRequest.RequestedNight;
+                if (newRun)
+                {
+                    RunManager.Instance.StartNewRun();
+                    RunManager.Instance.State.currentNight = SceneLaunchRequest.RequestedNight;
+                }
+                else if (RunManager.Instance.LoadActiveRunFromDisk())
+                {
+                    SceneLaunchRequest.RequestedNight = Mathf.Clamp(RunManager.Instance.CurrentNight, 1, 7);
+                }
+                else
+                {
+                    RunManager.Instance.StartNewRun();
+                    RunManager.Instance.State.currentNight = SceneLaunchRequest.RequestedNight;
+                }
             }
 
             if (Application.CanStreamedLevelBeLoaded(_gameplaySceneName))

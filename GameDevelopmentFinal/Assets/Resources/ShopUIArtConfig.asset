@@ -16,6 +16,8 @@ MonoBehaviour:
   nightEndPaycheckPaper: {fileID: 1639472972, guid: f02fee0dd1b4ec848afdebeae44940eb, type: 3}
   nightEndForecastPaper: {fileID: 1639472972, guid: 17d765d56d67805428377522639870d9, type: 3}
   nightEndRoutePaper: {fileID: 21300000, guid: c29cfe9fb87568e45a19f6329374fed6, type: 3}
+  nightEndButtonGreen: {fileID: -831242303, guid: 0d9d2601d97f0ef4ba5d4fa119f91796, type: 3}
+  nightEndButtonBrown: {fileID: -468363073, guid: 0d9d2601d97f0ef4ba5d4fa119f91796, type: 3}
   normalShopBackground: {fileID: 21300000, guid: c37aca3961e687b4682e73a17e7eb580, type: 3}
   normalShopForeground: {fileID: 21300000, guid: 76a91cfccd6db8d429135adb82fbfac9, type: 3}
   normalShopKeeper: {fileID: 21300000, guid: 9805aa14271d37c48bd0545f3f5b034e, type: 3}
@@ -84,3 +86,9 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 63e0b87496dfff145826a4bc42686e9a, type: 3}
   - {fileID: 21300000, guid: 24c6a002ac66e47498d9e5271d5a9d5e, type: 3}
   - {fileID: 21300000, guid: f7907ba64cd5bf34e884c98268318ba7, type: 3}
+  deathScreenBackground: {fileID: 21300000, guid: 1d0db17a80729a344bb4b732fef2d2ee, type: 3}
+  deathScreenForeground: {fileID: 21300000, guid: 7027b2b777a42eb47b1874eb890ba77e, type: 3}
+  winScreenBackground: {fileID: 21300000, guid: bf5b2e950fff5aa44af36e00053d78b9, type: 3}
+  winScreenCheck: {fileID: 21300000, guid: 238688f97b0ab0346afcd025dc629208, type: 3}
+  winScreenBanner: {fileID: 21300000, guid: c24ffc037ce6e3a4b88c56ae0c58a326, type: 3}
+  newspaperBackground: {fileID: 21300000, guid: 0669c0d50f1b5854b8e2e2e3896428cb, type: 3}

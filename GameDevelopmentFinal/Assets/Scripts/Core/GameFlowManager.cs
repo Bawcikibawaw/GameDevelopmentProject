@@ -33,6 +33,8 @@ namespace Tylerland.Core
         [SerializeField] private GameState _currentState = GameState.Boot;
         [SerializeField] private bool _isPaused = false;
         [SerializeField] private bool _isTransitioning = false;
+        private bool _isCelebrating6AM = false;
+        private bool _isNightEndingTransition = false;
 
         [Header("Optional References")]
         [SerializeField] private ScreenFader _screenFader;
@@ -58,6 +60,8 @@ namespace Tylerland.Core
         public GameState CurrentState => _currentState;
         public bool IsPaused => _isPaused;
         public bool IsTransitioning => _isTransitioning;
+        public bool IsCelebrating6AM => _isCelebrating6AM;
+        public bool IsNightEndCutsceneActive => _isNightEndingTransition || _isCelebrating6AM;
 
         protected override void Awake()
         {
@@ -144,8 +148,11 @@ namespace Tylerland.Core
         /// </summary>
         public void ResetScreenFadeImmediate()
         {
+            _isCelebrating6AM = false;
+            _isNightEndingTransition = false;
             if (_screenFader != null)
             {
+                _screenFader.ClearOverlayCard();
                 _screenFader.SetAlphaImmediate(0f);
             }
         }
@@ -174,6 +181,11 @@ namespace Tylerland.Core
             if (Tylerland.Office.AttackResolver.HasInstance)
             {
                 Tylerland.Office.AttackResolver.Instance.ClearAllThreats();
+            }
+
+            if (RunManager.HasInstance)
+            {
+                RunManager.Instance.RestoreNightStartSnapshot();
             }
 
             StopAllCoroutines();
@@ -242,9 +254,23 @@ namespace Tylerland.Core
             {
                 if (newRun)
                 {
+                    RunManager.ClearSavedActiveRun();
                     RunManager.Instance.StartNewRun();
+                    RunManager.Instance.State.currentNight = Mathf.Max(1, targetNight);
                 }
-                RunManager.Instance.State.currentNight = Mathf.Max(1, targetNight);
+                else
+                {
+                    // CONTINUE: restore the exact saved active run (night, money, upgrades, weapons, animatronic damage/Nightmare states)
+                    if (!RunManager.Instance.LoadActiveRunFromDisk())
+                    {
+                        RunManager.Instance.StartNewRun();
+                        RunManager.Instance.State.currentNight = Mathf.Max(1, targetNight);
+                    }
+                    else
+                    {
+                        RunManager.Instance.ClearNightDamageCounters();
+                    }
+                }
             }
 
             GameState prevState = _currentState;
@@ -325,10 +351,37 @@ namespace Tylerland.Core
                 GameEvents.TriggerPauseToggled(false);
             }
 
+            // 1.5. Immediately lock all gameplay inputs & HUD the instant NightEnd transition starts
+            if (targetState == GameState.NightEnd && previousState == GameState.NightActive)
+            {
+                _isNightEndingTransition = true;
+                CleanupActiveOfficeState();
+            }
+
             // 2. Fade to black
             if (_screenFader != null && _fadeDuration > 0f)
             {
                 yield return _screenFader.FadeToBlack(_fadeDuration);
+            }
+
+            // 2.5. 10A: FNAF-style 5:59 -> 6:00 AM celebration beat + Westminster clock chime before Between-Nights UI opens
+            if (targetState == GameState.NightEnd && previousState == GameState.NightActive)
+            {
+                int completedNight = RunManager.HasInstance ? RunManager.Instance.CurrentNight : 1;
+                _isCelebrating6AM = true;
+                const float sixAmDuration = 4.15f;
+                ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetSixAmVictoryChimeClip(), 0.90f, ignoreListenerPause: true);
+                if (_screenFader != null)
+                {
+                    _screenFader.ShowSixAmCelebration(completedNight, sixAmDuration);
+                }
+                yield return new WaitForSecondsRealtime(sixAmDuration);
+                if (_screenFader != null)
+                {
+                    _screenFader.ClearOverlayCard();
+                }
+                _isCelebrating6AM = false;
+                _isNightEndingTransition = false;
             }
 
             // 3. Update state
@@ -359,8 +412,18 @@ namespace Tylerland.Core
                     }
                 }
 
-                // Show intro card while black/faded
-                yield return new WaitForSeconds(introDuration);
+                // 9A: Show classic FNAF-style 12:00 AM / NIGHT X analog intro card + CRT audio sting while faded to black
+                ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetNightIntroCardClip(), 0.80f, ignoreListenerPause: true);
+                if (_screenFader != null)
+                {
+                    _screenFader.ShowNightIntroCard(night, introDuration);
+                }
+                yield return new WaitForSecondsRealtime(introDuration);
+                if (_screenFader != null)
+                {
+                    _screenFader.ClearOverlayCard();
+                }
+
                 // Auto-advance from NightIntro to NightActive
                 _currentState = GameState.NightActive;
                 GameEvents.TriggerGameStateChanged(GameState.NightIntro, GameState.NightActive);

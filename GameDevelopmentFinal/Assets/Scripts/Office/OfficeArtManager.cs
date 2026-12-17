@@ -156,7 +156,7 @@ namespace Tylerland.Office
         public const float DarkRoomHalfWidth = 2.55f;
         public const float DarkRoomCameraStandDist = 5.45f; // Standing inside entrance looking down 4.65m of depth
         public const float DarkRoomDoorShutterDist = 10.22f;
-        public const float DarkRoomAnimatronicDist = 8.65f;
+        public const float DarkRoomAnimatronicDist = 7.35f; // Looming close (~1.90m from camera inside Dark Room)
         public const float DarkRoomCorridorDist = 10.34f;
         public const float DarkRoomCorridorY = 1.52f;
         public static readonly Vector2 DarkRoomCorridorSize = new Vector2(3.15f, 3.55f);
@@ -179,6 +179,8 @@ namespace Tylerland.Office
 
         private readonly DarkRoomVisualSet[] _darkRooms = new DarkRoomVisualSet[4];
         private readonly bool[] _lastLightStates = new bool[4];
+        private readonly bool[] _doorwayShatteredFlags = new bool[4];
+        private readonly SpriteRenderer[] _doorwayShatteredOverlays = new SpriteRenderer[4];
         private bool _lightingInitialized = false;
 
         // Real movable conical flashlight beam shader state (DarkRoomFlashlightSprite.shader)
@@ -209,7 +211,7 @@ namespace Tylerland.Office
             return _cachedFlashlightMaterial;
         }
 
-        private static void ApplyFlashlightMaterial(SpriteRenderer sr)
+        public static void ApplyFlashlightMaterial(SpriteRenderer sr)
         {
             if (sr == null) return;
             var mat = GetOrLoadFlashlightMaterial();
@@ -462,7 +464,9 @@ namespace Tylerland.Office
                 var attacker = AnimatronicManager.Instance.GetAnimatronicAtDoorBlindspot(i);
                 if (attacker != null && attacker.Config != null)
                 {
-                    Sprite targetSprite = attacker.Config.GetBlindspotSpriteForDamage(attacker.DamageLevel);
+                    bool isShatteredOnly = attacker.IsShattered && !attacker.IsNightmare;
+                    _doorwayShatteredFlags[i] = isShatteredOnly;
+                    Sprite targetSprite = attacker.Config.GetBlindspotSpriteForDamage(attacker.IsNightmare ? 1 : 0);
 
                     // If Vessel / True Vessel Boss is mimicking this door, use the mimicked character's Nightmare doorway sprite
                     if (targetSprite == null && attacker.AnimatronicId.Equals("boss", StringComparison.OrdinalIgnoreCase))
@@ -479,7 +483,7 @@ namespace Tylerland.Office
                         targetSprite = Procedural2DSpriteFactory.GetOrCreateAnimatronic2DSprite(
                             attacker.AnimatronicId,
                             attacker.Config.themeColor,
-                            attacker.DamageLevel,
+                            attacker.IsNightmare ? 1 : 0,
                             1.0f
                         );
                     }
@@ -497,13 +501,15 @@ namespace Tylerland.Office
                     // Completely hidden (not even a shadow) unless the hallway flashlight is ON!
                     bool lit = IsHallwayLightOn(i);
                     slot.blindspotAnimatronicRenderer.enabled = lit && targetSprite != null;
-                    if (lit) slot.blindspotAnimatronicRenderer.color = _corridorLitTint;
+                    UpdateDoorwayShatteredVisuals(i, slot.blindspotAnimatronicRenderer, lit && targetSprite != null);
                 }
                 else
                 {
+                    _doorwayShatteredFlags[i] = false;
                     slot.blindspotAnimatronicSprite = null;
                     slot.blindspotAnimatronicRenderer.sprite = null;
                     slot.blindspotAnimatronicRenderer.enabled = false;
+                    UpdateDoorwayShatteredVisuals(i, slot.blindspotAnimatronicRenderer, false);
                 }
             }
         }
@@ -1267,18 +1273,19 @@ namespace Tylerland.Office
                 {
                     // Animatronic in doorway is 100% invisible (not even a shadow) while hallway flashlight is OFF!
                     bool hasAnim = slot.blindspotAnimatronicRenderer.sprite != null;
-                    slot.blindspotAnimatronicRenderer.enabled = isLightOn && hasAnim;
-                    if (isLightOn && hasAnim)
+                    bool showAnim = isLightOn && hasAnim;
+                    slot.blindspotAnimatronicRenderer.enabled = showAnim;
+                    if (showAnim)
                     {
                         if (GetOrLoadFlashlightMaterial() != null)
                         {
                             ApplyFlashlightMaterial(slot.blindspotAnimatronicRenderer);
-                            slot.blindspotAnimatronicRenderer.color = Color.white;
                         }
-                        else
-                        {
-                            slot.blindspotAnimatronicRenderer.color = animatronicColor;
-                        }
+                        UpdateDoorwayShatteredVisuals(i, slot.blindspotAnimatronicRenderer, true, animatronicColor);
+                    }
+                    else
+                    {
+                        UpdateDoorwayShatteredVisuals(i, slot.blindspotAnimatronicRenderer, false);
                     }
                 }
             }
@@ -1286,25 +1293,99 @@ namespace Tylerland.Office
             _lightingInitialized = true;
         }
 
+        private void UpdateDoorwayShatteredVisuals(int doorIndex, SpriteRenderer animSr, bool visible, Color? fallbackBaseColor = null)
+        {
+            if (doorIndex < 0 || doorIndex >= 4 || animSr == null) return;
+            bool shattered = visible && _doorwayShatteredFlags[doorIndex];
+
+            if (visible)
+            {
+                Color baseCol = GetOrLoadFlashlightMaterial() != null
+                    ? Color.white
+                    : (fallbackBaseColor ?? _corridorLitTint);
+
+                if (shattered)
+                {
+                    // Heavy 6A charred/bruised shading + subtle short-circuit flicker on the Normal doorway sprite
+                    float t = Time.unscaledTime;
+                    bool reduceFlash = Tylerland.Core.AudioSettingsManager.ReduceFlashing;
+                    bool sparkDip = !reduceFlash && Mathf.PerlinNoise(t * 10f, doorIndex * 5.7f) > 0.76f;
+                    float dip = sparkDip ? 0.74f : 1.0f;
+                    animSr.color = new Color(baseCol.r * 0.40f * dip, baseCol.g * 0.32f * dip, baseCol.b * 0.36f * dip, baseCol.a);
+                }
+                else
+                {
+                    animSr.color = baseCol;
+                }
+            }
+
+            // Tasteful 6B procedural fracture/spark child overlay strictly while Shattered
+            SpriteRenderer crackSr = _doorwayShatteredOverlays[doorIndex];
+            if (shattered && crackSr == null)
+            {
+                Transform existing = animSr.transform.Find("Shattered_Cracks_Overlay");
+                if (existing == null)
+                {
+                    var go = new GameObject("Shattered_Cracks_Overlay");
+                    go.transform.SetParent(animSr.transform, false);
+                    go.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+                    go.transform.localRotation = Quaternion.identity;
+                    go.transform.localScale = Vector3.one;
+                    existing = go.transform;
+                }
+                crackSr = existing.GetComponent<SpriteRenderer>();
+                if (crackSr == null) crackSr = existing.gameObject.AddComponent<SpriteRenderer>();
+                crackSr.sprite = Procedural2DSpriteFactory.GetOrCreateShatteredCracksOverlaySprite();
+                crackSr.sortingOrder = animSr.sortingOrder + 1;
+                ApplyFlashlightMaterial(crackSr);
+                _doorwayShatteredOverlays[doorIndex] = crackSr;
+            }
+
+            if (crackSr != null)
+            {
+                crackSr.enabled = shattered;
+                if (shattered)
+                {
+                    ApplyFlashlightMaterial(crackSr);
+                    // Scale overlay to fit parent's sprite bounds cleanly regardless of parent localScale
+                    if (animSr.sprite != null && crackSr.sprite != null)
+                    {
+                        Vector2 pSize = animSr.sprite.bounds.size;
+                        Vector2 cSize = crackSr.sprite.bounds.size;
+                        if (cSize.x > 0.001f && cSize.y > 0.001f)
+                        {
+                            crackSr.transform.localScale = new Vector3(
+                                (pSize.x * 0.82f) / cSize.x,
+                                (pSize.y * 0.82f) / cSize.y,
+                                1f);
+                        }
+                    }
+                    crackSr.color = new Color(0.90f, 0.84f, 0.86f, 0.56f);
+                }
+            }
+        }
+
         /// <summary>
         /// Sets the 2D animatronic sprite visible in the doorway blindspot for a given door index (0-3).
         /// Pass null when the animatronic leaves the doorway. Only rendered while that door's flashlight is ON.
         /// </summary>
-        public void SetBlindspotAnimatronicSprite(int doorIndex, Sprite animatronicSprite)
+        public void SetBlindspotAnimatronicSprite(int doorIndex, Sprite animatronicSprite, bool isShattered = false)
         {
             if (_wallSlots == null || doorIndex < 0 || doorIndex >= _wallSlots.Length) return;
             var slot = _wallSlots[doorIndex];
+            _doorwayShatteredFlags[doorIndex] = isShattered && animatronicSprite != null;
             slot.blindspotAnimatronicSprite = animatronicSprite;
             if (slot.blindspotAnimatronicRenderer != null)
             {
                 slot.blindspotAnimatronicRenderer.sprite = animatronicSprite;
                 bool lit = IsHallwayLightOn(doorIndex);
-                slot.blindspotAnimatronicRenderer.enabled = lit && animatronicSprite != null;
+                bool show = lit && animatronicSprite != null;
+                slot.blindspotAnimatronicRenderer.enabled = show;
                 if (animatronicSprite != null)
                 {
                     FitSpriteRendererToSize(slot.blindspotAnimatronicRenderer, slot.animatronicTargetSize);
-                    if (lit) slot.blindspotAnimatronicRenderer.color = _corridorLitTint;
                 }
+                UpdateDoorwayShatteredVisuals(doorIndex, slot.blindspotAnimatronicRenderer, show);
             }
         }
 

@@ -46,19 +46,37 @@ namespace Tylerland.UI
             _whiteSprite = null;
         }
 
+        private const string PrimaryFontResourcePath = "Fonts/KNYuanmo-Regular";
+
         public static Font DefaultFont
         {
             get
             {
                 if (_cachedFont == null)
                 {
-                    _cachedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                    _cachedFont = Resources.Load<Font>(PrimaryFontResourcePath);
+                    if (_cachedFont == null)
+                    {
+                        _cachedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                    }
                     if (_cachedFont == null)
                     {
                         _cachedFont = Font.CreateDynamicFontFromOSFont("Segoe UI", 16);
                     }
                 }
                 return _cachedFont;
+            }
+        }
+
+        /// <summary>
+        /// Ensures IMGUI (OnGUI) uses the project's global KNYuanmo-Regular font across all labels, buttons, boxes, and styles.
+        /// </summary>
+        public static void ApplyGlobalGuiFont()
+        {
+            Font font = DefaultFont;
+            if (font != null && GUI.skin != null && GUI.skin.font != font)
+            {
+                GUI.skin.font = font;
             }
         }
 

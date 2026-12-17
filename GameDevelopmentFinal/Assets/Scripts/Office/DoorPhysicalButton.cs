@@ -101,6 +101,7 @@ namespace Tylerland.Office
             }
 
             _buttonRenderer.sortingOrder = 15; // in front of wall and backplate
+            OfficeArtManager.ApplyFlashlightMaterial(_buttonRenderer);
             _originalLocalPos = transform.localPosition;
             _mainCam = Camera.main;
         }
@@ -313,7 +314,8 @@ namespace Tylerland.Office
                 }
             }
 
-            // Apply Dark Room contrasted red ambient tint when flashlight is OFF (or Color.white normal visibility when ON)
+            // Ensure physical button always uses the real Dark Room flashlight cone shader (affected by beam light/dark)
+            OfficeArtManager.ApplyFlashlightMaterial(_buttonRenderer);
             _buttonRenderer.color *= _ambientLightingTint;
 
             if ((force || _buttonRenderer.sprite != prevSprite) && _buttonRenderer.sprite != null)

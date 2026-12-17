@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using Tylerland.Core;
+using Tylerland.Config;
 using Tylerland.Office;
 
 namespace Tylerland.Animatronics
@@ -26,9 +27,12 @@ namespace Tylerland.Animatronics
 
         [Header("Runtime State (Read Only)")]
         [SerializeField] private bool _isJumpscarePlaying = false;
+        private bool _isPreJumpscarePending = false;
+        private bool _isVisualJumpscareActive = false;
         [SerializeField] private string _killerId = "";
         [SerializeField] private string _killerDisplayName = "";
         [SerializeField] private bool _wasKillerNightmare = false;
+        [SerializeField] private bool _wasKillerShattered = false;
         [SerializeField] private string _killFlavorDescription = "";
 
         private float _jumpscareElapsed = 0f;
@@ -41,6 +45,7 @@ namespace Tylerland.Animatronics
         private GUIStyle _screamStyle;
 
         public bool IsJumpscarePlaying => _isJumpscarePlaying;
+        public bool IsVisualJumpscareActive => _isVisualJumpscareActive;
 
         protected override void Awake()
         {
@@ -68,20 +73,31 @@ namespace Tylerland.Animatronics
 
         private void HandleNightStarted(int night)
         {
+            StopAllCoroutines();
+            _isPreJumpscarePending = false;
             _isJumpscarePlaying = false;
+            _isVisualJumpscareActive = false;
         }
 
         private void HandleGameStateChanged(GameState oldState, GameState newState)
         {
-            if (newState == GameState.Menu || newState == GameState.NightIntro || newState == GameState.NightActive)
+            if (newState == GameState.Menu || newState == GameState.NightIntro || newState == GameState.NightEnd || newState == GameState.Victory)
+            {
+                StopAllCoroutines();
+                _isPreJumpscarePending = false;
+                _isJumpscarePlaying = false;
+                _isVisualJumpscareActive = false;
+            }
+            else if (newState == GameState.NightActive)
             {
                 _isJumpscarePlaying = false;
+                _isVisualJumpscareActive = false;
             }
         }
 
         private void HandleJumpscare(string animatronicId)
         {
-            if (_isJumpscarePlaying) return;
+            if (_isJumpscarePlaying || _isPreJumpscarePending) return;
             if (GameFlowManager.HasInstance)
             {
                 var st = GameFlowManager.Instance.CurrentState;
@@ -89,20 +105,13 @@ namespace Tylerland.Animatronics
                     return;
             }
 
-            // Immediately halt clock, QTEs, pause state, and remaining threats so nothing races with the jumpscare
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
-            if (NightClock.HasInstance) NightClock.Instance.StopClock();
-            if (QteSystem.HasInstance) QteSystem.Instance.CancelActiveQte();
-            if (AttackResolver.HasInstance) AttackResolver.Instance.ClearAllThreats();
-            if (GameFlowManager.HasInstance) GameFlowManager.Instance.ResetScreenFadeImmediate();
-
             _killerId = animatronicId;
             _killerDisplayName = string.IsNullOrEmpty(animatronicId) ? "UNKNOWN" : animatronicId.ToUpper();
             _killerThemeColor = new Color(0.9f, 0.15f, 0.15f);
             _activeJumpscareSprites = null;
             _fallbackDoorwaySprite = null;
             _wasKillerNightmare = false;
+            _wasKillerShattered = false;
 
             int targetDoor = 1;
             AudioClip screamClip = null;
@@ -118,7 +127,9 @@ namespace Tylerland.Animatronics
                         _wasKillerNightmare = true;
                     }
 
-                    _killerDisplayName = (_wasKillerNightmare ? "NIGHTMARE " : "") + unit.Config.displayName.ToUpper();
+                    _wasKillerShattered = unit.IsShattered && !_wasKillerNightmare;
+                    string formPrefix = _wasKillerNightmare ? "NIGHTMARE " : (_wasKillerShattered ? "SHATTERED " : "");
+                    _killerDisplayName = formPrefix + unit.Config.displayName.ToUpper();
                     _killerThemeColor = unit.Config.themeColor;
                     _activeJumpscareSprites = (_wasKillerNightmare && unit.Config.nightmareJumpscareFrames != null && unit.Config.nightmareJumpscareFrames.Length > 0)
                         ? unit.Config.nightmareJumpscareFrames
@@ -145,30 +156,24 @@ namespace Tylerland.Animatronics
                 }
             }
 
-            // Use unique synthesized Normal/Nightmare jumpscare SFX per animatronic whenever no custom AudioClip is assigned
+            // Pre-jumpscare voiceline (Orville & Sandy Normal/Nightmare MP3s play RIGHT BEFORE the jumpscare while gameplay continues freely!)
+            AudioClip preJumpscareVoice = null;
+            var bank = AnimatronicVoicelineBank.LoadOrResolve();
+            if (bank != null)
+            {
+                preJumpscareVoice = bank.GetCustomJumpscareClip(_killerId, _wasKillerNightmare);
+            }
+
+            // Always restore the original synthesized Normal/Nightmare jumpscare scream for the jumpscare itself
             if (screamClip == null)
             {
                 screamClip = ProceduralAudioFactory.GetJumpscareClip(_killerId, _wasKillerNightmare);
             }
-            if (screamClip != null && _audioSource != null)
-            {
-                _audioSource.PlayOneShot(screamClip, AudioSettingsManager.SfxVolume);
-            }
 
             _killFlavorDescription = GetGddKillDescription(_killerId, _wasKillerNightmare);
 
-            // Force monitor down and snap player view to the attacking door
-            if (CameraMonitorSystem.HasInstance)
-            {
-                CameraMonitorSystem.Instance.SetMonitorRaised(false, immediate: true);
-            }
-            if (PlayerViewController.HasInstance)
-            {
-                PlayerViewController.Instance.SetMonitorState(false);
-                PlayerViewController.Instance.ApplyOrientationImmediate((OfficeViewDirection)Mathf.Clamp(targetDoor, 0, 3));
-            }
-
-            StartCoroutine(JumpscareSequenceRoutine());
+            _isPreJumpscarePending = true;
+            StartCoroutine(JumpscareSequenceRoutine(targetDoor, preJumpscareVoice, screamClip));
         }
 
         private string GetGddKillDescription(string id, bool nightmare)
@@ -201,12 +206,67 @@ namespace Tylerland.Animatronics
             return "The animatronics overwhelmed the security office!";
         }
 
-        private IEnumerator JumpscareSequenceRoutine()
+        private IEnumerator JumpscareSequenceRoutine(int targetDoor, AudioClip preJumpscareVoice, AudioClip screamClip)
         {
+            // 1. Play Orville / Sandy pre-jumpscare voiceline while gameplay, camera, clock, and UI continue completely unlocked!
+            if (preJumpscareVoice != null && _audioSource != null)
+            {
+                _audioSource.Stop();
+                _audioSource.clip = preJumpscareVoice;
+                _audioSource.volume = AudioSettingsManager.VoiceVolume;
+                _audioSource.Play();
+
+                float waitDur = Mathf.Clamp(preJumpscareVoice.length, 0.35f, 4.5f);
+                float elapsed = 0f;
+                while (elapsed < waitDur)
+                {
+                    if (GameFlowManager.HasInstance)
+                    {
+                        var st = GameFlowManager.Instance.CurrentState;
+                        if (st == GameState.Dead || st == GameState.Menu || st == GameState.Victory || st == GameState.NightEnd)
+                        {
+                            _isPreJumpscarePending = false;
+                            yield break;
+                        }
+                    }
+                    if (!AudioListener.pause && Time.timeScale > 0f)
+                    {
+                        elapsed += Time.deltaTime;
+                    }
+                    yield return null;
+                }
+            }
+
+            // 2. NOW erupt into the jumpscare: halt clock/threats, lower monitor, snap to attacking door, and fire original scream!
+            _isPreJumpscarePending = false;
             _isJumpscarePlaying = true;
+            _isVisualJumpscareActive = true;
             _jumpscareElapsed = 0f;
             _shakeOffsetX = 0f;
             _shakeOffsetY = 0f;
+
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+            if (NightClock.HasInstance) NightClock.Instance.StopClock();
+            if (QteSystem.HasInstance) QteSystem.Instance.CancelActiveQte();
+            if (AttackResolver.HasInstance) AttackResolver.Instance.ClearAllThreats();
+            if (GameFlowManager.HasInstance) GameFlowManager.Instance.ResetScreenFadeImmediate();
+
+            if (CameraMonitorSystem.HasInstance)
+            {
+                CameraMonitorSystem.Instance.SetMonitorRaised(false, immediate: true);
+            }
+            if (PlayerViewController.HasInstance)
+            {
+                PlayerViewController.Instance.SetMonitorState(false);
+                PlayerViewController.Instance.ApplyOrientationImmediate((OfficeViewDirection)Mathf.Clamp(targetDoor, 0, 3));
+            }
+
+            if (screamClip != null && _audioSource != null)
+            {
+                _audioSource.Stop();
+                _audioSource.PlayOneShot(screamClip, AudioSettingsManager.SfxVolume);
+            }
 
             Transform camTransform = Camera.main != null ? Camera.main.transform : null;
             Quaternion baseRot = camTransform != null ? camTransform.localRotation : Quaternion.identity;
@@ -239,6 +299,7 @@ namespace Tylerland.Animatronics
                 camTransform.localRotation = baseRot;
             }
 
+            _isVisualJumpscareActive = false;
             _isJumpscarePlaying = false;
             _shakeOffsetX = 0f;
             _shakeOffsetY = 0f;
@@ -254,7 +315,8 @@ namespace Tylerland.Animatronics
 
         private void OnGUI()
         {
-            if (!_isJumpscarePlaying) return;
+            if (!_isJumpscarePlaying || !_isVisualJumpscareActive) return;
+            Tylerland.UI.TylerlandUIKit.ApplyGlobalGuiFont();
             DrawJumpscareOverlay(Screen.width, Screen.height);
         }
 
@@ -268,12 +330,19 @@ namespace Tylerland.Animatronics
             GUI.DrawTexture(new Rect(0, 0, sw, sh), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
-            // Zoom & shake offset for 2D sprite (computed once per Update, not per OnGUI pass)
-            float scaleZoom = Mathf.Lerp(0.85f, 1.25f, Mathf.Clamp01(_jumpscareElapsed / (_jumpscareDuration * 0.4f)));
+            // Punchy chest-up lunge close to the player's face (closer than full-body, less extreme than newspaper headshot)
+            float lungeT = Mathf.Clamp01(_jumpscareElapsed / (_jumpscareDuration * 0.36f));
+            float scaleZoom = Mathf.Lerp(1.38f, 1.96f, lungeT);
 
-            float boxW = sw * 0.75f * scaleZoom;
-            float boxH = sh * 0.85f * scaleZoom;
-            Rect spriteRect = new Rect((sw - boxW) * 0.5f + _shakeOffsetX, (sh - boxH) * 0.5f + _shakeOffsetY, boxW, boxH);
+            float boxW = sw * 0.92f * scaleZoom;
+            float boxH = sh * 0.92f * scaleZoom;
+            // Bias downward so the animatronic's head, face, and upper shoulders lunge dead-center into view
+            float headCenterOffsetY = boxH * 0.21f;
+            Rect spriteRect = new Rect(
+                (sw - boxW) * 0.5f + _shakeOffsetX,
+                (sh - boxH) * 0.5f + headCenterOffsetY + _shakeOffsetY,
+                boxW,
+                boxH);
 
             // Draw custom jumpscare frames if assigned, otherwise the animatronic's Normal/Nightmare hallway sprite
             Sprite jumpscareSprite = null;
@@ -316,7 +385,22 @@ namespace Tylerland.Animatronics
                     fitRect = new Rect(spriteRect.x + (spriteRect.width - fittedW) * 0.5f, spriteRect.y, fittedW, spriteRect.height);
                 }
                 Rect uv = new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height);
-                GUI.DrawTextureWithTexCoords(fitRect, tex, uv, true);
+                if (_wasKillerShattered)
+                {
+                    GUI.color = new Color(0.42f, 0.34f, 0.38f, 1f);
+                    GUI.DrawTextureWithTexCoords(fitRect, tex, uv, true);
+                    Texture2D crackTex = Procedural2DSpriteFactory.GetOrCreateShatteredCracksOverlayTexture();
+                    if (crackTex != null)
+                    {
+                        GUI.color = new Color(0.92f, 0.84f, 0.86f, 0.55f);
+                        GUI.DrawTexture(fitRect, crackTex, ScaleMode.ScaleToFit);
+                    }
+                    GUI.color = Color.white;
+                }
+                else
+                {
+                    GUI.DrawTextureWithTexCoords(fitRect, tex, uv, true);
+                }
             }
 
             if (_screamStyle == null)

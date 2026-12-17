@@ -57,6 +57,7 @@ namespace Tylerland.Animatronics
                 TryUseWeaponAtDoor(facedDoor);
             }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             // 'G' Key (Cheat): Permanently unlock & restore all 4 counter-weapons
             if (keyboard.gKey.wasPressedThisFrame)
             {
@@ -65,6 +66,7 @@ namespace Tylerland.Animatronics
                 var overlay = FindFirstObjectByType<CoreDebugOverlay>();
                 if (overlay != null) overlay.ShowCheatToast("[CHEAT] Unlocked & Restored All 4 Weapons!");
             }
+#endif
         }
 
         public const string FinalBossWeaponId = "Soul Breaker";

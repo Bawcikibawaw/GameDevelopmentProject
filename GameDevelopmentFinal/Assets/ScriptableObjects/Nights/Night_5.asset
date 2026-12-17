@@ -15,11 +15,11 @@ MonoBehaviour:
   nightNumber: 5
   realSecondsPerGameHour: 55
   nightIntroDuration: 3
-  tylerAILevel: 6
-  sharkAILevel: 6
-  eagleAILevel: 6
-  snakeAILevel: 10
+  tylerAILevel: 9
+  sharkAILevel: 9
+  eagleAILevel: 9
+  snakeAILevel: 9
   bossActive: 0
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: You're... you're still here? Look, something is really wrong down there tonight. Their suits are shaking, and those doors aren't gonna hold forever. Keep your head on a swivel until six A.M., and whatever you do... don't let them inside the office.
+  phoneCallSubtitles: Well, well, well... Five nights already, huh, kid? I must admit, you've done a wonderful job. You know, when my old friend Percival and I opened this place back in 1978, we had no idea how much it would mean to so many people. Percy used to say that machines could bring people happiness. And for a while, he was absolutely right. I wish you could've met him, kid. He would've loved seeing someone take care of his creations again. (Brief silence) Perhaps things would've been different if he were still here. Ah... Listen to me, getting sentimental in my old age. Anyway, all four members of our wonderful family will be keeping you company tonight. Just remember everything I've told you, and be careful with those old machines. They're not exactly as forgiving as they used to be. Well, kid... One last night. Let's bring Tylerland back to life.
   muteAllowed: 1

@@ -15,11 +15,11 @@ MonoBehaviour:
   nightNumber: 4
   realSecondsPerGameHour: 55
   nightIntroDuration: 3
-  tylerAILevel: 4
-  sharkAILevel: 4
-  eagleAILevel: 4
-  snakeAILevel: 8
+  tylerAILevel: 7
+  sharkAILevel: 7
+  eagleAILevel: 7
+  snakeAILevel: 7
   bossActive: 0
   phoneCallClip: {fileID: 0}
-  phoneCallSubtitles: Hey, listen closely, alright? Tyler the Lion has finally stepped off the main stage right in front of you. That means all four of them are moving tonight. Keep watching every doorway, don't burn through your door durability, and, uh... just survive until six A.M.
+  phoneCallSubtitles: Ladies and gentlemen, boys and girls! Please welcome the one, the only, the king of the Animal Kingdom... Tyler the Lion!
   muteAllowed: 1

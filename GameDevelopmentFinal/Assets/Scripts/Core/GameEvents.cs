@@ -14,19 +14,22 @@ namespace Tylerland.Core
         public int cleanNightBonus;
         public int repairDeductions;
         public int totalSalary;
+        public string damagedSummary;
 
-        public SalaryBreakdown(int night, int @base, int bonus, int deductions, int total)
+        public SalaryBreakdown(int night, int @base, int bonus, int deductions, int total, string damagedNames = "")
         {
             nightNumber = night;
             baseSalary = @base;
             cleanNightBonus = bonus;
             repairDeductions = deductions;
             totalSalary = total;
+            damagedSummary = damagedNames ?? "";
         }
 
         public override string ToString()
         {
-            return $"Night {nightNumber} Salary: Base=${baseSalary} + CleanBonus=${cleanNightBonus} - Repairs=${repairDeductions} = Total=${totalSalary}";
+            string dmgTag = string.IsNullOrEmpty(damagedSummary) ? "" : $" ({damagedSummary})";
+            return $"Night {nightNumber} Salary: Base=${baseSalary} + CleanBonus=${cleanNightBonus} - Repairs{dmgTag}=${repairDeductions} = Total=${totalSalary}";
         }
     }
 

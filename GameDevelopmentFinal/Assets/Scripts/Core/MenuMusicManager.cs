@@ -123,6 +123,12 @@ namespace Tylerland.Core
                 return;
             }
 
+            // Silence both music tracks during the 5:59 -> 6:00 AM Westminster chime celebration
+            if (GameFlowManager.Instance.IsCelebrating6AM)
+            {
+                return;
+            }
+
             GameState st = GameFlowManager.Instance.CurrentState;
             if (st == GameState.NightActive || st == GameState.NightIntro)
             {

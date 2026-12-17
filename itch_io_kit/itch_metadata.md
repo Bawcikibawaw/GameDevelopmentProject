@@ -1,0 +1,26 @@
+# TYLERLAND: ANIMAL KINGDOM — itch.io Page Metadata
+
+- **Title:** Tylerland: Animal Kingdom
+- **URL slug:** tylerland-animal-kingdom
+- **Short description / Tagline:** Five nights in a shuttered 1980s animatronic restaurant. Manage degrading doors, survive four distinct mascots, and choose at 6 AM between salary upgrades or cursed VHS tapes.
+- **Classification:** Games
+- **Kind of project:** Downloadable
+- **Release status:** In development
+- **Pricing:** $0 or donate (Free)
+- **Genre:** Survival
+- **Tags (up to 10):** horror, survival-horror, roguelite, fnaf, animatronics, point-and-click, vhs, singleplayer, 2d, indie
+- **Theme Colors:**
+  - Background: `#0B0D12`
+  - Foreground / Content Box: `#141720`
+  - Text: `#EFE9DF`
+  - Link / Accent: `#E2A447`
+  - Button: `#9B2D22`
+- **Assets Included:**
+  - `cover_630x500.png` (630×500 Cover Image)
+  - `banner_960x240.png` (960×240 Page Header Banner)
+  - `shot_01_mainmenu.png` (1280×720 Main Menu)
+  - `shot_02_office.png` (1280×720 Security Office)
+  - `shot_03_darkroom.png` (1280×720 Dark Room Breach — Sandy)
+  - `shot_04_cam02.png` (1280×720 CAM 02 Rear-Panel Monitor)
+  - `shot_05_mara_shop.png` (1280×720 Mara's Shop)
+  - `shot_06_soul_shop.png` (1280×720 Soul Shop)

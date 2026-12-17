@@ -359,22 +359,6 @@ namespace Tylerland.Minigames
             _controlsHintText = CreateVcrText(subBg, "WASD / ARROWS: MOVE   •   SPACE / E: ACT", 17, new Color(0.76f, 0.86f, 0.78f, 0.88f), TextAnchor.MiddleRight,
                 new Vector2(0.68f, 0.05f), new Vector2(0.98f, 0.95f));
 
-            // Optional Skip Replay button (strictly for repeat runs where weapon is already unlocked, GDD p.29)
-            if (_allowSkip && _onSkipReplay != null)
-            {
-                var skipBtn = TylerlandUIKit.CreateButton(_screenViewport, "⏭ SKIP TAPE → SOUL SHOP", new Color(0.18f, 0.18f, 0.24f, 0.90f), () =>
-                {
-                    if (_finished) return;
-                    _finished = true;
-                    _onSkipReplay?.Invoke();
-                }, 40f, 16);
-                var skipRt = skipBtn.GetComponent<RectTransform>();
-                skipRt.anchorMin = new Vector2(0.74f, 0.155f);
-                skipRt.anchorMax = new Vector2(0.975f, 0.215f);
-                skipRt.offsetMin = Vector2.zero;
-                skipRt.offsetMax = Vector2.zero;
-            }
-
             // Final fade-to-black overlay
             var fadeGo = new GameObject("EndFade", typeof(RectTransform), typeof(Image));
             fadeGo.transform.SetParent(_screenViewport, false);

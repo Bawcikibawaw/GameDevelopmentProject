@@ -20,6 +20,7 @@ namespace Tylerland.Config
         private const string SoulShopV2Folder = "Assets/Sprites/soulshop.ver2/";
         private const string DarkRoomFolder = "Assets/Sprites/darkroom/";
         private const string MainMenuUIFolder = "Assets/Sprites/main menu and UI/";
+        private const string WinDeathFolder = "Assets/Sprites/Win and Death screens/";
         private const string DuvarlarFolder = "Assets/Sprites/Duvarlar/";
         private const string CorridorFolder = "Assets/Sprites/office.corridor.dark/";
         private const string DoorwayFolder = "Assets/Sprites/doorway/";
@@ -30,6 +31,8 @@ namespace Tylerland.Config
         public Sprite nightEndPaycheckPaper;
         public Sprite nightEndForecastPaper;
         public Sprite nightEndRoutePaper;
+        public Sprite nightEndButtonGreen;    // buttons2_0 (dark olive-green plaque button)
+        public Sprite nightEndButtonBrown;    // buttons2_1 (dark warm-brown plaque button)
 
         [Header("Normal Market — Mara's Shop (shop.ver2)")]
         public Sprite normalShopBackground;
@@ -87,11 +90,24 @@ namespace Tylerland.Config
         public Sprite[] dioramaDoorwayNormal = new Sprite[4];    // [0]=Erle, [1]=Tyler, [2]=Orville, [3]=Sandy
         public Sprite[] dioramaDoorwayNightmare = new Sprite[4]; // [0]=Erle, [1]=Tyler, [2]=Orville, [3]=Sandy
 
+        [Header("Win & Death Screens (Assets/Sprites/Win and Death screens/)")]
+        public Sprite deathScreenBackground;  // deathscreen.background.png (1920x1080 black with crisp red frame)
+        public Sprite deathScreenForeground;  // deathscreen.foreground.png (512x704 red-eyed skull)
+        public Sprite winScreenBackground;    // winscreen.background.png (1920x1080 blurred Tyler stage)
+        public Sprite winScreenCheck;         // winscreen.check.png (1536x640 "You're fired :)" $200.00 paycheck)
+        public Sprite winScreenBanner;        // winscreen.win.png (960x448 handwritten "Good job!!!")
+
+        [Header("Archive Newspaper (Assets/Sprites/Newspaper.png)")]
+        public Sprite newspaperBackground;    // Newspaper.png (1920x1080 crumpled vintage newsprint)
+
         public bool HasNightEndArt => nightEndClipboard != null && nightEndRoutePaper != null;
         public bool HasNormalShopArt => normalShopBackground != null && normalShopForeground != null;
         public bool HasSoulShopArt => soulShopBackground != null && soulShopForeground != null;
         public bool HasMainMenuArt => mainMenuPanel != null && mainMenuButton != null;
         public bool HasOfficeHudPanelArt => officePanelFront != null && officePanelBack != null;
+        public bool HasDeathScreenArt => deathScreenBackground != null && deathScreenForeground != null;
+        public bool HasWinScreenArt => winScreenBackground != null && winScreenCheck != null && winScreenBanner != null;
+        public bool HasNewspaperArt => newspaperBackground != null;
 
         private static ShopUIArtConfig _cached;
 
@@ -241,6 +257,29 @@ namespace Tylerland.Config
             {
                 if (dioramaDoorwayNormal[i] == null) dioramaDoorwayNormal[i] = LoadFirstSprite($"{DoorwayFolder}doorway.{animOrder[i]}.normal.png");
                 if (dioramaDoorwayNightmare[i] == null) dioramaDoorwayNightmare[i] = LoadFirstSprite($"{DoorwayFolder}doorway.{animOrder[i]}.nightmare.png");
+            }
+
+            // Win & Death Screens
+            if (deathScreenBackground == null) deathScreenBackground = LoadFirstSprite(WinDeathFolder + "deathscreen.background.png");
+            if (deathScreenForeground == null) deathScreenForeground = LoadFirstSprite(WinDeathFolder + "deathscreen.foreground.png");
+            if (winScreenBackground == null)   winScreenBackground   = LoadFirstSprite(WinDeathFolder + "winscreen.background.png");
+            if (winScreenCheck == null)        winScreenCheck        = LoadFirstSprite(WinDeathFolder + "winscreen.check.png");
+            if (winScreenBanner == null)       winScreenBanner       = LoadFirstSprite(WinDeathFolder + "winscreen.win.png");
+
+            // Archive Newspaper & Night Summary Buttons (buttons2.png)
+            if (newspaperBackground == null)   newspaperBackground   = LoadFirstSprite("Assets/Sprites/Newspaper.png");
+            if (nightEndButtonGreen == null || nightEndButtonBrown == null)
+            {
+                var btnAll = AssetDatabase.LoadAllAssetsAtPath("Assets/Sprites/buttons2.png");
+                if (btnAll != null)
+                {
+                    foreach (var obj in btnAll)
+                    {
+                        if (!(obj is Sprite sp)) continue;
+                        if (sp.name.EndsWith("_0") && nightEndButtonGreen == null) nightEndButtonGreen = sp;
+                        else if (sp.name.EndsWith("_1") && nightEndButtonBrown == null) nightEndButtonBrown = sp;
+                    }
+                }
             }
         }
 

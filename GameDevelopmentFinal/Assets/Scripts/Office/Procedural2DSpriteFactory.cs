@@ -705,6 +705,124 @@ namespace Tylerland.Office
 
             return BakeSprite(key, $"spr_button_door_{(closed ? "closed" : "open")}_{(brokenOrLocked ? "lockout" : "normal")}", w, h, pixels, 300f);
         }
+
+        /// <summary>
+        /// Lightweight procedural fracture lines, dark scorch cracks, and faint electrical spark dots
+        /// layered subtly over Normal animatronic sprites during Shattered form (6B complement to heavy 6A shading).
+        /// </summary>
+        public static Sprite GetOrCreateShatteredCracksOverlaySprite()
+        {
+            const string key = "shattered_cracks_overlay_v1";
+            if (_cache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            const int size = 256;
+            var pixels = new Color32[size * size];
+
+            // Deterministic spiderweb crack segments concentrated over the center torso & head silhouette (leaves edges transparent)
+            var rng = new System.Random(42719);
+            Vector2[] origins =
+            {
+                new Vector2(128f, 162f), // Head/jaw fracture
+                new Vector2(114f, 118f), // Left chest crack
+                new Vector2(146f, 102f), // Right rib/casing crack
+                new Vector2(126f, 74f)   // Lower torso crack
+            };
+
+            for (int o = 0; o < origins.Length; o++)
+            {
+                int branches = 5;
+                for (int b = 0; b < branches; b++)
+                {
+                    float angle = (b / (float)branches) * Mathf.PI * 2f + (float)(rng.NextDouble() * 0.7 - 0.35);
+                    Vector2 cur = origins[o];
+                    int segs = 4 + rng.Next(3);
+                    for (int s = 0; s < segs; s++)
+                    {
+                        float step = 7f + (float)rng.NextDouble() * 9f;
+                        angle += (float)(rng.NextDouble() * 0.85 - 0.425);
+                        Vector2 next = cur + new Vector2(Mathf.Cos(angle) * step, Mathf.Sin(angle) * step);
+                        // Keep fractures cleanly within central character silhouette bounds
+                        if (next.x < 56f || next.x > 200f || next.y < 36f || next.y > 224f) break;
+
+                        float thickness = s == 0 ? 1.85f : (s == 1 ? 1.35f : 0.95f);
+                        byte crackAlpha = (byte)(s <= 1 ? 225 : 165);
+                        DrawCrackSegment(pixels, size, cur, next, thickness, new Color32(12, 8, 14, crackAlpha));
+
+                        // Occasional subtle amber/electric spark point right at a fracture junction
+                        if (s == 1 && rng.NextDouble() < 0.42)
+                        {
+                            DrawSparkDot(pixels, size, next, 3.2f, new Color32(255, 196, 110, 210));
+                        }
+                        cur = next;
+                    }
+                }
+            }
+
+            return BakeSprite(key, "Shattered_Cracks_Overlay", size, size, pixels, 100f);
+        }
+
+        public static Texture2D GetOrCreateShatteredCracksOverlayTexture()
+        {
+            var sp = GetOrCreateShatteredCracksOverlaySprite();
+            return sp != null ? sp.texture : null;
+        }
+
+        private static void DrawCrackSegment(Color32[] pixels, int size, Vector2 a, Vector2 b, float radius, Color32 col)
+        {
+            int steps = Mathf.Max(2, Mathf.CeilToInt(Vector2.Distance(a, b) * 1.6f));
+            int radI = Mathf.CeilToInt(radius + 1f);
+            for (int i = 0; i <= steps; i++)
+            {
+                Vector2 p = Vector2.Lerp(a, b, i / (float)steps);
+                int cx = Mathf.RoundToInt(p.x);
+                int cy = Mathf.RoundToInt(p.y);
+                for (int dy = -radI; dy <= radI; dy++)
+                {
+                    int py = cy + dy;
+                    if (py < 0 || py >= size) continue;
+                    for (int dx = -radI; dx <= radI; dx++)
+                    {
+                        int px = cx + dx;
+                        if (px < 0 || px >= size) continue;
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        if (d > radius + 0.6f) continue;
+                        float edge = Mathf.Clamp01(1f - Mathf.Max(0f, d - radius * 0.45f) / Mathf.Max(0.25f, radius * 0.65f));
+                        byte aByte = (byte)Mathf.RoundToInt(col.a * edge);
+                        int idx = py * size + px;
+                        if (aByte > pixels[idx].a)
+                        {
+                            pixels[idx] = new Color32(col.r, col.g, col.b, aByte);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void DrawSparkDot(Color32[] pixels, int size, Vector2 center, float radius, Color32 col)
+        {
+            int cx = Mathf.RoundToInt(center.x);
+            int cy = Mathf.RoundToInt(center.y);
+            int radI = Mathf.CeilToInt(radius);
+            for (int dy = -radI; dy <= radI; dy++)
+            {
+                int py = cy + dy;
+                if (py < 0 || py >= size) continue;
+                for (int dx = -radI; dx <= radI; dx++)
+                {
+                    int px = cx + dx;
+                    if (px < 0 || px >= size) continue;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d > radius) continue;
+                    float falloff = Mathf.Pow(1f - d / radius, 1.8f);
+                    byte aByte = (byte)Mathf.RoundToInt(col.a * falloff);
+                    int idx = py * size + px;
+                    if (aByte > pixels[idx].a)
+                    {
+                        pixels[idx] = new Color32(col.r, col.g, col.b, aByte);
+                    }
+                }
+            }
+        }
         #endregion
     }
 }

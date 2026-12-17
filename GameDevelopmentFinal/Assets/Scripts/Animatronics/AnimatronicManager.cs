@@ -92,6 +92,7 @@ namespace Tylerland.Animatronics
 
         private void Update()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             var flowState = GameFlowManager.HasInstance ? GameFlowManager.Instance.CurrentState : GameState.NightActive;
             if (!GameStateRules.IsGameplayActive(flowState) || Time.timeScale <= 0f) return;
 
@@ -127,6 +128,7 @@ namespace Tylerland.Animatronics
                 var overlay = FindFirstObjectByType<CoreDebugOverlay>();
                 if (overlay != null) overlay.ShowCheatToast("[CHEAT] Summoned ALL 4 animatronics to hallways!");
             }
+#endif
         }
 
         /// <summary>
@@ -147,7 +149,7 @@ namespace Tylerland.Animatronics
                     normalStages: 4, nightmareStages: 4, retreatStage: 0,
                     normalWindow: 10.0f, nightmareWindow: 10.0f,
                     extraDuraLoss: 2.5f, normalEnergyDrain: 0f, nightmareEnergyDrain: 0f,
-                    interval: 5.2f, weapon: "Shotgun",
+                    interval: 4.4f, weapon: "Shotgun",
                     behavior: CameraStallBehavior.TylerDestroysCameraInNightmare
                 );
             }
@@ -164,7 +166,7 @@ namespace Tylerland.Animatronics
                     normalStages: 6, nightmareStages: 6, retreatStage: 1,
                     normalWindow: 20.0f, nightmareWindow: 20.0f,
                     extraDuraLoss: 1.5f, normalEnergyDrain: 0f, nightmareEnergyDrain: 0f,
-                    interval: 5.0f, weapon: "Harpoon",
+                    interval: 4.2f, weapon: "Harpoon",
                     behavior: CameraStallBehavior.OrvilleProbabilisticAndReversal
                 );
             }
@@ -181,12 +183,12 @@ namespace Tylerland.Animatronics
                     normalStages: 5, nightmareStages: 5, retreatStage: 0,
                     normalWindow: 12.0f, nightmareWindow: 12.0f,
                     extraDuraLoss: 1.5f, normalEnergyDrain: 0f, nightmareEnergyDrain: 0f,
-                    interval: 5.2f, weapon: "Electric Gun",
+                    interval: 4.2f, weapon: "Electric Gun",
                     behavior: CameraStallBehavior.ErleScannerAndGoodBadCop
                 );
             }
 
-            // 4. Sandy the Snake (Rear Door 3 / CAM 04) - Active Night 1+, 5 stages, 20s Normal / 8s Nightmare, Spiked Mace
+            // 4. Sandy the Snake (Rear Door 3 / CAM 04) - Active Night 1+, 4 Normal / 5 Nightmare stages, 15s Normal / 8s Nightmare, Spiked Mace
             if (_snakeConfig == null)
             {
                 _snakeConfig = ScriptableObject.CreateInstance<AnimatronicConfig>();
@@ -195,10 +197,10 @@ namespace Tylerland.Animatronics
                     id: "sandy", displayName: "Sandy the Snake", role: "Maintenance / repair mascot",
                     color: new Color(0.32f, 0.82f, 0.35f),
                     targetDoor: 3, activeFromNight: 1, passiveBeforeActive: false,
-                    normalStages: 5, nightmareStages: 5, retreatStage: 0,
-                    normalWindow: 20.0f, nightmareWindow: 8.0f,
+                    normalStages: 4, nightmareStages: 5, retreatStage: 0,
+                    normalWindow: 15.0f, nightmareWindow: 8.0f,
                     extraDuraLoss: 1.5f, normalEnergyDrain: 0f, nightmareEnergyDrain: 0f,
-                    interval: 4.8f, weapon: "Spiked Mace",
+                    interval: 4.0f, weapon: "Spiked Mace",
                     behavior: CameraStallBehavior.SandyNightmareDecoys
                 );
             }
@@ -349,14 +351,14 @@ namespace Tylerland.Animatronics
             if (nightCfg != null && nightCfg.snakeAILevel > 0)
                 sandyAI = nightCfg.snakeAILevel;
             else
-                sandyAI = (nightNumber == 1) ? 5 : (nightNumber == 2 ? 6 : (nightNumber == 3 ? 7 : (nightNumber == 4 ? 8 : (nightNumber == 5 ? 10 : 11))));
+                sandyAI = (nightNumber == 1) ? 5 : (nightNumber == 2 ? 5 : (nightNumber == 3 ? 6 : (nightNumber == 4 ? 7 : (nightNumber == 5 ? 9 : 11))));
 
             if (nightNumber >= 2)
             {
                 if (nightCfg != null && nightCfg.sharkAILevel > 0)
                     orvilleAI = nightCfg.sharkAILevel;
                 else
-                    orvilleAI = (nightNumber <= 3) ? 3 : (nightNumber == 4 ? 4 : (nightNumber == 5 ? 6 : 8));
+                    orvilleAI = (nightNumber <= 3) ? 6 : (nightNumber == 4 ? 7 : (nightNumber == 5 ? 9 : 10));
             }
 
             if (nightNumber >= 3)
@@ -364,7 +366,7 @@ namespace Tylerland.Animatronics
                 if (nightCfg != null && nightCfg.eagleAILevel > 0)
                     erleAI = nightCfg.eagleAILevel;
                 else
-                    erleAI = (nightNumber == 3) ? 3 : (nightNumber == 4 ? 4 : (nightNumber == 5 ? 6 : 8));
+                    erleAI = (nightNumber == 3) ? 7 : (nightNumber == 4 ? 7 : (nightNumber == 5 ? 9 : 10));
             }
 
             if (nightNumber >= 4)
@@ -372,7 +374,7 @@ namespace Tylerland.Animatronics
                 if (nightCfg != null && nightCfg.tylerAILevel > 0)
                     tylerAI = nightCfg.tylerAILevel;
                 else
-                    tylerAI = (nightNumber == 4) ? 4 : (nightNumber == 5 ? 6 : 8);
+                    tylerAI = (nightNumber == 4) ? 7 : (nightNumber == 5 ? 9 : 10);
             }
 
             // GDD §8: Night 6 (Vessel) & Night 7 (True Vessel) are dedicated boss encounters where the 4 standard units do not run separately

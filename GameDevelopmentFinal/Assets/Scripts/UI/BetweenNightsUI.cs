@@ -65,6 +65,10 @@ namespace Tylerland.UI
         private RectTransform _maraSignRect;
         private RectTransform _tipsJarRect;
         private RectTransform _soulKeeperRect;
+        private RectTransform _deathSkullRect;
+        private RectTransform _winBannerRect;
+        private RectTransform _winCheckRect;
+        private string _lastKillerId = "";
         private float _tipsJarBounceTimer;
         private int _tipsGivenCount;
 
@@ -90,8 +94,9 @@ namespace Tylerland.UI
         private int _selectedSoulShopTab = 0;
         private readonly HashSet<string> _purchasedOfferIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
-        // Active character minigame night index (1=Sandy, 2=Orville, 3=Erle, 4=Tyler)
+        // Active character minigame night index (1=Sandy, 2=Orville, 3=Erle, 4=Tyler) & 2-page newspaper flip state
         private int _minigameNight = 1;
+        private int _newspaperPageIndex = 0; // 0 = Front Broadsheet (click to flip), 1 = Reverse Confidential (Continue button unlocked)
 
         private void Awake()
         {
@@ -133,22 +138,61 @@ namespace Tylerland.UI
                     _soulKeeperRect.localScale = new Vector3(1f, breath, 1f);
                 }
             }
+            else if (_subView == HubSubView.GameOver)
+            {
+                if (_deathSkullRect != null)
+                {
+                    float t = Time.unscaledTime;
+                    float pulse = 1f + Mathf.Sin(t * 2.2f) * 0.025f;
+                    _deathSkullRect.localScale = new Vector3(pulse, pulse, 1f);
+                    _deathSkullRect.anchoredPosition = new Vector2(0f, Mathf.Sin(t * 1.4f) * 8f);
+                }
+            }
+            else if (_subView == HubSubView.Victory)
+            {
+                float t = Time.unscaledTime;
+                if (_winBannerRect != null)
+                {
+                    float bob = Mathf.Sin(t * 2.0f) * 5f;
+                    _winBannerRect.anchoredPosition = new Vector2(0f, bob);
+                    _winBannerRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 1.2f) * 1.4f);
+                }
+                if (_winCheckRect != null)
+                {
+                    float breath = 1f + Mathf.Sin(t * 1.5f) * 0.008f;
+                    _winCheckRect.localScale = new Vector3(breath, breath, 1f);
+                }
+            }
         }
 
         private void OnEnable()
         {
             GameEvents.OnGameStateChanged += HandleGameStateChanged;
+            GameEvents.OnNightStarted += HandleNightStartedResetCache;
             GameEvents.OnSalaryCalculated += HandleSalaryCalculated;
             GameEvents.OnMoneyChanged += HandleCurrencyChanged;
             GameEvents.OnSoulCoinsChanged += HandleCurrencyChanged;
+            GameEvents.OnPlayerDied += HandlePlayerDied;
         }
 
         private void OnDisable()
         {
             GameEvents.OnGameStateChanged -= HandleGameStateChanged;
+            GameEvents.OnNightStarted -= HandleNightStartedResetCache;
             GameEvents.OnSalaryCalculated -= HandleSalaryCalculated;
             GameEvents.OnMoneyChanged -= HandleCurrencyChanged;
             GameEvents.OnSoulCoinsChanged -= HandleCurrencyChanged;
+            GameEvents.OnPlayerDied -= HandlePlayerDied;
+        }
+
+        private void HandleNightStartedResetCache(int night)
+        {
+            _lastSalary = null;
+        }
+
+        private void HandlePlayerDied(string killedBy)
+        {
+            _lastKillerId = killedBy ?? "";
         }
 
         private void Start()
@@ -160,6 +204,21 @@ namespace Tylerland.UI
         }
 
         private void HandleSalaryCalculated(SalaryBreakdown sb) => _lastSalary = sb;
+
+        private SalaryBreakdown ResolveSalaryForNight(int completedNight)
+        {
+            if (_lastSalary.HasValue && _lastSalary.Value.nightNumber == completedNight)
+            {
+                return _lastSalary.Value;
+            }
+            if (RunManager.HasInstance && RunManager.Instance.LastSalaryBreakdown.HasValue &&
+                RunManager.Instance.LastSalaryBreakdown.Value.nightNumber == completedNight)
+            {
+                return RunManager.Instance.LastSalaryBreakdown.Value;
+            }
+            int fallbackBase = 100 + (completedNight - 1) * 50;
+            return new SalaryBreakdown(completedNight, fallbackBase, 0, 0, fallbackBase);
+        }
 
         private void HandleCurrencyChanged(int newTotal, int delta)
         {
@@ -350,6 +409,9 @@ namespace Tylerland.UI
             _maraSignRect = null;
             _tipsJarRect = null;
             _soulKeeperRect = null;
+            _deathSkullRect = null;
+            _winBannerRect = null;
+            _winCheckRect = null;
         }
 
         private void SetUseCustomArtLayer(bool useCustomArt)
@@ -455,11 +517,20 @@ namespace Tylerland.UI
                     break;
 
                 case HubSubView.NewspaperClipping:
-                    _headerTitle.text = "📰 TYLERLAND HERALD — ARCHIVE CLIPPING";
-                    _headerSub.text = "Codex entry recorded permanently. Weapon unlocked for all runs (1 use per run).";
-                    _primaryFooterBtn.gameObject.SetActive(true);
-                    _primaryFooterBtnText.text = "✦ CONTINUE TO SOUL SHOP";
-                    BuildNewspaperView(_minigameNight);
+                    _newspaperPageIndex = 0;
+                    if (_artConfig != null && _artConfig.HasNewspaperArt)
+                    {
+                        SetUseCustomArtLayer(true);
+                        BuildCustomNewspaperView(_minigameNight, _newspaperPageIndex);
+                    }
+                    else
+                    {
+                        _headerTitle.text = "📰 ARCHIVE CLIPPING";
+                        _headerSub.text = "Codex entry recorded permanently. Weapon unlocked for all runs (1 use per run).";
+                        _primaryFooterBtn.gameObject.SetActive(true);
+                        _primaryFooterBtnText.text = "✦ CONTINUE TO SOUL SHOP";
+                        BuildNewspaperView(_minigameNight);
+                    }
                     break;
 
                 case HubSubView.SoulShop:
@@ -492,29 +563,55 @@ namespace Tylerland.UI
                     break;
 
                 case HubSubView.Codex:
-                    _headerTitle.text = "📖 TYLERLAND CODEX";
-                    _headerSub.text = "Permanent narrative records unlocked automatically through story progression.";
-                    _secondaryFooterBtn.gameObject.SetActive(true);
-                    _secondaryFooterBtnText.text = "← BACK";
-                    BuildCodexView();
+                    if (_artConfig != null && _artConfig.HasMainMenuArt)
+                    {
+                        SetUseCustomArtLayer(true);
+                        BuildCustomCodexView();
+                    }
+                    else
+                    {
+                        _headerTitle.text = "📖 TYLERLAND CODEX";
+                        _headerSub.text = "Permanent narrative records unlocked automatically through story progression.";
+                        _secondaryFooterBtn.gameObject.SetActive(true);
+                        _secondaryFooterBtnText.text = "← BACK";
+                        BuildCodexView();
+                    }
                     break;
 
                 case HubSubView.Victory:
+                    // Run completed (Normal Night 5 Ending or True Night 7 Ending) -> clear saved active run so Continue resets cleanly
+                    RunManager.ClearSavedActiveRun();
                     _returnFromCodex = HubSubView.Victory;
                     bool isTrueEnding = RunManager.HasInstance && RunManager.Instance.State.trueEndingCompleted;
-                    _headerTitle.text = isTrueEnding ? "🏆 TRUE ENDING — TRUE VESSEL DEFEATED" : "★ NORMAL ENDING — 5 NIGHTS SURVIVED";
-                    _headerSub.text = isTrueEnding
-                        ? "Four critical hits landed before 6:00 AM. Percival Summers rests."
-                        : "To unlock CREATE, Night 6 Vessel & Night 7 True Vessel: hit all 4 animatronics with their weapons and face all 4 Nightmares in one run.";
-                    _secondaryFooterBtn.gameObject.SetActive(true);
-                    _secondaryFooterBtnText.text = "📖 VIEW CODEX";
-                    BuildVictoryView(isTrueEnding);
+                    if (_artConfig != null && _artConfig.HasWinScreenArt)
+                    {
+                        SetUseCustomArtLayer(true);
+                        BuildCustomVictoryView(isTrueEnding);
+                    }
+                    else
+                    {
+                        _headerTitle.text = isTrueEnding ? "🏆 TRUE ENDING — TRUE VESSEL DEFEATED" : "★ NORMAL ENDING — 5 NIGHTS SURVIVED";
+                        _headerSub.text = isTrueEnding
+                            ? "Four critical hits landed before 6:00 AM. Percival Summers rests."
+                            : "To unlock CREATE, Night 6 Vessel & Night 7 True Vessel: hit all 4 animatronics with their weapons and face all 4 Nightmares in one run.";
+                        _secondaryFooterBtn.gameObject.SetActive(true);
+                        _secondaryFooterBtnText.text = "📖 VIEW CODEX";
+                        BuildVictoryView(isTrueEnding);
+                    }
                     break;
 
                 case HubSubView.GameOver:
-                    _headerTitle.text = "☠ SHIFT TERMINATED — RUN RESET";
-                    _headerSub.text = "Death returns you to Night 1. Permanent weapon unlocks, Soul Coins, Soul Shop purchases, and Codex remain.";
-                    BuildGameOverView();
+                    if (_artConfig != null && _artConfig.HasDeathScreenArt)
+                    {
+                        SetUseCustomArtLayer(true);
+                        BuildCustomGameOverView();
+                    }
+                    else
+                    {
+                        _headerTitle.text = "☠ SHIFT TERMINATED — RUN RESET";
+                        _headerSub.text = "Death returns you to Night 1. Permanent weapon unlocks, Soul Coins, Soul Shop purchases, and Codex remain.";
+                        BuildGameOverView();
+                    }
                     break;
             }
 
@@ -530,6 +627,10 @@ namespace Tylerland.UI
 
         private void OnPrimaryFooterClicked()
         {
+            if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsTransitioning)
+            {
+                return;
+            }
             if (_subView == HubSubView.NewspaperClipping)
             {
                 OpenSubView(HubSubView.SoulShop);
@@ -571,10 +672,13 @@ namespace Tylerland.UI
             payVlg.padding = new RectOffset(20, 20, 12, 12);
             payVlg.spacing = 6f;
 
-            var sb = _lastSalary ?? new SalaryBreakdown(completedNight, 100 + (completedNight - 1) * 50, 0, 0, 100 + (completedNight - 1) * 50);
+            var sb = ResolveSalaryForNight(completedNight);
+            string dedLabel = (sb.repairDeductions > 0 && !string.IsNullOrEmpty(sb.damagedSummary))
+                ? $"Animatronic Repair Deduction ({sb.damagedSummary})"
+                : "Animatronic Repair Deduction";
             TylerlandUIKit.CreateText(payCard, $"NIGHT {completedNight} SALARY BREAKDOWN", 19, TylerlandUIKit.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
             TylerlandUIKit.CreateText(payCard,
-                $"Base Salary: <color=#4ade80>+${sb.baseSalary}</color>   |   Clean Bonus: <color=#4ade80>+${sb.cleanNightBonus}</color>   |   Animatronic Repair Deduction: <color=#f87171>-${sb.repairDeductions}</color>\n" +
+                $"Base Salary: <color=#4ade80>+${sb.baseSalary}</color>   |   Clean Bonus: <color=#4ade80>+${sb.cleanNightBonus}</color>   |   {dedLabel}: <color=#f87171>-${sb.repairDeductions}</color>\n" +
                 $"<b>Net Shift Pay: <color=#38bdf8>+${sb.totalSalary}</color></b>",
                 16, TylerlandUIKit.TextPrimary, TextAnchor.UpperLeft);
 
@@ -1011,10 +1115,10 @@ namespace Tylerland.UI
             topBtnHlg.spacing = 12f;
             topBtnHlg.childAlignment = TextAnchor.MiddleRight;
             topBtnHlg.childForceExpandWidth = true;
-            topBtns.AddComponent<LayoutElement>().preferredHeight = 44f;
+            topBtns.AddComponent<LayoutElement>().preferredHeight = 56f;
 
-            TylerlandUIKit.CreateButton(topBtns.transform, "📖 CODEX", new Color(0.26f, 0.19f, 0.16f, 0.95f), () => OpenSubView(HubSubView.Codex), 42f, 17);
-            TylerlandUIKit.CreateButton(topBtns.transform, $"⏭ SKIP → NIGHT {completedNight + 1}", new Color(0.22f, 0.28f, 0.22f, 0.95f), OnPrimaryFooterClicked, 42f, 17);
+            CreateNightSummaryPlaqueButton(topBtns.transform, "CodexBtn", "📖 CODEX", _artConfig.nightEndButtonBrown, null, () => OpenSubView(HubSubView.Codex), 54f, 18);
+            CreateNightSummaryPlaqueButton(topBtns.transform, "SkipNightBtn", $"⏭ SKIP → NIGHT {completedNight + 1}", _artConfig.nightEndButtonGreen, null, OnPrimaryFooterClicked, 54f, 18);
 
             // 3. Top-Left Pinned Paycheck Paper (Nightendpaper1)
             var payImg = CreateArtImage(_customArtLayer, "PaycheckPaper", _artConfig.nightEndPaycheckPaper, new Vector2(0.040f, 0.510f), new Vector2(0.484f, 0.742f), false, false);
@@ -1024,11 +1128,14 @@ namespace Tylerland.UI
             payVlg.childForceExpandWidth = true;
             payVlg.childForceExpandHeight = false;
 
-            var sb = _lastSalary ?? new SalaryBreakdown(completedNight, 100 + (completedNight - 1) * 50, 0, 0, 100 + (completedNight - 1) * 50);
+            var sb = ResolveSalaryForNight(completedNight);
+            string dedTag = (sb.repairDeductions > 0 && !string.IsNullOrEmpty(sb.damagedSummary))
+                ? $" ({sb.damagedSummary})"
+                : "";
             CreateShadowedText(payImg.transform, $"NIGHT {completedNight} PAYCHECK", 23, new Color(1f, 0.93f, 0.62f), TextAnchor.MiddleLeft, FontStyle.Bold);
             CreateShadowedText(payImg.transform,
                 $"Base Salary: <color=#86efac><b>+${sb.baseSalary}</b></color>   |   Clean Bonus: <color=#86efac><b>+${sb.cleanNightBonus}</b></color>\n" +
-                $"Repair Deductions: <color=#fca5a5><b>-${sb.repairDeductions}</b></color>\n" +
+                $"Repair Deductions{dedTag}: <color=#fca5a5><b>-${sb.repairDeductions}</b></color>\n" +
                 $"<b>NET EARNED: <color=#7dd3fc>+${sb.totalSalary}</color></b>",
                 18, new Color(0.98f, 0.96f, 0.92f), TextAnchor.UpperLeft);
 
@@ -1044,15 +1151,18 @@ namespace Tylerland.UI
             CreateShadowedText(threatImg.transform, BuildNightmareForecastString(completedNight + 1), 16, new Color(1f, 0.96f, 0.93f), TextAnchor.UpperLeft);
 
             // 5. Bottom-Left Parchment Paper — Route A: Mara's Shop (Normal Market)
+            Sprite routeDefaultSpr = _artConfig.nightEndButtonBrown != null ? _artConfig.nightEndButtonBrown : _artConfig.shopButtonLavender;
+            Sprite routeHoverSpr = _artConfig.nightEndButtonGreen != null ? _artConfig.nightEndButtonGreen : _artConfig.shopButtonTan;
+
             BuildCustomClipboardRouteCard(
                 new Vector2(0.008f, 0.025f),
                 new Vector2(0.515f, 0.545f),
                 "EXCLUSIVE ROUTE A — SALARY ($)",
                 "MARA'S SHOP (NORMAL MARKET)",
                 $"Browse 20 random temporary upgrades per night across 4 animatronic tabs (5 each for Sandy, Orville, Erle, Tyler from the 80-item RNG cycle).\n\n<b>Leaving Mara's Shop starts Night {completedNight + 1} directly.</b>",
-                "ENTER\nMARA'S SHOP",
-                _artConfig.shopButtonLavender,
-                _artConfig.shopButtonTan,
+                "ENTER MARA'S SHOP",
+                routeDefaultSpr,
+                routeHoverSpr,
                 () => OpenSubView(HubSubView.NormalMarket));
 
             // 6. Bottom-Right Parchment Paper — Route B: Character Minigame + Soul Shop
@@ -1069,10 +1179,46 @@ namespace Tylerland.UI
                 alreadyUnlocked ? "EXCLUSIVE ROUTE B — SOUL SHOP (✦)" : $"EXCLUSIVE ROUTE B — UNLOCKS {weaponName.ToUpper()}",
                 $"{charName.ToUpper()} MINIGAME + SOUL SHOP",
                 routeBDesc,
-                alreadyUnlocked ? "MINIGAME /\nSOUL SHOP" : $"PLAY {charName.ToUpper()}\nMINIGAME",
-                _artConfig.shopButtonLavender,
-                _artConfig.shopButtonTan,
+                alreadyUnlocked ? "MINIGAME / SOUL SHOP" : $"PLAY {charName.ToUpper()} MINIGAME",
+                routeDefaultSpr,
+                routeHoverSpr,
                 () => StartCharacterMinigame(completedNight));
+        }
+
+        private Button CreateNightSummaryPlaqueButton(
+            Transform parent,
+            string name,
+            string label,
+            Sprite defaultSprite,
+            Sprite hoverSprite,
+            UnityEngine.Events.UnityAction onClick,
+            float height,
+            int fontSize)
+        {
+            if (defaultSprite == null)
+            {
+                return TylerlandUIKit.CreateButton(parent, label, new Color(0.24f, 0.20f, 0.17f, 0.95f), onClick, height, fontSize);
+            }
+
+            var btn = CreateSpriteCardButton(parent, name, defaultSprite, hoverSprite, onClick, true, preserveAspect: false);
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.22f, 1.20f, 1.16f, 1f);
+            colors.pressedColor = new Color(0.80f, 0.78f, 0.75f, 1f);
+            colors.selectedColor = Color.white;
+            btn.colors = colors;
+
+            var le = btn.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = height;
+            le.minHeight = height;
+
+            var txt = CreateShadowedText(btn.transform, label, fontSize, new Color(0.98f, 0.96f, 0.91f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            var trt = txt.rectTransform;
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(14f, 8f);
+            trt.offsetMax = new Vector2(-14f, -6f);
+            return btn;
         }
 
         private void BuildCustomClipboardRouteCard(
@@ -1112,25 +1258,25 @@ namespace Tylerland.UI
             var d = CreateShadowedText(safe.transform, description, 15, new Color(0.98f, 0.96f, 0.90f), TextAnchor.UpperCenter);
             d.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
 
-            // Centered wrapper so the 402x203 button sprite keeps its exact 2:1 aspect ratio without stretching
+            // Centered wrapper sized cleanly for buttons2.png's wide 470x134 (3.5:1) plaque aspect ratio
             var btnRow = new GameObject("RouteBtnCenterRow", typeof(RectTransform));
             btnRow.transform.SetParent(safe.transform, false);
             var btnHlg = btnRow.AddComponent<HorizontalLayoutGroup>();
             btnHlg.childAlignment = TextAnchor.MiddleCenter;
             btnHlg.childForceExpandWidth = false;
             btnHlg.childForceExpandHeight = false;
-            btnRow.AddComponent<LayoutElement>().preferredHeight = 96f;
+            btnRow.AddComponent<LayoutElement>().preferredHeight = 84f;
 
             var btn = CreateSpriteCardButton(btnRow.transform, "RouteActionBtn", btnDefaultSprite, btnHoverSprite, onClick, true, preserveAspect: true);
             var btnLe = btn.gameObject.AddComponent<LayoutElement>();
-            btnLe.preferredWidth = 190f;
-            btnLe.preferredHeight = 96f;
-            var btnTxt = CreateShadowedText(btn.transform, buttonText, 18, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            btnLe.preferredWidth = 294f;
+            btnLe.preferredHeight = 84f;
+            var btnTxt = CreateShadowedText(btn.transform, buttonText, 19, new Color(0.98f, 0.96f, 0.91f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
             var btnTxtRt = btnTxt.rectTransform;
             btnTxtRt.anchorMin = Vector2.zero;
             btnTxtRt.anchorMax = Vector2.one;
-            btnTxtRt.offsetMin = new Vector2(14f, 8f);
-            btnTxtRt.offsetMax = new Vector2(-14f, -8f);
+            btnTxtRt.offsetMin = new Vector2(18f, 10f);
+            btnTxtRt.offsetMax = new Vector2(-18f, -8f);
         }
 
         private static readonly Rect SoulButtonCropUv = new Rect(90f / 640f, 98f / 384f, 460f / 640f, 205f / 384f);
@@ -1723,16 +1869,14 @@ namespace Tylerland.UI
 
         private void BuildCharacterMinigameView()
         {
-            string weapon = GetWeaponForNightMinigame(_minigameNight);
-            bool alreadyUnlocked = MetaProgressionManager.HasInstance && MetaProgressionManager.Instance.HasUnlockedSoulItem(weapon);
             RetroMinigameType type = (RetroMinigameType)Mathf.Clamp(_minigameNight, 1, 4);
 
             RetroMinigamePlayer.Mount(
                 _customArtLayer,
                 type,
-                allowSkip: alreadyUnlocked,
+                allowSkip: false,
                 onComplete: () => CompleteCharacterMinigame(_minigameNight),
-                onSkipReplay: () => OpenSubView(HubSubView.SoulShop));
+                onSkipReplay: null);
         }
 
         private void CompleteCharacterMinigame(int night)
@@ -1756,6 +1900,499 @@ namespace Tylerland.UI
             }
 
             OpenSubView(HubSubView.NewspaperClipping);
+        }
+
+        private readonly struct NewspaperIssueData
+        {
+            public readonly string PaperName;
+            public readonly string DateLine;
+            public readonly string IssueTag;
+            public readonly string Headline;
+            public readonly string Subheadline;
+            public readonly string BodyText;
+            public readonly string PullQuote;
+            public readonly string PhotoCaption;
+            public readonly int PhotoDioramaIndex; // 0=Erle, 1=Tyler, 2=Orville, 3=Sandy
+            public readonly string ReverseHeader;
+            public readonly string ReverseUnitTag;
+            public readonly string ReverseBodyText;
+            public readonly string ReverseEmphasisLine;
+
+            public NewspaperIssueData(
+                string paperName, string dateLine, string issueTag, string headline, string subheadline,
+                string bodyText, string pullQuote, string photoCaption, int photoDioramaIndex,
+                string reverseHeader, string reverseUnitTag, string reverseBodyText, string reverseEmphasisLine)
+            {
+                PaperName = paperName;
+                DateLine = dateLine;
+                IssueTag = issueTag;
+                Headline = headline;
+                Subheadline = subheadline;
+                BodyText = bodyText;
+                PullQuote = pullQuote;
+                PhotoCaption = photoCaption;
+                PhotoDioramaIndex = photoDioramaIndex;
+                ReverseHeader = reverseHeader;
+                ReverseUnitTag = reverseUnitTag;
+                ReverseBodyText = reverseBodyText;
+                ReverseEmphasisLine = reverseEmphasisLine;
+            }
+        }
+
+        private static NewspaperIssueData GetNewspaperIssueData(int night)
+        {
+            switch (Mathf.Clamp(night, 1, 4))
+            {
+                case 1: // Sandy the Snake (exact official two-page clipping)
+                    return new NewspaperIssueData(
+                        paperName: "DALLAS COUNTY GAZETTE",
+                        dateLine: "May 12, 1988",
+                        issueTag: "VOL. XLII — NO. 133",
+                        headline: "MAINTENANCE ACCIDENT AT REOPENED TYLERLAND",
+                        subheadline: "Employee seriously injured by restaurant's maintenance mascot.",
+                        bodyText:
+                            "Only months after its reopening, Tylerland: Animal Kingdom has reported a serious incident involving Sandy the Snake, its popular maintenance animatronic.\n\n" +
+                            "Witnesses claim that Sandy repeatedly identified an employee's arm as a damaged mechanical component before attempting to repair it.\n\n" +
+                            "Grail Robotics has described the incident as an isolated programming malfunction and assured the public that the restaurant remains safe.\n\n" +
+                            "“She wasn't attacking him. She thought she was fixing him,” an employee stated.\n\n" +
+                            "The injured worker remains hospitalized.",
+                        pullQuote: "“She wasn't attacking him.\nShe thought she was fixing him.”",
+                        photoCaption: "UNIT S-01 (“SANDY”) — MAINTENANCE BAY",
+                        photoDioramaIndex: 3,
+                        reverseHeader: "REVERSE SIDE — CONFIDENTIAL",
+                        reverseUnitTag: "GRAIL ROBOTICS — UNIT S-01",
+                        reverseBodyText:
+                            "Following severe structural damage, Sandy may leave deceptive copies of herself visible on surveillance cameras.\n\n" +
+                            "Do not trust every image.\n\n" +
+                            "The mask is no longer effective.\n\n" +
+                            "Three separate bursts of bright light appear to interrupt her behavior.",
+                        reverseEmphasisLine: "One flash is not enough.");
+
+                case 2: // Orville the Orca (exact official two-page clipping)
+                    return new NewspaperIssueData(
+                        paperName: "DALLAS COUNTY GAZETTE",
+                        dateLine: "August 3, 1988",
+                        issueTag: "VOL. XLII — NO. 216",
+                        headline: "MEDICAL MASCOT UNDER INVESTIGATION",
+                        subheadline: "Parents demand answers following disturbing incident at Tylerland.",
+                        bodyText:
+                            "Several children were injured following a malfunction involving Orville the Orca, Tylerland's automated first-aid mascot.\n\n" +
+                            "According to witnesses, the animatronic continued its medical procedures despite repeated attempts by employees to interrupt the treatment.\n\n" +
+                            "Grail Robotics has temporarily suspended Orville's medical services pending an internal investigation.\n\n" +
+                            "“He kept telling them everything would be all right. He never stopped smiling,” one witness reported.\n\n" +
+                            "Management declined to comment further.",
+                        pullQuote: "“He kept telling them everything would be all right.\nHe never stopped smiling.”",
+                        photoCaption: "UNIT O-02 (“ORVILLE”) — MEDICAL BAY",
+                        photoDioramaIndex: 2,
+                        reverseHeader: "REVERSE SIDE — CONFIDENTIAL",
+                        reverseUnitTag: "GRAIL ROBOTICS — UNIT O-02",
+                        reverseBodyText:
+                            "Orville's damaged medical sensors display unusual reactions to surveillance.\n\n" +
+                            "Watching him for too long accelerates his movement. Leaving him unobserved for extended periods is equally dangerous.\n\n" +
+                            "Direct flashlight exposure provokes an immediate hostile response.\n\n" +
+                            "Concealing the face with a mask appears to interrupt patient recognition.",
+                        reverseEmphasisLine: "Do not let the doctor identify you.");
+
+                case 3: // Erle the Eagle (exact official two-page clipping)
+                    return new NewspaperIssueData(
+                        paperName: "DALLAS COUNTY GAZETTE",
+                        dateLine: "February 17, 1989",
+                        issueTag: "VOL. XLIII — NO. 48",
+                        headline: "TYLERLAND SHERIFF LINKED TO FATAL INCIDENT",
+                        subheadline: "Authorities investigate malfunction of automated security mascot.",
+                        bodyText:
+                            "A fatal incident involving Sheriff Erle, Tylerland's law enforcement-themed animatronic, has raised further concerns regarding the restaurant's safety.\n\n" +
+                            "Investigators believe that the animatronic incorrectly identified an individual as a criminal during a routine patrol.\n\n" +
+                            "The victim was later discovered near the patrol vehicle.\n\n" +
+                            "Employees reported that Erle repeatedly announced that a criminal had been apprehended, even after the incident had ended.\n\n" +
+                            "Grail Robotics has denied that the unit was programmed to use lethal force.\n\n" +
+                            "Authorities have launched a formal investigation.",
+                        pullQuote: "“Erle repeatedly announced that a criminal had been apprehended.”",
+                        photoCaption: "UNIT E-03 (“SHERIFF ERLE”) — PATROL UNIT",
+                        photoDioramaIndex: 0,
+                        reverseHeader: "REVERSE SIDE — CONFIDENTIAL",
+                        reverseUnitTag: "GRAIL ROBOTICS — UNIT E-03",
+                        reverseBodyText:
+                            "Following severe damage, Erle appears to alternate between two behavioral routines.\n\n" +
+                            "GOOD COP — Allow facial identification using a flashlight.\n\n" +
+                            "BAD COP — Conceal your identity using the mask.\n\n" +
+                            "The active routine can be identified through his voice.\n\n" +
+                            "Listen carefully before responding.",
+                        reverseEmphasisLine: "Not every sheriff wants to see your face.");
+
+                default: // Tyler the Lion (exact official two-page clipping)
+                    return new NewspaperIssueData(
+                        paperName: "DALLAS COUNTY GAZETTE",
+                        dateLine: "June 21, 1990",
+                        issueTag: "VOL. XLIV — NO. 172",
+                        headline: "THE END OF AN ANIMAL KINGDOM",
+                        subheadline: "Fatal stage incident forces Tylerland to close indefinitely.",
+                        bodyText:
+                            "Tylerland: Animal Kingdom has announced its indefinite closure following a fatal incident involving its flagship animatronic, Tyler the Lion.\n\n" +
+                            "The incident occurred near the restaurant's main stage, bringing an end to the troubled reopening of what was once one of Dallas's most celebrated family restaurants.\n\n" +
+                            "Tyler, originally designed by the late Percival Summers, had remained the company's most recognizable character since its opening in 1978.\n\n" +
+                            "Following years of safety concerns and increasingly serious incidents, authorities have ordered the suspension of all restaurant operations.\n\n" +
+                            "Grail Robotics co-founder Elliot Mercer declined to discuss the future of the establishment.\n\n" +
+                            "For now, the kingdom has fallen silent.",
+                        pullQuote: "“For now, the kingdom has fallen silent.”",
+                        photoCaption: "UNIT T-04 (“TYLER THE LION”) — MAIN STAGE",
+                        photoDioramaIndex: 1,
+                        reverseHeader: "REVERSE SIDE — CONFIDENTIAL",
+                        reverseUnitTag: "GRAIL ROBOTICS — UNIT T-04",
+                        reverseBodyText:
+                            "Tyler no longer follows his original performance routine. Instead, he issues verbal commands.\n\n" +
+                            "“LOOK AT ME.” — Use the flashlight.\n" +
+                            "“HIDE YOUR FACE.” — Equip the mask.\n" +
+                            "“DON'T MOVE.” — Remain completely still.\n\n" +
+                            "Tyler may issue two consecutive commands. Both must be followed in the correct order.\n" +
+                            "Do not interrupt his performance.",
+                        reverseEmphasisLine: "LONG LIVE THE KING.");
+            }
+        }
+
+        private void FlipNewspaperToPage(int night, int targetPage)
+        {
+            _newspaperPageIndex = Mathf.Clamp(targetPage, 0, 1);
+            ProceduralAudioFactory.PlayOneShotSfx(ProceduralAudioFactory.GetMaskToggleClip(false), 0.72f);
+
+            // Rebuild strictly the custom art layer for the new page
+            if (_customArtLayer != null)
+            {
+                for (int i = _customArtLayer.childCount - 1; i >= 0; i--)
+                {
+                    Destroy(_customArtLayer.GetChild(i).gameObject);
+                }
+            }
+            BuildCustomNewspaperView(night, _newspaperPageIndex);
+        }
+
+        private void BuildCustomNewspaperView(int night, int pageIndex)
+        {
+            NewspaperIssueData issue = GetNewspaperIssueData(night);
+            string weapon = GetWeaponForNightMinigame(night);
+
+            // 1. Fullscreen crumpled vintage newsprint backdrop (Assets/Sprites/Newspaper.png)
+            var bgRt = CreateAnchoredSprite(_customArtLayer, "NewspaperBg", _artConfig.newspaperBackground, Vector2.zero, Vector2.one, preserveAspect: false);
+            if (pageIndex == 1)
+            {
+                // Flip texture horizontally on Page 2 so it genuinely looks like turning the exact sheet over!
+                bgRt.localScale = new Vector3(-1f, 1f, 1f);
+                bgRt.GetComponent<Image>().color = new Color(0.84f, 0.80f, 0.74f, 1f);
+            }
+
+            // Warm 1988 newsprint paper wash so dark charcoal ink reads cleanly over the creases
+            Color washCol = pageIndex == 0
+                ? new Color(0.86f, 0.80f, 0.69f, 0.34f)
+                : new Color(0.80f, 0.75f, 0.66f, 0.30f);
+            var wash = TylerlandUIKit.CreatePanel(_customArtLayer, "NewspaperWash", washCol, true);
+            wash.GetComponent<Image>().raycastTarget = false;
+
+            Color inkDark = new Color(0.09f, 0.075f, 0.065f, 0.96f);
+            Color inkSub  = new Color(0.18f, 0.15f, 0.125f, 0.94f);
+            Color inkRule = new Color(0.11f, 0.09f, 0.075f, 0.88f);
+            Color stampRed = new Color(0.58f, 0.09f, 0.09f, 0.94f);
+
+            if (pageIndex == 0)
+            {
+                // =========================================================================
+                // PAGE 1 — CLASSIC FNAF 2 FRONT BROADSHEET (NO SKIP BUTTON; CLICK TO FLIP!)
+                // =========================================================================
+                var sheet = new GameObject("NewspaperFrontSheet", typeof(RectTransform));
+                sheet.transform.SetParent(_customArtLayer, false);
+                var sheetRt = sheet.GetComponent<RectTransform>();
+                sheetRt.anchorMin = new Vector2(0.075f, 0.085f);
+                sheetRt.anchorMax = new Vector2(0.925f, 0.945f);
+                sheetRt.offsetMin = Vector2.zero;
+                sheetRt.offsetMax = Vector2.zero;
+
+                var vlg = sheet.AddComponent<VerticalLayoutGroup>();
+                vlg.padding = new RectOffset(32, 32, 16, 12);
+                vlg.spacing = 10f;
+                vlg.childAlignment = TextAnchor.UpperCenter;
+                vlg.childForceExpandWidth = true;
+                vlg.childForceExpandHeight = false;
+
+                // Heavy top newspaper border rule
+                var topThick = TylerlandUIKit.CreatePanel(sheet.transform, "TopThickRule", inkRule, false);
+                topThick.gameObject.AddComponent<LayoutElement>().preferredHeight = 6f;
+
+                // Masthead ("DALLAS COUNTY GAZETTE")
+                var masthead = TylerlandUIKit.CreateText(sheet.transform, issue.PaperName, 54, inkDark, TextAnchor.MiddleCenter, FontStyle.Normal);
+                masthead.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
+
+                // Thin rule + Volume / Date / Price metadata strip
+                var metaRuleTop = TylerlandUIKit.CreatePanel(sheet.transform, "MetaRuleTop", inkRule, false);
+                metaRuleTop.gameObject.AddComponent<LayoutElement>().preferredHeight = 2f;
+
+                var metaRow = new GameObject("MetaRow", typeof(RectTransform));
+                metaRow.transform.SetParent(sheet.transform, false);
+                var metaHlg = metaRow.AddComponent<HorizontalLayoutGroup>();
+                metaHlg.childForceExpandWidth = true;
+                metaHlg.childForceExpandHeight = true;
+                metaRow.AddComponent<LayoutElement>().preferredHeight = 28f;
+
+                TylerlandUIKit.CreateText(metaRow.transform, issue.IssueTag, 18, inkSub, TextAnchor.MiddleLeft, FontStyle.Normal);
+                TylerlandUIKit.CreateText(metaRow.transform, issue.DateLine.ToUpper(), 20, inkDark, TextAnchor.MiddleCenter, FontStyle.Normal);
+                TylerlandUIKit.CreateText(metaRow.transform, "FINAL EDITION  •  25¢", 18, inkSub, TextAnchor.MiddleRight, FontStyle.Normal);
+
+                var metaRuleBot = TylerlandUIKit.CreatePanel(sheet.transform, "MetaRuleBot", inkRule, false);
+                metaRuleBot.gameObject.AddComponent<LayoutElement>().preferredHeight = 4f;
+
+                // Giant Main Broadsheet Headline + Italic Subheadline Deck
+                var headline = TylerlandUIKit.CreateText(sheet.transform, issue.Headline, 42, inkDark, TextAnchor.MiddleCenter, FontStyle.Normal);
+                headline.lineSpacing = 1.08f;
+                headline.gameObject.AddComponent<LayoutElement>().preferredHeight = 56f;
+
+                var subhead = TylerlandUIKit.CreateText(sheet.transform, issue.Subheadline, 23, inkSub, TextAnchor.MiddleCenter, FontStyle.Italic);
+                subhead.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
+
+                var headDivider = TylerlandUIKit.CreatePanel(sheet.transform, "HeadDivider", inkRule, false);
+                headDivider.gameObject.AddComponent<LayoutElement>().preferredHeight = 2f;
+
+                // FNAF 2 Two-Column Broadsheet Body: Left Photo + Pull Quote | Vertical Rule | Right Article Column
+                var cols = new GameObject("ArticleColumns", typeof(RectTransform));
+                cols.transform.SetParent(sheet.transform, false);
+                var colsHlg = cols.AddComponent<HorizontalLayoutGroup>();
+                colsHlg.spacing = 24f;
+                colsHlg.childForceExpandWidth = false;
+                colsHlg.childForceExpandHeight = true;
+                cols.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+                // LEFT COLUMN (Photo Box + Caption + Pull Quote)
+                var leftCol = new GameObject("LeftPhotoColumn", typeof(RectTransform));
+                leftCol.transform.SetParent(cols.transform, false);
+                var leftLe = leftCol.AddComponent<LayoutElement>();
+                leftLe.preferredWidth = 490f;
+                leftLe.flexibleHeight = 1f;
+                var leftVlg = leftCol.AddComponent<VerticalLayoutGroup>();
+                leftVlg.spacing = 10f;
+                leftVlg.childForceExpandWidth = true;
+                leftVlg.childForceExpandHeight = false;
+
+                // Centered exact-square transparent PNG close-up headshot (zero stretch + tight head zoom + zero gray box!)
+                var photoAlignWrap = new GameObject("PhotoAlignWrap", typeof(RectTransform));
+                photoAlignWrap.transform.SetParent(leftCol.transform, false);
+                var wrapLe = photoAlignWrap.AddComponent<LayoutElement>();
+                wrapLe.preferredHeight = 330f;
+                var wrapHlg = photoAlignWrap.AddComponent<HorizontalLayoutGroup>();
+                wrapHlg.childAlignment = TextAnchor.MiddleCenter;
+                wrapHlg.childForceExpandWidth = false;
+                wrapHlg.childForceExpandHeight = false;
+
+                var photoFrameGo = new GameObject("PhotoFrame", typeof(RectTransform), typeof(RectMask2D));
+                photoFrameGo.transform.SetParent(photoAlignWrap.transform, false);
+                var photoFrame = photoFrameGo.GetComponent<RectTransform>();
+                var frameLe = photoFrameGo.AddComponent<LayoutElement>();
+                frameLe.preferredWidth = 330f;
+                frameLe.preferredHeight = 330f;
+
+                // Crisp thin ink photo outline (4 edge lines — no opaque background fill!)
+                CreateInkBorderEdges(photoFrame, inkDark, 2.5f);
+
+                Sprite photoSpr = (_artConfig != null && _artConfig.dioramaDoorwayNormal != null
+                    && issue.PhotoDioramaIndex >= 0 && issue.PhotoDioramaIndex < _artConfig.dioramaDoorwayNormal.Length)
+                    ? _artConfig.dioramaDoorwayNormal[issue.PhotoDioramaIndex]
+                    : null;
+                if (photoSpr != null && photoSpr.texture != null)
+                {
+                    var headGo = new GameObject("HeadshotPhoto", typeof(RectTransform), typeof(RawImage));
+                    headGo.transform.SetParent(photoFrame, false);
+                    var headRt = headGo.GetComponent<RectTransform>();
+                    headRt.anchorMin = new Vector2(0.015f, 0.015f);
+                    headRt.anchorMax = new Vector2(0.985f, 0.985f);
+                    headRt.offsetMin = Vector2.zero;
+                    headRt.offsetMax = Vector2.zero;
+
+                    var raw = headGo.GetComponent<RawImage>();
+                    raw.texture = photoSpr.texture;
+                    raw.raycastTarget = false;
+
+                    // Mathematically exact 1:1 pixel-square UV crop centered tightly on the head & collar (zero stretch!)
+                    float texW = Mathf.Max(1f, photoSpr.texture.width);
+                    float texH = Mathf.Max(1f, photoSpr.texture.height);
+                    float cropPx;
+                    float topPx;
+                    switch (issue.PhotoDioramaIndex)
+                    {
+                        case 0: cropPx = 250f; topPx = 25f; break; // Erle head + sheriff hat
+                        case 1: cropPx = 285f; topPx = 8f;  break; // Tyler lion head + mane
+                        case 2: cropPx = 250f; topPx = 32f; break; // Orville head + collar
+                        default: cropPx = 240f; topPx = 94f; break; // Sandy head + repair cap (tight zoom!)
+                    }
+                    float uvW = cropPx / texW;
+                    float uvH = cropPx / texH;
+                    float uvX = 0.5f - uvW * 0.5f;
+                    float uvY = Mathf.Clamp01(1f - (topPx + cropPx) / texH);
+                    raw.uvRect = new Rect(uvX, uvY, uvW, uvH);
+                    raw.color = new Color(0.96f, 0.92f, 0.86f, 0.96f);
+                }
+
+                var capTxt = TylerlandUIKit.CreateText(leftCol.transform, issue.PhotoCaption, 16, inkSub, TextAnchor.MiddleCenter, FontStyle.Italic);
+                capTxt.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+
+                var quoteTopRule = TylerlandUIKit.CreatePanel(leftCol.transform, "QuoteTop", inkRule, false);
+                quoteTopRule.gameObject.AddComponent<LayoutElement>().preferredHeight = 2f;
+
+                var quoteTxt = TylerlandUIKit.CreateText(leftCol.transform, issue.PullQuote, 21, inkDark, TextAnchor.MiddleCenter, FontStyle.Italic);
+                quoteTxt.lineSpacing = 1.25f;
+                quoteTxt.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+                var quoteBotRule = TylerlandUIKit.CreatePanel(leftCol.transform, "QuoteBot", inkRule, false);
+                quoteBotRule.gameObject.AddComponent<LayoutElement>().preferredHeight = 2f;
+
+                // VERTICAL COLUMN DIVIDER
+                var vDiv = TylerlandUIKit.CreatePanel(cols.transform, "ColumnDivider", inkRule, false);
+                var vDivLe = vDiv.gameObject.AddComponent<LayoutElement>();
+                vDivLe.preferredWidth = 2f;
+                vDivLe.flexibleHeight = 1f;
+
+                // RIGHT COLUMN (Main Broadsheet Story Copy)
+                var rightCol = new GameObject("RightStoryColumn", typeof(RectTransform));
+                rightCol.transform.SetParent(cols.transform, false);
+                var rightLe = rightCol.AddComponent<LayoutElement>();
+                rightLe.flexibleWidth = 1f;
+                rightLe.flexibleHeight = 1f;
+                var rightVlg = rightCol.AddComponent<VerticalLayoutGroup>();
+                rightVlg.padding = new RectOffset(6, 6, 4, 4);
+                rightVlg.childForceExpandWidth = true;
+                rightVlg.childForceExpandHeight = true;
+
+                var bodyTxt = TylerlandUIKit.CreateText(rightCol.transform, issue.BodyText, 22, inkDark, TextAnchor.UpperLeft, FontStyle.Normal);
+                bodyTxt.lineSpacing = 1.32f;
+
+                // Bottom click-to-flip prompt (NO skip button on Page 1!)
+                var promptWrap = new GameObject("FlipPromptWrap", typeof(RectTransform));
+                promptWrap.transform.SetParent(_customArtLayer, false);
+                var pRt = promptWrap.GetComponent<RectTransform>();
+                pRt.anchorMin = new Vector2(0.08f, 0.022f);
+                pRt.anchorMax = new Vector2(0.92f, 0.072f);
+                pRt.offsetMin = Vector2.zero;
+                pRt.offsetMax = Vector2.zero;
+
+                var promptTxt = TylerlandUIKit.CreateText(
+                    promptWrap.transform,
+                    "PAGE 1 / 2   —   CLICK ANYWHERE TO TURN PAGE OVER  ▸",
+                    20,
+                    inkDark,
+                    TextAnchor.MiddleCenter,
+                    FontStyle.Normal);
+                promptTxt.rectTransform.anchorMin = Vector2.zero;
+                promptTxt.rectTransform.anchorMax = Vector2.one;
+                promptTxt.rectTransform.offsetMin = Vector2.zero;
+                promptTxt.rectTransform.offsetMax = Vector2.zero;
+
+                // Full-screen invisible click layer so clicking anywhere flips to Page 2 (Reverse Side — Confidential)
+                var clickOverlay = new GameObject("NewspaperFlipClickArea", typeof(RectTransform), typeof(Image), typeof(Button));
+                clickOverlay.transform.SetParent(_customArtLayer, false);
+                var cRt = clickOverlay.GetComponent<RectTransform>();
+                cRt.anchorMin = Vector2.zero;
+                cRt.anchorMax = Vector2.one;
+                cRt.offsetMin = Vector2.zero;
+                cRt.offsetMax = Vector2.zero;
+                clickOverlay.GetComponent<Image>().color = Color.clear;
+                clickOverlay.GetComponent<Button>().onClick.AddListener(() => FlipNewspaperToPage(night, 1));
+            }
+            else
+            {
+                // =========================================================================
+                // PAGE 2 — REVERSE SIDE — CONFIDENTIAL (CONTINUE BUTTON UNLOCKED HERE!)
+                // =========================================================================
+                // Stamped red "REVERSE SIDE — CONFIDENTIAL" header box
+                var stampBox = TylerlandUIKit.CreatePanel(_customArtLayer, "ConfidentialStampBox", new Color(0.58f, 0.09f, 0.09f, 0.07f), false);
+                stampBox.anchorMin = new Vector2(0.18f, 0.785f);
+                stampBox.anchorMax = new Vector2(0.82f, 0.905f);
+                stampBox.offsetMin = Vector2.zero;
+                stampBox.offsetMax = Vector2.zero;
+                stampBox.localRotation = Quaternion.Euler(0f, 0f, -1.2f);
+                TylerlandUIKit.AddBorder(stampBox.gameObject, stampRed, 4.5f);
+
+                var stampHeader = TylerlandUIKit.CreateText(stampBox, issue.ReverseHeader, 44, stampRed, TextAnchor.MiddleCenter, FontStyle.Normal);
+                stampHeader.rectTransform.anchorMin = Vector2.zero;
+                stampHeader.rectTransform.anchorMax = Vector2.one;
+                stampHeader.rectTransform.offsetMin = Vector2.zero;
+                stampHeader.rectTransform.offsetMax = Vector2.zero;
+
+                // Technical Grail Robotics Dossier Column
+                var dossier = new GameObject("ConfidentialDossier", typeof(RectTransform));
+                dossier.transform.SetParent(_customArtLayer, false);
+                var dosRt = dossier.GetComponent<RectTransform>();
+                dosRt.anchorMin = new Vector2(0.14f, 0.245f);
+                dosRt.anchorMax = new Vector2(0.86f, 0.745f);
+                dosRt.offsetMin = Vector2.zero;
+                dosRt.offsetMax = Vector2.zero;
+
+                var dosVlg = dossier.AddComponent<VerticalLayoutGroup>();
+                dosVlg.padding = new RectOffset(36, 36, 16, 16);
+                dosVlg.spacing = 18f;
+                dosVlg.childAlignment = TextAnchor.UpperCenter;
+                dosVlg.childForceExpandWidth = true;
+                dosVlg.childForceExpandHeight = false;
+
+                var unitTxt = TylerlandUIKit.CreateText(dossier.transform, issue.ReverseUnitTag, 32, inkDark, TextAnchor.MiddleCenter, FontStyle.Normal);
+                unitTxt.gameObject.AddComponent<LayoutElement>().preferredHeight = 44f;
+
+                var unitRule = TylerlandUIKit.CreatePanel(dossier.transform, "UnitRule", inkRule, false);
+                unitRule.gameObject.AddComponent<LayoutElement>().preferredHeight = 3f;
+
+                var revBody = TylerlandUIKit.CreateText(dossier.transform, issue.ReverseBodyText, 22, inkDark, TextAnchor.MiddleCenter, FontStyle.Normal);
+                revBody.lineSpacing = 1.28f;
+                revBody.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+                // Bold highlighted final warning ("One flash is not enough.")
+                var warnBox = TylerlandUIKit.CreatePanel(dossier.transform, "EmphasisBox", new Color(0.58f, 0.09f, 0.09f, 0.11f), false);
+                warnBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
+                TylerlandUIKit.AddBorder(warnBox.gameObject, stampRed, 2.5f);
+                var warnTxt = TylerlandUIKit.CreateText(warnBox, issue.ReverseEmphasisLine, 32, stampRed, TextAnchor.MiddleCenter, FontStyle.Normal);
+                warnTxt.rectTransform.anchorMin = Vector2.zero;
+                warnTxt.rectTransform.anchorMax = Vector2.one;
+                warnTxt.rectTransform.offsetMin = Vector2.zero;
+                warnTxt.rectTransform.offsetMax = Vector2.zero;
+
+                // Permanent Weapon Unlock Stamp
+                var weapPanel = TylerlandUIKit.CreatePanel(_customArtLayer, "WeaponStamp", new Color(0.10f, 0.085f, 0.075f, 0.90f), false);
+                weapPanel.anchorMin = new Vector2(0.18f, 0.155f);
+                weapPanel.anchorMax = new Vector2(0.82f, 0.222f);
+                weapPanel.offsetMin = Vector2.zero;
+                weapPanel.offsetMax = Vector2.zero;
+                var weapTxt = TylerlandUIKit.CreateText(
+                    weapPanel,
+                    $"★ PERMANENT WEAPON UNLOCKED: <color=#4ade80>{weapon.ToUpper()}</color>   (1 USE PER RUN)",
+                    22,
+                    TylerlandUIKit.BoneText,
+                    TextAnchor.MiddleCenter,
+                    FontStyle.Normal);
+                weapTxt.rectTransform.anchorMin = Vector2.zero;
+                weapTxt.rectTransform.anchorMax = Vector2.one;
+                weapTxt.rectTransform.offsetMin = Vector2.zero;
+                weapTxt.rectTransform.offsetMax = Vector2.zero;
+
+                // Bottom Navigation Row: Front Page flip-back + Continue to Soul Shop (ONLY on Page 2!)
+                var btnRow = new GameObject("NewspaperPage2Buttons", typeof(RectTransform));
+                btnRow.transform.SetParent(_customArtLayer, false);
+                var btnRt = btnRow.GetComponent<RectTransform>();
+                btnRt.anchorMin = new Vector2(0.20f, 0.042f);
+                btnRt.anchorMax = new Vector2(0.80f, 0.128f);
+                btnRt.offsetMin = Vector2.zero;
+                btnRt.offsetMax = Vector2.zero;
+
+                var btnHlg = btnRow.AddComponent<HorizontalLayoutGroup>();
+                btnHlg.spacing = 22f;
+                btnHlg.childForceExpandWidth = false;
+                btnHlg.childForceExpandHeight = true;
+
+                var backBtn = TylerlandUIKit.CreateGothicButton(btnRow.transform, "◂ FRONT PAGE", isExitStyle: false, () =>
+                {
+                    FlipNewspaperToPage(night, 0);
+                }, 66f, 22);
+                backBtn.gameObject.AddComponent<LayoutElement>().preferredWidth = 310f;
+
+                var contBtn = TylerlandUIKit.CreateGothicButton(btnRow.transform, "CONTINUE TO SOUL SHOP", isExitStyle: false, () =>
+                {
+                    AudioSettingsManager.PlayTestTone(false);
+                    OpenSubView(HubSubView.SoulShop);
+                }, 66f, 24);
+                contBtn.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            }
         }
 
         private void BuildNewspaperView(int night)
@@ -1827,32 +2464,571 @@ namespace Tylerland.UI
         #endregion
 
         #region Codex, Victory & Game Over
+        /// <summary>
+        /// Custom Gothic Codex View built with the Settings Menu asset suite (mainmenu.panel.png carved lion frame,
+        /// mainmenu.button.png bone double-bordered buttons, mainmenu.littlebutton_0/1 star-ring unlock badges, and bone-ivory scrollbar).
+        /// </summary>
+        private void BuildCustomCodexView()
+        {
+            // Fullscreen dark dim backdrop (matching Settings overlay framing)
+            TylerlandUIKit.CreatePanel(_customArtLayer, "CodexBackdrop", new Color(0.02f, 0.02f, 0.03f, 0.96f), true);
+
+            // Main Gothic Panel (exact same dimensions & mainmenu.panel.png header bar as SettingsPanelUI)
+            var panel = TylerlandUIKit.CreateGothicPanel(_customArtLayer, "CodexGothicPanel", withHeaderBar: true);
+            panel.anchorMin = new Vector2(0.125f, 0.045f);
+            panel.anchorMax = new Vector2(0.875f, 0.955f);
+            panel.offsetMin = Vector2.zero;
+            panel.offsetMax = Vector2.zero;
+
+            // Top Header Band — dead-center inside mainmenu.panel.png's carved top banner (y = 89.2%..97.8%)
+            var headerBand = new GameObject("CodexHeaderBand", typeof(RectTransform));
+            headerBand.transform.SetParent(panel, false);
+            var hrt = headerBand.GetComponent<RectTransform>();
+            hrt.anchorMin = new Vector2(0.03f, 0.892f);
+            hrt.anchorMax = new Vector2(0.97f, 0.978f);
+            hrt.offsetMin = Vector2.zero;
+            hrt.offsetMax = Vector2.zero;
+
+            var hhlg = headerBand.AddComponent<HorizontalLayoutGroup>();
+            hhlg.spacing = 14f;
+            hhlg.childAlignment = TextAnchor.MiddleCenter;
+            hhlg.childForceExpandWidth = false;
+            hhlg.childForceExpandHeight = false;
+
+            if (_artConfig != null && _artConfig.mainMenuToggleRing != null)
+            {
+                CreateCodexStarBadge(headerBand.transform, unlocked: true, size: 32f);
+            }
+            var title = TylerlandUIKit.CreateText(headerBand.transform, "TYLERLAND CODEX — ARCHIVE & RECORDS", 32, TylerlandUIKit.BoneText, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+            // Body Content Area strictly below mainmenu.panel.png's top ivory divider bar
+            var body = new GameObject("CodexBody", typeof(RectTransform));
+            body.transform.SetParent(panel, false);
+            var brt = body.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.028f, 0.032f);
+            brt.anchorMax = new Vector2(0.972f, 0.876f);
+            brt.offsetMin = Vector2.zero;
+            brt.offsetMax = Vector2.zero;
+
+            var vlg = body.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(24, 24, 10, 12);
+            vlg.spacing = 12f;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            // Count unlocked entries for the Gothic section sub-header
+            int unlockedCount = 0;
+            int totalCount = ShopCatalog.CodexEntries.Length;
+            for (int i = 0; i < totalCount; i++)
+            {
+                if (MetaProgressionManager.HasInstance &&
+                    MetaProgressionManager.Instance.State.unlockedLoreFlags.Contains(ShopCatalog.CodexEntries[i].Id))
+                {
+                    unlockedCount++;
+                }
+            }
+
+            var subHdr = TylerlandUIKit.CreateText(
+                body.transform,
+                $"PERMANENT NARRATIVE ARCHIVE   •   UNLOCKED RECORDS: {unlockedCount} / {totalCount}",
+                17,
+                TylerlandUIKit.BoneTextMuted,
+                TextAnchor.MiddleLeft,
+                FontStyle.Bold);
+            subHdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+
+            // Scrollable Records Container + Bone-Styled Vertical Scrollbar
+            var scrollRow = new GameObject("CodexScrollRow", typeof(RectTransform));
+            scrollRow.transform.SetParent(body.transform, false);
+            var scrollRowLe = scrollRow.AddComponent<LayoutElement>();
+            scrollRowLe.flexibleHeight = 1f;
+            scrollRowLe.minHeight = 320f;
+
+            var scrollGo = new GameObject("CodexScrollView", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            scrollGo.transform.SetParent(scrollRow.transform, false);
+            var scrollRt = scrollGo.GetComponent<RectTransform>();
+            scrollRt.anchorMin = Vector2.zero;
+            scrollRt.anchorMax = Vector2.one;
+            scrollRt.offsetMin = Vector2.zero;
+            scrollRt.offsetMax = new Vector2(-22f, 0f);
+            scrollGo.GetComponent<Image>().color = new Color(0.03f, 0.03f, 0.035f, 0.55f);
+            CreateInkBorderEdges(scrollGo.transform, new Color(0.84f, 0.80f, 0.72f, 0.28f), 1.5f);
+
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewport.transform.SetParent(scrollGo.transform, false);
+            var vpRt = viewport.GetComponent<RectTransform>();
+            vpRt.anchorMin = Vector2.zero;
+            vpRt.anchorMax = Vector2.one;
+            vpRt.offsetMin = new Vector2(10f, 10f);
+            vpRt.offsetMax = new Vector2(-10f, -10f);
+
+            var content = new GameObject("CodexList", typeof(RectTransform));
+            content.transform.SetParent(viewport.transform, false);
+            var contentRt = content.GetComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.offsetMin = Vector2.zero;
+            contentRt.offsetMax = Vector2.zero;
+
+            var listVlg = content.AddComponent<VerticalLayoutGroup>();
+            listVlg.padding = new RectOffset(8, 8, 6, 12);
+            listVlg.spacing = 14f;
+            listVlg.childForceExpandWidth = true;
+            listVlg.childForceExpandHeight = false;
+
+            var csf = content.AddComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            // Vertical Scrollbar styled with Settings DarkTrack + BoneFill
+            var sbGo = new GameObject("CodexScrollbar", typeof(RectTransform), typeof(Image), typeof(Scrollbar));
+            sbGo.transform.SetParent(scrollRow.transform, false);
+            var sbRt = sbGo.GetComponent<RectTransform>();
+            sbRt.anchorMin = new Vector2(1f, 0f);
+            sbRt.anchorMax = new Vector2(1f, 1f);
+            sbRt.offsetMin = new Vector2(-12f, 2f);
+            sbRt.offsetMax = new Vector2(-2f, -2f);
+            sbGo.GetComponent<Image>().color = TylerlandUIKit.DarkTrack;
+
+            var sbSlide = new GameObject("SlidingArea", typeof(RectTransform));
+            sbSlide.transform.SetParent(sbGo.transform, false);
+            var sbSlideRt = sbSlide.GetComponent<RectTransform>();
+            sbSlideRt.anchorMin = Vector2.zero;
+            sbSlideRt.anchorMax = Vector2.one;
+            sbSlideRt.offsetMin = new Vector2(1f, 2f);
+            sbSlideRt.offsetMax = new Vector2(-1f, -2f);
+
+            var sbHandle = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+            sbHandle.transform.SetParent(sbSlide.transform, false);
+            var sbHandleRt = sbHandle.GetComponent<RectTransform>();
+            sbHandleRt.anchorMin = Vector2.zero;
+            sbHandleRt.anchorMax = Vector2.one;
+            sbHandleRt.offsetMin = Vector2.zero;
+            sbHandleRt.offsetMax = Vector2.zero;
+            var sbHandleImg = sbHandle.GetComponent<Image>();
+            sbHandleImg.color = TylerlandUIKit.BoneFill;
+
+            var scrollbar = sbGo.GetComponent<Scrollbar>();
+            scrollbar.handleRect = sbHandleRt;
+            scrollbar.targetGraphic = sbHandleImg;
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+
+            var sr = scrollGo.GetComponent<ScrollRect>();
+            sr.viewport = vpRt;
+            sr.content = contentRt;
+            sr.verticalScrollbar = scrollbar;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 38f;
+
+            // Populate Gothic Codex Record Cards
+            for (int i = 0; i < totalCount; i++)
+            {
+                var entry = ShopCatalog.CodexEntries[i];
+                bool unlocked = MetaProgressionManager.HasInstance &&
+                    MetaProgressionManager.Instance.State.unlockedLoreFlags.Contains(entry.Id);
+
+                Color cardBg = unlocked
+                    ? new Color(0.055f, 0.053f, 0.050f, 0.90f)
+                    : new Color(0.035f, 0.035f, 0.038f, 0.78f);
+                Color borderCol = unlocked
+                    ? new Color(0.84f, 0.80f, 0.72f, 0.72f)
+                    : new Color(0.42f, 0.40f, 0.37f, 0.42f);
+
+                var card = TylerlandUIKit.CreatePanel(content.transform, "Codex_" + entry.Id, cardBg, false);
+                CreateInkBorderEdges(card, borderCol, unlocked ? 1.8f : 1.2f);
+                var cvlg = card.gameObject.AddComponent<VerticalLayoutGroup>();
+                cvlg.padding = new RectOffset(22, 22, 16, 16);
+                cvlg.spacing = 10f;
+                cvlg.childForceExpandWidth = true;
+                cvlg.childForceExpandHeight = false;
+
+                // Card Title Row with Settings Star-Ring Badge (filled dot = unlocked, empty ring = locked)
+                var titleRow = new GameObject("TitleRow", typeof(RectTransform));
+                titleRow.transform.SetParent(card, false);
+                var thlg = titleRow.AddComponent<HorizontalLayoutGroup>();
+                thlg.spacing = 12f;
+                thlg.childAlignment = TextAnchor.MiddleLeft;
+                thlg.childForceExpandWidth = false;
+                thlg.childForceExpandHeight = false;
+
+                CreateCodexStarBadge(titleRow.transform, unlocked, size: 28f);
+
+                var titleTxt = TylerlandUIKit.CreateText(
+                    titleRow.transform,
+                    unlocked
+                        ? $"{entry.Title}   <size=17><color=#a8a296>— {entry.Subtitle}</color></size>"
+                        : $"[LOCKED RECORD]   <size=18><color=#78736a>{entry.Subtitle}</color></size>",
+                    23,
+                    unlocked ? TylerlandUIKit.BoneText : TylerlandUIKit.BoneTextMuted,
+                    TextAnchor.MiddleLeft,
+                    FontStyle.Bold);
+                titleTxt.lineSpacing = 1.2f;
+                titleTxt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+                if (unlocked)
+                {
+                    // Thin bone divider line inside unlocked dossier card
+                    var rule = TylerlandUIKit.CreatePanel(card, "Rule", new Color(0.84f, 0.80f, 0.72f, 0.24f), false);
+                    rule.gameObject.AddComponent<LayoutElement>().preferredHeight = 1.5f;
+
+                    var bodyTxt = TylerlandUIKit.CreateText(card, entry.Body, 20, new Color(0.91f, 0.89f, 0.84f, 1f), TextAnchor.UpperLeft, FontStyle.Normal);
+                    bodyTxt.lineSpacing = 1.32f;
+                }
+            }
+
+            // Footer Row using Settings Menu Gothic Button (mainmenu.button.png)
+            var footer = new GameObject("CodexFooter", typeof(RectTransform));
+            footer.transform.SetParent(body.transform, false);
+            var footerHlg = footer.AddComponent<HorizontalLayoutGroup>();
+            footerHlg.spacing = 22f;
+            footerHlg.childForceExpandWidth = true;
+            footer.AddComponent<LayoutElement>().preferredHeight = 64f;
+
+            string backLabel = _returnFromCodex == HubSubView.Victory ? "←  BACK TO ENDING" : "←  BACK";
+            TylerlandUIKit.CreateGothicButton(footer.transform, backLabel, isExitStyle: false, () =>
+            {
+                AudioSettingsManager.PlayTestTone(false);
+                OpenSubView(_returnFromCodex);
+            }, 62f, 20);
+        }
+
+        private void CreateCodexStarBadge(Transform parent, bool unlocked, float size)
+        {
+            var badgeGo = new GameObject("StarBadge", typeof(RectTransform));
+            badgeGo.transform.SetParent(parent, false);
+            var le = badgeGo.AddComponent<LayoutElement>();
+            le.preferredWidth = size;
+            le.minWidth = size;
+            le.preferredHeight = size;
+            le.minHeight = size;
+
+            if (_artConfig != null && _artConfig.mainMenuToggleRing != null)
+            {
+                var ringGo = new GameObject("Ring", typeof(RectTransform), typeof(Image));
+                ringGo.transform.SetParent(badgeGo.transform, false);
+                var rrt = ringGo.GetComponent<RectTransform>();
+                rrt.anchorMin = Vector2.zero;
+                rrt.anchorMax = Vector2.one;
+                rrt.offsetMin = Vector2.zero;
+                rrt.offsetMax = Vector2.zero;
+                var ringImg = ringGo.GetComponent<Image>();
+                ringImg.sprite = _artConfig.mainMenuToggleRing;
+                ringImg.preserveAspect = true;
+                ringImg.color = unlocked ? Color.white : new Color(0.55f, 0.52f, 0.48f, 0.65f);
+                ringImg.raycastTarget = false;
+
+                if (unlocked && _artConfig.mainMenuToggleDot != null)
+                {
+                    var dotGo = new GameObject("Dot", typeof(RectTransform), typeof(Image));
+                    dotGo.transform.SetParent(ringGo.transform, false);
+                    var drt = dotGo.GetComponent<RectTransform>();
+                    drt.anchorMin = new Vector2(0.24f, 0.24f);
+                    drt.anchorMax = new Vector2(0.76f, 0.76f);
+                    drt.offsetMin = Vector2.zero;
+                    drt.offsetMax = Vector2.zero;
+                    var dotImg = dotGo.GetComponent<Image>();
+                    dotImg.sprite = _artConfig.mainMenuToggleDot;
+                    dotImg.preserveAspect = true;
+                    dotImg.color = Color.white;
+                    dotImg.raycastTarget = false;
+                }
+            }
+        }
+
         private void BuildCodexView()
         {
-            var list = new GameObject("CodexList", typeof(RectTransform));
-            list.transform.SetParent(_contentContainer, false);
-            var vlg = list.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10f;
+            // 7A: Crisp scrollable Codex with generous larger KNYuanmo-Regular font (20-23px) & open line spacing (zero blur!)
+            var scrollGo = new GameObject("CodexScrollView", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            scrollGo.transform.SetParent(_contentContainer, false);
+            scrollGo.GetComponent<Image>().color = new Color(0.03f, 0.035f, 0.055f, 0.55f);
+            scrollGo.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewport.transform.SetParent(scrollGo.transform, false);
+            var vpRt = viewport.GetComponent<RectTransform>();
+            vpRt.anchorMin = Vector2.zero;
+            vpRt.anchorMax = Vector2.one;
+            vpRt.offsetMin = new Vector2(8f, 8f);
+            vpRt.offsetMax = new Vector2(-8f, -8f);
+
+            var content = new GameObject("CodexList", typeof(RectTransform));
+            content.transform.SetParent(viewport.transform, false);
+            var contentRt = content.GetComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.offsetMin = Vector2.zero;
+            contentRt.offsetMax = Vector2.zero;
+
+            var vlg = content.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(10, 10, 10, 14);
+            vlg.spacing = 14f;
             vlg.childForceExpandWidth = true;
-            list.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            vlg.childForceExpandHeight = false;
+
+            var csf = content.AddComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var sr = scrollGo.GetComponent<ScrollRect>();
+            sr.viewport = vpRt;
+            sr.content = contentRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 36f;
 
             for (int i = 0; i < ShopCatalog.CodexEntries.Length; i++)
             {
                 var entry = ShopCatalog.CodexEntries[i];
                 bool unlocked = MetaProgressionManager.HasInstance && MetaProgressionManager.Instance.State.unlockedLoreFlags.Contains(entry.Id);
 
-                var card = TylerlandUIKit.CreatePanel(list.transform, "Codex_" + entry.Id, TylerlandUIKit.CardBg, false);
-                TylerlandUIKit.AddBorder(card.gameObject, unlocked ? TylerlandUIKit.AccentGold : TylerlandUIKit.BorderSubtle, 1.2f);
+                var card = TylerlandUIKit.CreatePanel(content.transform, "Codex_" + entry.Id, new Color(0.055f, 0.06f, 0.09f, 0.97f), false);
+                TylerlandUIKit.AddBorder(card.gameObject, unlocked ? TylerlandUIKit.AccentGold : TylerlandUIKit.BorderSubtle, 1.5f);
                 var cvlg = card.gameObject.AddComponent<VerticalLayoutGroup>();
-                cvlg.padding = new RectOffset(16, 16, 8, 8);
-                cvlg.spacing = 4f;
+                cvlg.padding = new RectOffset(22, 22, 16, 16);
+                cvlg.spacing = 8f;
+                cvlg.childForceExpandWidth = true;
+                cvlg.childForceExpandHeight = false;
 
-                TylerlandUIKit.CreateText(card, unlocked ? $"★ {entry.Title}  —  <size=14><color=#94a3b8>{entry.Subtitle}</color></size>" : $"🔒 [LOCKED]  {entry.Subtitle}", 17, unlocked ? TylerlandUIKit.AccentGold : TylerlandUIKit.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                var titleTxt = TylerlandUIKit.CreateText(
+                    card,
+                    unlocked
+                        ? $"★ {entry.Title}   <size=17><color=#b5b0a4>— {entry.Subtitle}</color></size>"
+                        : $"[LOCKED]   {entry.Subtitle}",
+                    23,
+                    unlocked ? TylerlandUIKit.AccentGold : TylerlandUIKit.BoneTextMuted,
+                    TextAnchor.MiddleLeft,
+                    FontStyle.Normal);
+                titleTxt.lineSpacing = 1.2f;
+
                 if (unlocked)
                 {
-                    TylerlandUIKit.CreateText(card, entry.Body, 14, TylerlandUIKit.TextPrimary, TextAnchor.UpperLeft);
+                    var bodyTxt = TylerlandUIKit.CreateText(card, entry.Body, 20, new Color(0.93f, 0.91f, 0.87f, 1f), TextAnchor.UpperLeft, FontStyle.Normal);
+                    bodyTxt.lineSpacing = 1.32f;
                 }
             }
+        }
+
+        private static void CreateInkBorderEdges(Transform parent, Color col, float thickness)
+        {
+            void Edge(string name, Vector2 min, Vector2 max, Vector2 offMin, Vector2 offMax)
+            {
+                var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+                go.transform.SetParent(parent, false);
+                var rt = go.GetComponent<RectTransform>();
+                rt.anchorMin = min;
+                rt.anchorMax = max;
+                rt.offsetMin = offMin;
+                rt.offsetMax = offMax;
+                var img = go.GetComponent<Image>();
+                img.color = col;
+                img.raycastTarget = false;
+            }
+            Edge("BorderTop",    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -thickness), Vector2.zero);
+            Edge("BorderBottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, thickness));
+            Edge("BorderLeft",   new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(thickness, 0f));
+            Edge("BorderRight",  new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-thickness, 0f), Vector2.zero);
+        }
+
+        private static void AddDropShadow(Text txt, float dist = 3f)
+        {
+            if (txt == null) return;
+            var sh = txt.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0f, 0f, 0f, 0.92f);
+            sh.effectDistance = new Vector2(dist, -dist);
+        }
+
+        private static RectTransform CreateAnchoredSprite(Transform parent, string name, Sprite sprite, Vector2 anchorMin, Vector2 anchorMax, bool preserveAspect = true)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = preserveAspect;
+            img.raycastTarget = false;
+            return rt;
+        }
+
+        private void BuildCustomVictoryView(bool isTrueEnding)
+        {
+            int money = RunManager.HasInstance ? RunManager.Instance.Money : 0;
+            int souls = MetaProgressionManager.HasInstance ? MetaProgressionManager.Instance.SoulCoins : 0;
+
+            // 1. Fullscreen blurred red-curtain Tyler stage backdrop (winscreen.background.png)
+            CreateAnchoredSprite(_customArtLayer, "WinBg", _artConfig.winScreenBackground, Vector2.zero, Vector2.one, preserveAspect: false);
+
+            // Subtle dark top/bottom scrim so handwritten banner & bottom controls read cleanly
+            var scrim = TylerlandUIKit.CreatePanel(_customArtLayer, "WinScrim", new Color(0f, 0f, 0f, 0.22f), true);
+            scrim.GetComponent<Image>().raycastTarget = false;
+
+            // 2. Top handwritten "Good job!!!" banner (winscreen.win.png)
+            _winBannerRect = CreateAnchoredSprite(_customArtLayer, "WinBanner", _artConfig.winScreenBanner, new Vector2(0.24f, 0.72f), new Vector2(0.76f, 0.965f), preserveAspect: true);
+
+            // 3. Center paycheck ("You're fired :)" / "$ 200.00" — winscreen.check.png)
+            _winCheckRect = CreateAnchoredSprite(_customArtLayer, "WinPaycheck", _artConfig.winScreenCheck, new Vector2(0.14f, 0.245f), new Vector2(0.86f, 0.725f), preserveAspect: true);
+            _winCheckRect.localRotation = Quaternion.Euler(0f, 0f, -1.1f);
+
+            // 4. Crisp KNYuanmo ending badge & shift summary strip directly below the paycheck
+            var infoBox = new GameObject("WinInfoStrip", typeof(RectTransform));
+            infoBox.transform.SetParent(_customArtLayer, false);
+            var infoRt = infoBox.GetComponent<RectTransform>();
+            infoRt.anchorMin = new Vector2(0.10f, 0.145f);
+            infoRt.anchorMax = new Vector2(0.90f, 0.240f);
+            infoRt.offsetMin = Vector2.zero;
+            infoRt.offsetMax = Vector2.zero;
+
+            var infoVlg = infoBox.AddComponent<VerticalLayoutGroup>();
+            infoVlg.spacing = 4f;
+            infoVlg.childAlignment = TextAnchor.MiddleCenter;
+            infoVlg.childForceExpandWidth = true;
+            infoVlg.childForceExpandHeight = false;
+
+            string heading = isTrueEnding
+                ? "<color=#ffd700>★ TRUE ENDING COMPLETE — TRUE VESSEL DEFEATED ★</color>"
+                : "<color=#dfd7c8>★ NORMAL ENDING COMPLETE — 5 NIGHTS SURVIVED ★</color>";
+            var headTxt = TylerlandUIKit.CreateText(infoBox.transform, heading, 26, TylerlandUIKit.BoneText, TextAnchor.MiddleCenter, FontStyle.Normal);
+            AddDropShadow(headTxt, 2.5f);
+
+            string subLine = isTrueEnding
+                ? $"FINAL SALARY: <color=#4ade80>${money}</color>    |    SOUL COINS: <color=#e879f9>✦ {souls}</color>    |    PERCIVAL SUMMERS RESTS"
+                : $"FINAL SALARY: <color=#4ade80>${money}</color>    |    SOUL COINS: <color=#e879f9>✦ {souls}</color>    |    <color=#c8bfb0>DEFEAT ALL 4 NIGHTMARES IN ONE RUN FOR TRUE ENDING</color>";
+            var subTxt = TylerlandUIKit.CreateText(infoBox.transform, subLine, 18, TylerlandUIKit.BoneTextMuted, TextAnchor.MiddleCenter, FontStyle.Normal);
+            AddDropShadow(subTxt, 2f);
+
+            // 5. Bottom action buttons (bone-gothic buttons using KNYuanmo-Regular)
+            var btnRow = new GameObject("WinButtons", typeof(RectTransform));
+            btnRow.transform.SetParent(_customArtLayer, false);
+            var btnRt = btnRow.GetComponent<RectTransform>();
+            btnRt.anchorMin = new Vector2(0.16f, 0.042f);
+            btnRt.anchorMax = new Vector2(0.84f, 0.132f);
+            btnRt.offsetMin = Vector2.zero;
+            btnRt.offsetMax = Vector2.zero;
+
+            var hlg = btnRow.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 24f;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+
+            TylerlandUIKit.CreateGothicButton(btnRow.transform, "CODEX", isExitStyle: false, () =>
+            {
+                AudioSettingsManager.PlayTestTone(false);
+                OpenSubView(HubSubView.Codex);
+            }, 68f, 24);
+
+            TylerlandUIKit.CreateGothicButton(btnRow.transform, "PLAY AGAIN", isExitStyle: false, () =>
+            {
+                AudioSettingsManager.PlayTestTone(false);
+                if (GameFlowManager.HasInstance) GameFlowManager.Instance.BeginGameplayFromMenu(newRun: true, targetNight: 1);
+            }, 68f, 24);
+
+            TylerlandUIKit.CreateGothicButton(btnRow.transform, "MAIN MENU", isExitStyle: true, () =>
+            {
+                AudioSettingsManager.PlayTestTone(false);
+                if (GameFlowManager.HasInstance) GameFlowManager.Instance.ReturnToMainMenuScene();
+            }, 68f, 24);
+        }
+
+        private void BuildCustomGameOverView()
+        {
+            int night = RunManager.HasInstance ? RunManager.Instance.CurrentNight : 1;
+            int souls = MetaProgressionManager.HasInstance ? MetaProgressionManager.Instance.SoulCoins : 0;
+
+            // 1. Fullscreen black canvas with crisp red border (deathscreen.background.png)
+            CreateAnchoredSprite(_customArtLayer, "DeathBg", _artConfig.deathScreenBackground, Vector2.zero, Vector2.one, preserveAspect: false);
+
+            // 2. Top crimson title (KNYuanmo-Regular)
+            var titleGo = new GameObject("DeathTitleWrap", typeof(RectTransform));
+            titleGo.transform.SetParent(_customArtLayer, false);
+            var titleRt = titleGo.GetComponent<RectTransform>();
+            titleRt.anchorMin = new Vector2(0.08f, 0.845f);
+            titleRt.anchorMax = new Vector2(0.92f, 0.955f);
+            titleRt.offsetMin = Vector2.zero;
+            titleRt.offsetMax = Vector2.zero;
+            var titleTxt = TylerlandUIKit.CreateText(titleGo.transform, "YOU DIED", 68, new Color(0.86f, 0.13f, 0.15f, 1f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            titleTxt.rectTransform.anchorMin = Vector2.zero;
+            titleTxt.rectTransform.anchorMax = Vector2.one;
+            titleTxt.rectTransform.offsetMin = Vector2.zero;
+            titleTxt.rectTransform.offsetMax = Vector2.zero;
+            AddDropShadow(titleTxt, 4f);
+
+            // 3. Centerpiece red-eyed skull (deathscreen.foreground.png)
+            _deathSkullRect = CreateAnchoredSprite(_customArtLayer, "DeathSkull", _artConfig.deathScreenForeground, new Vector2(0.32f, 0.34f), new Vector2(0.68f, 0.835f), preserveAspect: true);
+
+            // 4. Death details & persistent meta strip below skull (KNYuanmo-Regular)
+            var infoBox = new GameObject("DeathInfoStrip", typeof(RectTransform));
+            infoBox.transform.SetParent(_customArtLayer, false);
+            var infoRt = infoBox.GetComponent<RectTransform>();
+            infoRt.anchorMin = new Vector2(0.10f, 0.165f);
+            infoRt.anchorMax = new Vector2(0.90f, 0.325f);
+            infoRt.offsetMin = Vector2.zero;
+            infoRt.offsetMax = Vector2.zero;
+
+            var infoVlg = infoBox.AddComponent<VerticalLayoutGroup>();
+            infoVlg.spacing = 6f;
+            infoVlg.childAlignment = TextAnchor.MiddleCenter;
+            infoVlg.childForceExpandWidth = true;
+            infoVlg.childForceExpandHeight = false;
+
+            string killerLabel = FormatKillerName(_lastKillerId);
+            string causeLine = string.IsNullOrEmpty(killerLabel)
+                ? $"NIGHT {night} — SHIFT TERMINATED"
+                : $"NIGHT {night} — ELIMINATED BY <color=#ef4444>{killerLabel}</color>";
+            var causeTxt = TylerlandUIKit.CreateText(infoBox.transform, causeLine, 28, TylerlandUIKit.BoneText, TextAnchor.MiddleCenter, FontStyle.Normal);
+            AddDropShadow(causeTxt, 2.5f);
+
+            string metaLine = $"Run reset to Night 1.   <color=#e879f9>✦ {souls} Soul Coins</color>, Soul Shop upgrades, unlocked weapons & Codex remain.";
+            var metaTxt = TylerlandUIKit.CreateText(infoBox.transform, metaLine, 19, TylerlandUIKit.BoneTextMuted, TextAnchor.MiddleCenter, FontStyle.Normal);
+            AddDropShadow(metaTxt, 2f);
+
+            // 5. Bottom action buttons (bone-gothic buttons using KNYuanmo-Regular)
+            var btnRow = new GameObject("DeathButtons", typeof(RectTransform));
+            btnRow.transform.SetParent(_customArtLayer, false);
+            var btnRt = btnRow.GetComponent<RectTransform>();
+            btnRt.anchorMin = new Vector2(0.22f, 0.052f);
+            btnRt.anchorMax = new Vector2(0.78f, 0.142f);
+            btnRt.offsetMin = Vector2.zero;
+            btnRt.offsetMax = Vector2.zero;
+
+            var hlg = btnRow.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 28f;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+
+            TylerlandUIKit.CreateGothicButton(btnRow.transform, "TRY AGAIN (NIGHT 1)", isExitStyle: false, () =>
+            {
+                AudioSettingsManager.PlayTestTone(false);
+                if (GameFlowManager.HasInstance) GameFlowManager.Instance.BeginGameplayFromMenu(newRun: true, targetNight: 1);
+            }, 68f, 24);
+
+            TylerlandUIKit.CreateGothicButton(btnRow.transform, "MAIN MENU", isExitStyle: true, () =>
+            {
+                AudioSettingsManager.PlayTestTone(false);
+                if (GameFlowManager.HasInstance) GameFlowManager.Instance.ReturnToMainMenuScene();
+            }, 68f, 24);
+        }
+
+        private static string FormatKillerName(string killerId)
+        {
+            if (string.IsNullOrEmpty(killerId)) return "";
+            string lower = killerId.ToLowerInvariant();
+            if (lower.Contains("true") && lower.Contains("vessel")) return "TRUE VESSEL";
+            if (lower.Contains("vessel") || lower.Contains("boss")) return "THE VESSEL";
+            if (lower.Contains("erle")) return "ERLE THE EAGLE";
+            if (lower.Contains("tyler")) return "TYLER THE LION";
+            if (lower.Contains("orville")) return "ORVILLE THE ORCA";
+            if (lower.Contains("sandy")) return "SANDY THE SNAKE";
+            return killerId.ToUpperInvariant();
         }
 
         private void BuildVictoryView(bool isTrueEnding)

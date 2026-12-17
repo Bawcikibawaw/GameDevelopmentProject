@@ -1,10 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using Tylerland.Config;
 
 namespace Tylerland.Core
 {
+    /// <summary>
+    /// Unified single-source-of-truth form state for every animatronic across all systems.
+    /// </summary>
+    public enum AnimatronicForm
+    {
+        Normal = 0,
+        Shattered = 1,
+        Nightmare = 2
+    }
+
     /// <summary>
     /// Per-night performance statistics recorded at the end of each shift.
     /// </summary>
@@ -54,6 +65,7 @@ namespace Tylerland.Core
 
         // Damage levels inflicted specifically during the currently active night (for nightly salary repair deductions & Soul Coins)
         public int damageDealtThisNight = 0;
+        public List<string> damagedAnimatronicsThisNight = new List<string>();
 
         // GDD §7 N02 Late Repair Kit: usable once per night after 3 AM
         public bool lateRepairKitUsedThisNight = false;
@@ -82,6 +94,7 @@ namespace Tylerland.Core
             shotNightEagle = 0;
             shotNightSnake = 0;
             damageDealtThisNight = 0;
+            damagedAnimatronicsThisNight.Clear();
             lateRepairKitUsedThisNight = false;
             hasCompletedCreateSequence = false;
             hasTrueVesselWeapon = false;
@@ -138,12 +151,27 @@ namespace Tylerland.Core
         }
 
         /// <summary>
+        /// Single-source-of-truth form evaluation for any animatronic on a given night:
+        /// Normal -> Shattered (same night weapon hit) -> Nightmare (all subsequent nights in the run).
+        /// </summary>
+        public AnimatronicForm GetAnimatronicForm(string animatronicId, int nightNumber)
+        {
+            int shotNight = GetShotNight(animatronicId);
+            if (shotNight > 0)
+            {
+                return nightNumber > shotNight ? AnimatronicForm.Nightmare : AnimatronicForm.Shattered;
+            }
+            return GetAnimatronicDamage(animatronicId) > 0 ? AnimatronicForm.Nightmare : AnimatronicForm.Normal;
+        }
+
+        public AnimatronicForm GetAnimatronicForm(string animatronicId) => GetAnimatronicForm(animatronicId, currentNight);
+
+        /// <summary>
         /// GDD §2.3 & §4.1.3: True during the SAME night the animatronic was hit by its special weapon (Shattered intermediate state).
         /// </summary>
         public bool IsShatteredState(string animatronicId, int nightNumber)
         {
-            int shotNight = GetShotNight(animatronicId);
-            return shotNight > 0 && nightNumber <= shotNight;
+            return GetAnimatronicForm(animatronicId, nightNumber) == AnimatronicForm.Shattered;
         }
 
         public bool IsShatteredState(string animatronicId) => IsShatteredState(animatronicId, currentNight);
@@ -153,9 +181,7 @@ namespace Tylerland.Core
         /// </summary>
         public bool IsNightmareState(string animatronicId, int nightNumber)
         {
-            int shotNight = GetShotNight(animatronicId);
-            if (shotNight > 0) return nightNumber > shotNight;
-            return GetAnimatronicDamage(animatronicId) > 0;
+            return GetAnimatronicForm(animatronicId, nightNumber) == AnimatronicForm.Nightmare;
         }
 
         public bool IsNightmareState(string animatronicId) => IsNightmareState(animatronicId, currentNight);
@@ -255,6 +281,117 @@ namespace Tylerland.Core
             ShopCatalog.TryGetBestOwned(_runState.upgrades, ShopItemFamily.N02_LateRepairKit, out _, out _);
 
         private static readonly string[] AllSpecialWeapons = { "Electric Gun", "Shotgun", "Harpoon", "Spiked Mace" };
+        private const string ACTIVE_RUN_FILE_NAME = "tylerland_active_run.json";
+
+        // Start-of-night JSON snapshot so RestartCurrentNight cleanly rolls back mid-night weapon hits & damage
+        private string _nightStartSnapshotJson = null;
+        private int _nightStartSnapshotNight = -1;
+        private SalaryBreakdown? _lastSalaryBreakdown;
+
+        public SalaryBreakdown? LastSalaryBreakdown => _lastSalaryBreakdown;
+        public static string ActiveRunSavePath => Path.Combine(Application.persistentDataPath, ACTIVE_RUN_FILE_NAME);
+
+        public static bool TryLoadActiveRunFromDisk(out RunState loadedState)
+        {
+            loadedState = null;
+            try
+            {
+                string path = ActiveRunSavePath;
+                if (!File.Exists(path)) return false;
+
+                string json = File.ReadAllText(path);
+                if (string.IsNullOrWhiteSpace(json)) return false;
+
+                var parsed = JsonUtility.FromJson<RunState>(json);
+                if (parsed == null || parsed.currentNight < 1 || parsed.currentNight > 7) return false;
+
+                if (parsed.upgrades == null) parsed.upgrades = new List<string>();
+                if (parsed.weaponsOwned == null) parsed.weaponsOwned = new List<string>();
+                if (parsed.weaponsUsed == null) parsed.weaponsUsed = new List<string>();
+                if (parsed.damagedAnimatronicsThisNight == null) parsed.damagedAnimatronicsThisNight = new List<string>();
+                if (parsed.nightHistory == null) parsed.nightHistory = new List<NightHistoryEntry>();
+
+                loadedState = parsed;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[RunManager] Failed to read active run save: {ex.Message}");
+                return false;
+            }
+        }
+
+        public static void ClearSavedActiveRun()
+        {
+            try
+            {
+                string path = ActiveRunSavePath;
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                    Debug.Log("[RunManager] Cleared saved active run from disk.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[RunManager] Failed to delete active run save: {ex.Message}");
+            }
+        }
+
+        public void SaveActiveRunToDisk(int? nightOverride = null)
+        {
+            try
+            {
+                // Clone via JSON so overriding currentNight or zeroing mid-night counters never mutates live _runState
+                string raw = JsonUtility.ToJson(_runState);
+                var copy = JsonUtility.FromJson<RunState>(raw);
+                if (copy == null) return;
+
+                if (nightOverride.HasValue)
+                {
+                    copy.currentNight = Mathf.Clamp(nightOverride.Value, 1, 7);
+                }
+                copy.damageDealtThisNight = 0;
+                if (copy.damagedAnimatronicsThisNight != null) copy.damagedAnimatronicsThisNight.Clear();
+                copy.lateRepairKitUsedThisNight = false;
+
+                File.WriteAllText(ActiveRunSavePath, JsonUtility.ToJson(copy, true));
+                Debug.Log($"[RunManager] Saved active run to disk (Night {copy.currentNight}, Money=${copy.money}, Upgrades={copy.upgrades.Count}, Weapons={copy.weaponsOwned.Count}, Damage=[T:{copy.damageTyler}/S:{copy.damageSnake}/O:{copy.damageShark}/E:{copy.damageEagle}]).");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[RunManager] Failed to save active run: {ex.Message}");
+            }
+        }
+
+        public bool LoadActiveRunFromDisk()
+        {
+            if (!TryLoadActiveRunFromDisk(out RunState loaded)) return false;
+
+            _runState = loaded;
+            ClearNightDamageCounters();
+            _runState.lateRepairKitUsedThisNight = false;
+            if (_runState.rngSeed != 0)
+            {
+                UnityEngine.Random.InitState(_runState.rngSeed);
+            }
+            RestoreUnlockedWeaponsFromMeta();
+            CaptureNightStartSnapshot();
+
+            Debug.Log($"[RunManager] Loaded saved active run: Night {_runState.currentNight}, Money=${_runState.money}, Upgrades={_runState.upgrades.Count}, WeaponsOwned={_runState.weaponsOwned.Count}, WeaponsUsed={_runState.weaponsUsed.Count}.");
+            return true;
+        }
+
+        private void SaveBetweenNightsProgressIfApplicable()
+        {
+            if (GameFlowManager.HasInstance && GameFlowManager.Instance.CurrentState == GameState.NightEnd)
+            {
+                if (_runState.currentNight < TotalNights)
+                {
+                    SaveActiveRunToDisk(nightOverride: _runState.currentNight + 1);
+                }
+            }
+        }
 
         protected override void Awake()
         {
@@ -270,6 +407,7 @@ namespace Tylerland.Core
         {
             GameEvents.OnNightStarted += HandleNightStarted;
             GameEvents.OnNightCompleted += HandleNightCompleted;
+            GameEvents.OnGameStateChanged += HandleGameStateChanged;
             GameEvents.OnPlayerDied += HandlePlayerDied;
             GameEvents.OnRunReset += HandleRunReset;
 
@@ -282,8 +420,42 @@ namespace Tylerland.Core
             base.OnDestroy();
             GameEvents.OnNightStarted -= HandleNightStarted;
             GameEvents.OnNightCompleted -= HandleNightCompleted;
+            GameEvents.OnGameStateChanged -= HandleGameStateChanged;
             GameEvents.OnPlayerDied -= HandlePlayerDied;
             GameEvents.OnRunReset -= HandleRunReset;
+        }
+
+        public void ClearNightDamageCounters()
+        {
+            _runState.damageDealtThisNight = 0;
+            if (_runState.damagedAnimatronicsThisNight == null)
+                _runState.damagedAnimatronicsThisNight = new List<string>();
+            else
+                _runState.damagedAnimatronicsThisNight.Clear();
+        }
+
+        public void CaptureNightStartSnapshot()
+        {
+            _nightStartSnapshotNight = _runState.currentNight;
+            _nightStartSnapshotJson = JsonUtility.ToJson(_runState);
+        }
+
+        public void RestoreNightStartSnapshot()
+        {
+            if (!string.IsNullOrEmpty(_nightStartSnapshotJson) && _nightStartSnapshotNight == _runState.currentNight)
+            {
+                var restored = JsonUtility.FromJson<RunState>(_nightStartSnapshotJson);
+                if (restored != null)
+                {
+                    _runState = restored;
+                    ClearNightDamageCounters();
+                    _runState.lateRepairKitUsedThisNight = false;
+                    Debug.Log($"[RunManager] Restored clean start-of-night snapshot for Night {_runState.currentNight}.");
+                    return;
+                }
+            }
+            ClearNightDamageCounters();
+            _runState.lateRepairKitUsedThisNight = false;
         }
 
         private void RestoreUnlockedWeaponsFromMeta()
@@ -303,8 +475,9 @@ namespace Tylerland.Core
 
         private void HandleNightStarted(int nightNumber)
         {
-            _runState.damageDealtThisNight = 0;
+            ClearNightDamageCounters();
             _runState.lateRepairKitUsedThisNight = false;
+            _lastSalaryBreakdown = null;
 
             // GDD §4.1.2 & §8 Night 6: Separate refresh of all 4 special weapon uses specifically for Vessel boss fight
             if (nightNumber == 6)
@@ -325,6 +498,11 @@ namespace Tylerland.Core
             {
                 MetaProgressionManager.Instance.UnlockLoreFlag("CODEX_NIGHT_1");
             }
+
+            // Capture clean start-of-night state AFTER any start-of-night grants/resets so RestartCurrentNight rolls back cleanly
+            CaptureNightStartSnapshot();
+            // Persist active run checkpoint to disk so CONTINUE always resumes this exact night with all player & animatronic stats
+            SaveActiveRunToDisk(nightNumber);
         }
 
         /// <summary>
@@ -390,6 +568,13 @@ namespace Tylerland.Core
         /// </summary>
         public void AdvanceToNextNight()
         {
+            // Prevent double-click / concurrent transition races from incrementing currentNight twice
+            if (GameFlowManager.HasInstance && GameFlowManager.Instance.IsTransitioning)
+            {
+                Debug.LogWarning("[RunManager] Ignored AdvanceToNextNight() while transition is already in progress.");
+                return;
+            }
+
             if (_runState.currentNight >= TotalNights)
             {
                 Debug.Log("[RunManager] Final Night survived! Run victory achieved!");
@@ -427,6 +612,7 @@ namespace Tylerland.Core
             _runState.money -= amount;
             Debug.Log($"[RunManager] Spent ${amount}. Remaining Money=${_runState.money}");
             GameEvents.TriggerMoneyChanged(_runState.money, -amount);
+            SaveBetweenNightsProgressIfApplicable();
             return true;
         }
 
@@ -436,6 +622,7 @@ namespace Tylerland.Core
             {
                 _runState.upgrades.Add(upgradeId);
                 Debug.Log($"[RunManager] Acquired upgrade: {upgradeId}");
+                SaveBetweenNightsProgressIfApplicable();
             }
         }
 
@@ -448,6 +635,7 @@ namespace Tylerland.Core
         {
             _runState.weaponsOwned.Add(weaponId);
             Debug.Log($"[RunManager] Acquired weapon: {weaponId}");
+            SaveBetweenNightsProgressIfApplicable();
         }
 
         public bool UseWeapon(string weaponId)
@@ -461,6 +649,17 @@ namespace Tylerland.Core
             return false;
         }
 
+        private static string GetPrettyAnimatronicName(string animatronicId)
+        {
+            if (string.IsNullOrEmpty(animatronicId)) return "Animatronic";
+            string lower = animatronicId.ToLowerInvariant();
+            if (lower.Contains("sandy") || lower.Contains("snake")) return "Sandy";
+            if (lower.Contains("orville") || lower.Contains("shark")) return "Orville";
+            if (lower.Contains("erle") || lower.Contains("eagle")) return "Erle";
+            if (lower.Contains("tyler")) return "Tyler";
+            return animatronicId;
+        }
+
         public void InflictDamage(string animatronicId, int levels = 1)
         {
             int current = _runState.GetAnimatronicDamage(animatronicId);
@@ -470,6 +669,13 @@ namespace Tylerland.Core
             {
                 _runState.SetAnimatronicDamage(animatronicId, updated);
                 _runState.damageDealtThisNight += applied;
+                if (_runState.damagedAnimatronicsThisNight == null)
+                    _runState.damagedAnimatronicsThisNight = new List<string>();
+                string pretty = GetPrettyAnimatronicName(animatronicId);
+                if (!_runState.damagedAnimatronicsThisNight.Contains(pretty))
+                {
+                    _runState.damagedAnimatronicsThisNight.Add(pretty);
+                }
             }
             Debug.Log($"[RunManager] {animatronicId} damage increased to level {updated}/3 (this night: {_runState.damageDealtThisNight})");
         }
@@ -482,38 +688,71 @@ namespace Tylerland.Core
         #endregion
 
         #region Event Callbacks
+        private void HandleGameStateChanged(GameState oldState, GameState newState)
+        {
+            // Once we've finished OnNightCompleted (salary + Soul Coins already awarded) and entered NightEnd,
+            // zero out per-night damage counters so they can never leak into a subsequent shift.
+            if (newState == GameState.NightEnd)
+            {
+                ClearNightDamageCounters();
+            }
+            else if (newState == GameState.Victory)
+            {
+                // Run finished cleanly -> clear active run so Continue no longer points to the completed final night
+                ClearSavedActiveRun();
+            }
+        }
+
         private void HandleNightCompleted(int night)
         {
-            int damageThisNight = _runState.damageDealtThisNight;
+            int damageThisNight = Mathf.Max(0, _runState.damageDealtThisNight);
+            string damagedSummary = (damageThisNight > 0 && _runState.damagedAnimatronicsThisNight != null && _runState.damagedAnimatronicsThisNight.Count > 0)
+                ? string.Join(", ", _runState.damagedAnimatronicsThisNight)
+                : "";
 
             // Calculate salary if Economy config is assigned
             SalaryBreakdown breakdown;
             if (_economyConfig != null)
             {
                 breakdown = _economyConfig.CalculateSalary(night, damageThisNight);
+                breakdown.damagedSummary = damagedSummary;
             }
             else
             {
                 // Fallback default
                 int @base = 100 + (night - 1) * 50;
-                breakdown = new SalaryBreakdown(night, @base, 0, 0, @base);
+                breakdown = new SalaryBreakdown(night, @base, 0, 0, @base, damagedSummary);
             }
 
+            _lastSalaryBreakdown = breakdown;
             AddMoney(breakdown.totalSalary);
             GameEvents.TriggerSalaryCalculated(breakdown);
 
             // Record history
             _runState.nightHistory.Add(new NightHistoryEntry(night, damageThisNight, 0f, 0, true));
+
+            // Save next night's active run checkpoint (or clear active run if final night of this run was completed!)
+            if (night >= TotalNights)
+            {
+                ClearSavedActiveRun();
+            }
+            else
+            {
+                SaveActiveRunToDisk(nightOverride: night + 1);
+            }
         }
 
         private void HandlePlayerDied(string killer)
         {
             _runState.nightHistory.Add(new NightHistoryEntry(_runState.currentNight, 0, 0f, 0, false));
+            // Death wipes the active roguelite run so Continue clears back to empty
+            ClearSavedActiveRun();
         }
 
         private void HandleRunReset()
         {
             Debug.Log("[RunManager] Death / Reset event received. Clearing RunState!");
+            ClearSavedActiveRun();
             StartNewRun();
         }
         #endregion
