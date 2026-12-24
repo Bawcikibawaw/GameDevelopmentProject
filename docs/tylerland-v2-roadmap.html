@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tylerland: Animal Kingdom — v2.0 Expansion Roadmap</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      background: #0b0e16;
+      color: #e8e4dc;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      line-height: 1.5;
+    }
+
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(11, 14, 22, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255,255,255,0.09);
+      padding: 16px 28px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: 0.02em; color: #f7f2e8; }
+    .brand p { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill-btn {
+      background: #161b28; color: #d1d5db;
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill-btn:hover { border-color: #e2a447; color: #fff; }
+    .pill-btn.active { background: #9b2d22; border-color: #e2a447; color: #fff; }
+
+    .progress-wrap {
+      max-width: 1280px; margin: 22px auto 0; padding: 0 24px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .progress-bar {
+      flex: 1; height: 10px; border-radius: 999px;
+      background: #181e2c; border: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #9b2d22, #e2a447);
+      transition: width 0.25s ease;
+    }
+    .progress-label { font-size: 12.5px; font-weight: 700; color: #e2a447; min-width: 120px; text-align: right; }
+
+    main { max-width: 1280px; margin: 20px auto 60px; padding: 0 24px; display: flex; flex-direction: column; gap: 26px; }
+
+    .phase {
+      background: #111622;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+    .phase.hidden { display: none; }
+    .phase-head {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 10px; margin-bottom: 16px; padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .phase-tag {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+      padding: 3px 9px; border-radius: 999px; margin-right: 10px;
+    }
+    .p1 .phase-tag { background: rgba(59,130,246,0.18); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+    .p2 .phase-tag { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid rgba(244,63,94,0.35); }
+    .p3 .phase-tag { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
+    .p4 .phase-tag { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
+    .p5 .phase-tag { background: rgba(168,85,247,0.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.35); }
+    .p6 .phase-tag { background: rgba(226,164,71,0.18); color: #f4c97a; border: 1px solid rgba(226,164,71,0.35); }
+
+    .phase-title { font-size: 17px; font-weight: 700; color: #f7f2e8; }
+    .phase-goal { font-size: 12.5px; color: #9ca3af; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: #171d2c;
+      border: 1px solid rgba(255,255,255,0.09);
+      border-left: 3px solid #e2a447;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 8px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .card:hover { transform: translateY(-1px); border-color: rgba(226,164,71,0.55); }
+    .card.done { opacity: 0.62; border-left-color: #10b981; }
+    .card.done .card-title { text-decoration: line-through; color: #9ca3af; }
+
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card-title { font-size: 14.5px; font-weight: 700; color: #f7f2e8; }
+    .chk {
+      width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.3);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; color: #064e3b; background: transparent;
+    }
+    .card.done .chk { background: #10b981; border-color: #10b981; color: #fff; }
+    .card-desc { font-size: 12.5px; color: #cbd5e1; }
+    .card-hooks {
+      font-family: 'Cascadia Code', Consolas, monospace;
+      font-size: 11px; color: #f4c97a;
+      background: rgba(226,164,71,0.08);
+      border: 1px solid rgba(226,164,71,0.18);
+      padding: 5px 8px; border-radius: 6px;
+    }
+    .deps { font-size: 11px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>TYLERLAND: ANIMAL KINGDOM — v2.0 Expansion Roadmap</h1>
+      <p>19 Planned Systems &amp; Features • 6 Dependency Phases • Click any card to toggle progress (saved locally)</p>
+    </div>
+    <div class="controls" id="filters">
+      <button class="pill-btn active" data-phase="all">All Phases (19)</button>
+      <button class="pill-btn" data-phase="p1">P1 Foundation</button>
+      <button class="pill-btn" data-phase="p2">P2 Roster &amp; Doggy Dog</button>
+      <button class="pill-btn" data-phase="p3">P3 Roguelike &amp; Economy</button>
+      <button class="pill-btn" data-phase="p4">P4 Minigames &amp; Boss</button>
+      <button class="pill-btn" data-phase="p5">P5 Infinity &amp; Audio</button>
+      <button class="pill-btn" data-phase="p6">P6 Lore &amp; Secrets</button>
+    </div>
+  </header>
+
+  <div class="progress-wrap">
+    <div class="progress-bar"><div class="progress-fill" id="pfill"></div></div>
+    <div class="progress-label" id="plabel">0 / 19 Completed</div>
+  </div>
+
+  <main id="roadmap"></main>
+
+  <script>
+    const PHASES = [
+      {
+        id: "p1", tag: "Phase 1", title: "Core Foundation — New Map & UI Overhaul",
+        goal: "Decouple map geometry & UI shell before expanding the roster, currencies, and game modes.",
+        items: [
+          { id: "new-map", title: "A New Map", desc: "Data-driven MapDefinition supporting new rooms, corridors, camera nodes, and doorway mounts beyond hardcoded 0–3 door indices.", hooks: "MapDefinition • OfficeArtManager • PlayerViewController • CameraMonitorSystem", deps: "Blocks: Animatronic Pool, Doggy Dog, THE BOSS" },
+          { id: "ui-change", title: "Change the UI", desc: "Modular UI overhaul across HUD, Main Menu, Rear Panels, Shops, Paycheck, and Codex with clean slots for Items, Tyler Coin, and Infinity Mode.", hooks: "OfficeHUD • MainMenuController • BetweenNightsUI", deps: "Blocks: Items, Tyler Coin, Meta-Upgrades, Infinity Mode" }
+        ]
+      },
+      {
+        id: "p2", tag: "Phase 2", title: "Animatronic Pool, Doggy Dog & Roster Balance",
+        goal: "Make threats dynamically draftable per run and integrate Doggy Dog end-to-end.",
+        items: [
+          { id: "anim-pool", title: "Pool of Animatronics", desc: "AnimatronicPoolConfig for run-time roster drafting, dynamic station/camera assignment, Continue persistence, and pool-aware shop tabs.", hooks: "AnimatronicPoolConfig • AnimatronicManager • RunManager • ShopCatalog", deps: "Requires: New Map" },
+          { id: "doggy-dog", title: "Implementation of Doggy Dog", desc: "Full new mascot in the pool: DoggyDog.asset, unique Normal & Nightmare counter rules, camera AI, counter-weapon, shop entries, and voiceline hooks.", hooks: "DoggyDog.asset • AttackResolver • AnimatronicUnit • SpecialWeaponSystem", deps: "Requires: Pool of Animatronics" },
+          { id: "anim-balance", title: "Balance of the Animatronics", desc: "Data-driven difficulty curves, tick pacing, retreat cooldowns, simultaneous-breach caps, and door-wear parity across the full pool.", hooks: "AnimatronicConfig • NightConfig • AttackResolver", deps: "Iterative across Phase 2 & Phase 6" }
+        ]
+      },
+      {
+        id: "p3", tag: "Phase 3", title: "Roguelike Depth, Items, Tyler Coin & Meta-Upgrades",
+        goal: "Expand replayability with active items, run modifiers, a dedicated Tyler Coin economy, and permanent meta-trees.",
+        items: [
+          { id: "roguelike", title: "General Rogue-like Mechanics", desc: "Shift mutators/modifiers, synergy tags (Door/Optics/Stealth), shop rerolls, branching 6 AM events, and run-history tracking.", hooks: "RunModifierSystem • RunManager • BetweenNightsUI", deps: "Requires: UI Overhaul, Pool" },
+          { id: "items", title: "Items", desc: "Active consumables & passive gadgets (battery cells, jammers, lures, quick-patch kits) with inventory UI and run/meta lifecycles.", hooks: "ItemDefinition • PlayerInventoryManager • OfficeHUD", deps: "Requires: UI Overhaul" },
+          { id: "tyler-coin", title: "TYLER COIN", desc: "Signature meta/skill currency earned from clean nights, Infinity milestones, challenges, and secrets — separate from Salary ($) and Soul Coins.", hooks: "MetaProgressionManager • EconomyConfig • GameEvents", deps: "Requires: UI Overhaul" },
+          { id: "meta-upgrades", title: "Meta-Upgrades", desc: "Tiered permanent upgrade tree / prize counter (loadouts, item slots, rerolls, battery efficiency, pool unlocks) in tylerland_meta.json v2.", hooks: "MetaUpgradeCatalog • MetaProgressionManager", deps: "Requires: TYLER COIN" }
+        ]
+      },
+      {
+        id: "p4", tag: "Phase 4", title: "New Minigames & THE BOSS",
+        goal: "Deliver narrative VHS sequences for new mascots and a showstopping multi-phase boss climax.",
+        items: [
+          { id: "new-minigames", title: "New Minigames for New Animatronics", desc: "Modular VHS tape registry so Doggy Dog and every new pool mascot gets an unskippable retro minigame, 2-page newspaper, and permanent weapon unlock.", hooks: "RetroMinigamePlayer • MinigameDefinition • BetweenNightsUI", deps: "Requires: Doggy Dog, Animatronic Pool" },
+          { id: "the-boss", title: "THE BOSS", desc: "Signature multi-phase boss architecture utilizing the New Map, Items, Pool callbacks, stagger/phase HUD, unique QTEs, and True Ending rewards.", hooks: "BossController • QteSystem • MapDefinition", deps: "Requires: New Map, Pool, Items" }
+        ]
+      },
+      {
+        id: "p5", tag: "Phase 5", title: "Infinity Mode, Jumpscares & Full Audio/Voice Stack",
+        goal: "Add endless escalating gameplay and upgrade horror impact across visuals, SFX, music, and voice acting.",
+        items: [
+          { id: "infinity", title: "Infinity Mode (Rising Aggressiveness)", desc: "Endless shift loop where AI aggressiveness, tick speed, multi-threat overlap, and pool rotations climb indefinitely, awarding Tyler Coins & high scores.", hooks: "InfinityModeController • NightClock • AnimatronicManager", deps: "Requires: Pool, Items, Balance, THE BOSS" },
+          { id: "jumpscares", title: "Jumpscares", desc: "Upgraded multi-frame/procedural jumpscare pipeline covering the entire pool, Doggy Dog, and THE BOSS with Normal/Nightmare kill variants.", hooks: "JumpscareManager • AnimatronicConfig", deps: "Requires: Pool, Doggy Dog, THE BOSS" },
+          { id: "sfx-system", title: "Sound Effects & Audio System", desc: "Centralized AudioSystem with AudioMixer buses (Master/SFX/Music/Voice/Ambience), station-based 3D stereo panning, and priority ducking.", hooks: "AudioSystem • AudioMixer • ProceduralAudioFactory", deps: "Independent — feeds Voices & Soundtrack" },
+          { id: "soundtrack", title: "Soundtrack", desc: "Adaptive MusicDirector with menu, tension-layered shift ambience, shop themes, VHS tracks, boss themes, and Infinity heat crossfades.", hooks: "MusicDirector • MenuMusicManager", deps: "Requires: Audio System" },
+          { id: "voices", title: "Voices for Voicelines", desc: "Full cast voice-acting integration (Elliot, original 4, Doggy Dog, new pool, Mara, THE BOSS) with subtitle sync and anti-overlap queueing.", hooks: "AnimatronicVoicelineBank • AnimatronicVoicelinePlayer • PhoneSystem", deps: "Requires: Audio System, Doggy Dog, THE BOSS" }
+        ]
+      },
+      {
+        id: "p6", tag: "Phase 6", title: "Lore Adjustment, Lore Drops & Easter Eggs",
+        goal: "Unify the expanded cast and currencies into canon and seed discoverable secrets.",
+        items: [
+          { id: "lore-adj", title: "Lore Adjustment", desc: "Canon pass aligning Grail Robotics, Percival Summers, Elliot Mercer, Doggy Dog, the animatronic pool, Tyler Coins, and THE BOSS.", hooks: "Phone Transcripts • Newspapers • GDD Canon", deps: "Requires: Doggy Dog, New Minigames, THE BOSS" },
+          { id: "lore-drops", title: "Lore Drops", desc: "New 2-page Dallas County Gazette clippings, secret maintenance logs, rare phone intercepts, and categorized Gothic Codex archives.", hooks: "CodexCatalog • BetweenNightsUI", deps: "Requires: Lore Adjustment, UI Overhaul" },
+          { id: "easter-eggs", title: "Easter Eggs", desc: "Rare camera/poster hallucinations, secret desk/Mara/Tyler Coin interactions, Main Menu diorama events, and hidden Doggy Dog secrets.", hooks: "EasterEggDirector • CameraMonitorSystem • MainMenuOfficeDiorama", deps: "Requires: New Map, Lore Adjustment, Audio System" }
+        ]
+      }
+    ];
+
+    const STORE_KEY = "tylerland_v2_roadmap_done";
+    let done = new Set(JSON.parse(localStorage.getItem(STORE_KEY) || "[]"));
+
+    function save() {
+      localStorage.setItem(STORE_KEY, JSON.stringify([...done]));
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const total = PHASES.reduce((s, p) => s + p.items.length, 0);
+      const pct = Math.round((done.size / total) * 100);
+      document.getElementById("pfill").style.width = pct + "%";
+      document.getElementById("plabel").textContent = `${done.size} / ${total} Completed`;
+    }
+
+    function render() {
+      const main = document.getElementById("roadmap");
+      main.innerHTML = "";
+      PHASES.forEach(p => {
+        const sec = document.createElement("section");
+        sec.className = `phase ${p.id}`;
+        sec.dataset.phase = p.id;
+        sec.innerHTML = `
+          <div class="phase-head">
+            <div><span class="phase-tag">${p.tag}</span><span class="phase-title">${p.title}</span></div>
+            <div class="phase-goal">${p.goal}</div>
+          </div>
+          <div class="cards"></div>
+        `;
+        const grid = sec.querySelector(".cards");
+        p.items.forEach(item => {
+          const isDone = done.has(item.id);
+          const card = document.createElement("div");
+          card.className = "card" + (isDone ? " done" : "");
+          card.innerHTML = `
+            <div class="card-top">
+              <div class="card-title">${item.title}</div>
+              <span class="chk">${isDone ? "✓" : ""}</span>
+            </div>
+            <div class="card-desc">${item.desc}</div>
+            <div class="card-hooks">${item.hooks}</div>
+            <div class="deps">${item.deps}</div>
+          `;
+          card.addEventListener("click", () => {
+            if (done.has(item.id)) done.delete(item.id); else done.add(item.id);
+            card.classList.toggle("done");
+            card.querySelector(".chk").textContent = done.has(item.id) ? "✓" : "";
+            save();
+          });
+          grid.appendChild(card);
+        });
+        main.appendChild(sec);
+      });
+      updateProgress();
+    }
+
+    document.getElementById("filters").addEventListener("click", e => {
+      const btn = e.target.closest(".pill-btn");
+      if (!btn) return;
+      document.querySelectorAll(".pill-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.phase;
+      document.querySelectorAll(".phase").forEach(sec => {
+        sec.classList.toggle("hidden", target !== "all" && sec.dataset.phase !== target);
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
