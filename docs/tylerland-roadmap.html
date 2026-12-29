@@ -6,119 +6,157 @@
   <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
-  <title>Tylerland — Developer Systems Roadmap (Mobile & Desktop)</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>Tylerland — v2.0 Expansion Systems Roadmap</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #0c1221; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; touch-action: none; }
-
-    #canvas {
-      width: 100vw;
-      height: 100vh;
-      position: relative;
-      overflow: hidden;
-      cursor: grab;
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0c1221; color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       touch-action: none;
+    }
+
+    /* Background subtle blueprint grid */
+    #canvas {
+      width: 100vw; height: 100vh; position: relative; overflow: hidden;
+      cursor: grab; touch-action: none;
+      background-image:
+        radial-gradient(rgba(148,163,184,0.09) 1px, transparent 1px);
+      background-size: 28px 28px;
     }
     #canvas.dragging { cursor: grabbing; }
 
-    /* Single transform container — nodes + SVG live here */
     #world {
+      position: absolute; top: 0; left: 0;
+      transform-origin: 0 0; touch-action: none;
+    }
+
+    /* Phase column headers inside world */
+    .phase-header {
       position: absolute;
-      top: 0; left: 0;
-      transform-origin: 0 0;
-      touch-action: none;
+      width: 248px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255,255,255,0.1);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .phase-header .ph-num {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.12em;
+      text-transform: uppercase; opacity: 0.75;
+    }
+    .phase-header .ph-name {
+      font-size: 13px; font-weight: 800; color: #f8fafc; margin-top: 2px;
     }
 
     .node {
       position: absolute;
       border-radius: 12px;
-      padding: 12px 16px;
-      min-width: 180px;
-      max-width: 240px;
+      padding: 12px 15px;
+      width: 248px;
       cursor: move;
-      user-select: none;
-      -webkit-user-select: none;
-      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+      user-select: none; -webkit-user-select: none;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
       border: 2px solid transparent;
       z-index: 2;
       touch-action: none;
     }
-    .node:hover {
-      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-      z-index: 10;
-    }
+    .node:hover { box-shadow: 0 10px 26px rgba(0,0,0,0.4); z-index: 10; }
     .node.selected {
       border-color: #6366f1 !important;
-      box-shadow: 0 0 0 3px rgba(99,102,241,0.35), 0 8px 24px rgba(0,0,0,0.3);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.38), 0 10px 28px rgba(0,0,0,0.45);
       z-index: 15;
     }
     .node.connected-peer {
-      border-color: rgba(165,180,252,0.7) !important;
-      box-shadow: 0 0 0 2px rgba(99,102,241,0.2);
+      border-color: rgba(165,180,252,0.8) !important;
+      box-shadow: 0 0 0 2px rgba(99,102,241,0.22);
     }
-    .node-title { font-weight: 700; font-size: 13px; line-height: 1.3; margin-bottom: 4px; }
-    .node-section { font-size: 11px; opacity: 0.6; margin-bottom: 3px; font-weight: 600; }
-    .node-desc { font-size: 11px; opacity: 0.78; line-height: 1.35; }
+    .node.done { opacity: 0.65; }
+    .node.done .node-title { text-decoration: line-through; }
+
+    .node-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .node-section { font-size: 10.5px; opacity: 0.68; font-weight: 700; letter-spacing: 0.04em; }
+    .node-check {
+      width: 18px; height: 18px; border-radius: 5px;
+      border: 1.5px solid rgba(255,255,255,0.32);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; cursor: pointer;
+      background: rgba(0,0,0,0.22); color: transparent;
+      transition: all 0.15s;
+    }
+    .node.done .node-check { background: #10b981; border-color: #10b981; color: #fff; }
+    .node-title { font-weight: 800; font-size: 13.5px; line-height: 1.28; margin-bottom: 5px; }
+    .node-desc { font-size: 11px; opacity: 0.82; line-height: 1.38; }
     .node-tier {
-      display: inline-block; font-size: 9px; font-weight: 700;
+      display: inline-block; font-size: 9px; font-weight: 800;
       text-transform: uppercase; letter-spacing: 0.6px;
-      padding: 2px 6px; border-radius: 4px; margin-top: 6px;
+      padding: 2px 7px; border-radius: 4px; margin-top: 7px;
     }
 
-    .cat-core { background: #1e293b; color: #e2e8f0; border-color: #334155; }
-    .cat-core .node-tier { background: #475569; color: #e2e8f0; }
-    .cat-office { background: #1e3a5f; color: #bfdbfe; border-color: #2563eb; }
-    .cat-office .node-tier { background: #2563eb; color: #fff; }
-    .cat-animatronic { background: #3b1a2e; color: #fda4af; border-color: #e11d48; }
-    .cat-animatronic .node-tier { background: #e11d48; color: #fff; }
-    .cat-economy { background: #1a3326; color: #a7f3d0; border-color: #10b981; }
-    .cat-economy .node-tier { background: #10b981; color: #064e3b; }
-    .cat-presentation { background: #2d1f47; color: #d8b4fe; border-color: #8b5cf6; }
-    .cat-presentation .node-tier { background: #8b5cf6; color: #fff; }
-    .cat-tools { background: #3b2f1a; color: #fde68a; border-color: #f59e0b; }
-    .cat-tools .node-tier { background: #f59e0b; color: #422006; }
+    /* Phase Category Palettes (matching existing site visual system) */
+    .cat-foundation   { background: #1e3a5f; color: #dbeafe; border-color: #2563eb; }
+    .cat-foundation .node-tier { background: #2563eb; color: #fff; }
 
-    /* SVG connections */
+    .cat-roster       { background: #3b1a2e; color: #fecdd3; border-color: #e11d48; }
+    .cat-roster .node-tier { background: #e11d48; color: #fff; }
+
+    .cat-roguelike    { background: #133529; color: #a7f3d0; border-color: #10b981; }
+    .cat-roguelike .node-tier { background: #10b981; color: #052e16; }
+
+    .cat-climax       { background: #1e293b; color: #e2e8f0; border-color: #6366f1; }
+    .cat-climax .node-tier { background: #6366f1; color: #fff; }
+
+    .cat-endgame      { background: #2d1f47; color: #e9d5ff; border-color: #8b5cf6; }
+    .cat-endgame .node-tier { background: #8b5cf6; color: #fff; }
+
+    .cat-lore         { background: #3b2a14; color: #fde68a; border-color: #f59e0b; }
+    .cat-lore .node-tier { background: #f59e0b; color: #451a03; }
+
     svg#connections {
-      position: absolute;
-      top: 0; left: 0;
-      overflow: visible;
-      pointer-events: none;
-      z-index: 1;
+      position: absolute; top: 0; left: 0;
+      overflow: visible; pointer-events: none; z-index: 1;
     }
 
-    /* Fixed UI overlays */
+    /* Fixed UI Overlays */
     #title-bar {
       position: fixed; top: 12px; left: 12px;
       background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
-      padding: 10px 16px; z-index: 100; color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      padding: 10px 15px; z-index: 100; color: #e2e8f0;
       max-width: calc(100vw - 24px);
     }
     #title-bar h1 { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; }
-    #title-bar p  { font-size: 11px; opacity: 0.65; margin-top: 2px; }
+    #title-bar p { font-size: 11px; opacity: 0.68; margin-top: 2px; }
+    .progress-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; color: #fcd34d;
+      background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.35);
+      padding: 3px 9px; border-radius: 999px; margin-left: 8px;
+    }
 
     #toolbar {
       position: fixed; top: 12px; right: 12px;
       display: flex; gap: 6px; z-index: 100;
       flex-wrap: wrap; justify-content: flex-end;
+      max-width: 56vw;
     }
     .tool-btn {
       background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
       border: 1px solid rgba(255,255,255,0.12); color: #e2e8f0;
-      padding: 6px 12px; border-radius: 8px; cursor: pointer;
-      font-size: 12px; font-weight: 600; transition: all 0.15s;
+      padding: 6px 11px; border-radius: 8px; cursor: pointer;
+      font-size: 11.5px; font-weight: 600; transition: all 0.15s;
       display: inline-flex; align-items: center; gap: 5px;
       text-decoration: none;
     }
-    .tool-btn:hover, .tool-btn:active { background: rgba(30,41,59,0.98); border-color: #6366f1; }
+    .tool-btn:hover, .tool-btn:active { background: rgba(30,41,59,0.98); border-color: #6366f1; color: #fff; }
     .tool-btn.highlight { background: #4338ca; color: #fff; border-color: #818cf8; }
+    .tool-btn.amber { background: rgba(180,83,9,0.85); color: #fff; border-color: #f59e0b; }
 
     #legend {
       position: fixed; bottom: 12px; left: 12px;
       background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.09); border-radius: 12px;
       padding: 10px 14px; z-index: 100; color: #e2e8f0;
     }
     .legend-item { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 3px; }
@@ -126,17 +164,76 @@
 
     #minimap {
       position: fixed; bottom: 12px; right: 12px;
-      width: 200px; height: 130px;
+      width: 210px; height: 132px;
       background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.09); border-radius: 10px;
       z-index: 100; overflow: hidden;
     }
-    #minimap canvas { width: 100%; height: 100%; }
+    #minimap canvas { width: 100%; height: 100%; display: block; }
 
-    /* Modal for Phone QR Connection */
+    /* Node Detail Drawer */
+    #inspector {
+      position: fixed; right: 12px; top: 62px; width: 320px; max-height: calc(100vh - 210px);
+      overflow-y: auto;
+      background: rgba(15,23,42,0.96); backdrop-filter: blur(14px);
+      border: 1px solid rgba(99,102,241,0.45); border-radius: 14px;
+      padding: 16px; z-index: 110; color: #e2e8f0;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+      display: none;
+    }
+    #inspector.visible { display: block; }
+    #inspector h3 { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+    #inspector .ins-meta { font-size: 11px; color: #a5b4fc; font-weight: 700; margin-bottom: 8px; }
+    #inspector .ins-desc { font-size: 12.5px; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px; }
+    #inspector .ins-box {
+      background: rgba(0,0,0,0.32); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 8px; padding: 9px 10px; margin-bottom: 10px;
+    }
+    #inspector .ins-label { font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px; }
+    #inspector .ins-code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #fcd34d; line-height: 1.45; }
+    .peer-chip {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      background: rgba(99,102,241,0.2); border: 1px solid rgba(99,102,241,0.4);
+      color: #c7d2fe; padding: 3px 8px; border-radius: 6px; margin: 2px 4px 2px 0;
+      cursor: pointer;
+    }
+    .peer-chip:hover { background: rgba(99,102,241,0.4); color: #fff; }
+    .done-btn {
+      width: 100%; padding: 8px 12px; border-radius: 8px; border: none;
+      font-size: 12px; font-weight: 700; cursor: pointer; margin-top: 4px;
+      background: #10b981; color: #052e16;
+    }
+    .done-btn.is-done { background: #334155; color: #e2e8f0; }
+
+    /* List View Overlay (great for mobile & quick reading) */
+    #listView {
+      position: fixed; inset: 0; z-index: 150;
+      background: #0c1221; overflow-y: auto;
+      padding: 76px 18px 90px; display: none;
+      touch-action: pan-y;
+    }
+    #listView.visible { display: block; }
+    .lv-inner { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .lv-phase {
+      background: #111827; border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 16px 18px;
+    }
+    .lv-phase h2 { font-size: 15px; font-weight: 800; color: #f8fafc; margin-bottom: 12px; }
+    .lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .lv-card {
+      background: #182235; border: 1px solid rgba(255,255,255,0.08);
+      border-left: 3px solid #6366f1; border-radius: 10px; padding: 12px;
+      cursor: pointer;
+    }
+    .lv-card.done { opacity: 0.6; border-left-color: #10b981; }
+    .lv-card h4 { font-size: 13.5px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+    .lv-card p { font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
+    .lv-card .hooks { font-family: monospace; font-size: 10.5px; color: #fcd34d; }
+
+    /* Phone QR Modal */
     #phoneModal {
       position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px);
-      z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px;
+      z-index: 220; display: none; align-items: center; justify-content: center; padding: 16px;
     }
     #phoneModal.visible { display: flex; }
     .modal-box {
@@ -145,44 +242,41 @@
       box-shadow: 0 20px 40px rgba(0,0,0,0.6);
     }
 
-    /* Mobile Responsive Media Queries */
     @media (max-width: 768px) {
-      #title-bar {
-        top: 8px; left: 8px; right: 8px; padding: 8px 12px;
-        border-radius: 10px;
-      }
+      #title-bar { top: 8px; left: 8px; right: 8px; padding: 8px 12px; border-radius: 10px; }
       #title-bar h1 { font-size: 13px; }
       #title-bar p { display: none; }
       #toolbar {
-        top: auto; bottom: 8px; left: 8px; right: 8px;
+        top: auto; bottom: 8px; left: 8px; right: 8px; max-width: none;
         justify-content: center; gap: 4px;
         background: rgba(15,23,42,0.95); backdrop-filter: blur(12px);
         padding: 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);
       }
-      .tool-btn { padding: 6px 10px; font-size: 11px; flex: 1; justify-content: center; }
-      #minimap { display: none; }
-      #legend { display: none; }
+      .tool-btn { padding: 6px 8px; font-size: 10.5px; justify-content: center; }
+      #minimap, #legend { display: none; }
+      #inspector {
+        top: auto; bottom: 64px; left: 8px; right: 8px; width: auto; max-height: 46vh;
+      }
     }
   </style>
 </head>
 <body>
 
   <div id="title-bar">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
       <div>
-        <h1>🎮 Tylerland — Developer Systems Roadmap</h1>
-        <p>1-Finger Drag & Pan · 2-Finger Pinch Zoom · Tap Node to Highlight Connections</p>
+        <h1>🚀 Tylerland — v2.0 Expansion Roadmap <span class="progress-pill" id="progPill">0 / 19 Done</span></h1>
+        <p>Drag Nodes · Scroll/Pinch Zoom · Click Any System for Unity Hooks, Dependencies &amp; Checklist</p>
       </div>
-      <button class="tool-btn highlight" onclick="togglePhoneModal()" style="margin-left:8px;">
-        📱 Phone
-      </button>
+      <button class="tool-btn highlight" onclick="togglePhoneModal()">📱 QR</button>
     </div>
   </div>
 
   <div id="toolbar">
-    <a href="tylerland-art-roadmap.html" class="tool-btn highlight">🎨 2D Art Map</a>
-    <a href="tylerland-scripts-roadmap.html" class="tool-btn highlight">🧩 30 Scripts Map</a>
-    <button class="tool-btn" onclick="resetView()">⊞ Reset</button>
+    <a href="index.html" class="tool-btn">🏠 Portal</a>
+    <button class="tool-btn amber" id="viewModeBtn" onclick="toggleListView()">📋 List View</button>
+    <a href="tylerland-scripts-roadmap.html" class="tool-btn highlight">🧩 Scripts Map</a>
+    <a href="tylerland-art-roadmap.html" class="tool-btn">🎨 2D Art</a>
     <button class="tool-btn" onclick="fitAll()">⊡ Fit All</button>
     <button class="tool-btn" id="toggleConns" onclick="toggleConnections()">⊘ Lines</button>
   </div>
@@ -190,117 +284,258 @@
   <div id="canvas">
     <div id="world">
       <svg id="connections" width="1" height="1"></svg>
-      <!-- nodes are appended here by JS -->
     </div>
   </div>
 
-  <div id="legend">
-    <div style="font-weight:700;font-size:12px;margin-bottom:6px;">Systems</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#334155;"></div> Core Run Systems</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#2563eb;"></div> Office Systems</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div> Animatronic Systems</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> Economy & Shops</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6;"></div> Presentation</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;"></div> Debug & Tools</div>
-    <div style="font-size:9.5px;opacity:0.5;margin-top:6px;border-top:1px solid rgba(255,255,255,0.1);padding-top:4px;">
-      MVP · Full · Stretch
+  <div id="inspector">
+    <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
+      <div>
+        <div class="ins-meta" id="insMeta">PHASE 1</div>
+        <h3 id="insTitle">System Name</h3>
+      </div>
+      <button onclick="clearSelection()" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">✕</button>
     </div>
+    <p class="ins-desc" id="insDesc"></p>
+    <div class="ins-box">
+      <div class="ins-label">Unity Scripts &amp; Assets</div>
+      <div class="ins-code" id="insHooks"></div>
+    </div>
+    <div class="ins-box">
+      <div class="ins-label">Connected Systems</div>
+      <div id="insPeers"></div>
+    </div>
+    <button class="done-btn" id="insDoneBtn" onclick="toggleSelectedDone()">✓ Mark Completed</button>
+  </div>
+
+  <div id="listView">
+    <div class="lv-inner" id="lvContainer"></div>
+  </div>
+
+  <div id="legend">
+    <div style="font-weight:800;font-size:12px;margin-bottom:6px;">v2.0 Phases (19 Systems)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#2563eb;"></div> P1 · Core Foundation</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div> P2 · Roster &amp; Doggy Dog</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> P3 · Roguelike &amp; Economy</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#6366f1;"></div> P4 · Minigames &amp; THE BOSS</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6;"></div> P5 · Infinity, Jumpscares &amp; Audio</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;"></div> P6 · Lore &amp; Easter Eggs</div>
   </div>
 
   <div id="minimap"><canvas id="minimapCanvas"></canvas></div>
 
-  <!-- Phone Connect & QR Modal -->
   <div id="phoneModal" onclick="if(event.target===this) togglePhoneModal()">
     <div class="modal-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <h3 style="font-weight:800; font-size:16px; color:#a5b4fc;">📱 Open on Your Phone</h3>
-        <button onclick="togglePhoneModal()" style="color:#94a3b8; font-size:18px;">✕</button>
+        <button onclick="togglePhoneModal()" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">✕</button>
       </div>
-      <p style="font-size:12px; color:#94a3b8; margin-bottom:16px;">
-        Connect your phone to the same Wi-Fi and scan this QR code with your camera:
-      </p>
-      <div style="background:#fff; padding:12px; border-radius:12px; display:inline-block; margin-bottom:14px;">
-        <img id="qrCodeImg" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=http://192.168.1.30:8080/tylerland-roadmap.html" alt="QR Code" width="180" height="180" style="display:block;">
+      <p style="font-size:12px; color:#94a3b8; margin-bottom:14px;">Scan to open this live roadmap on mobile:</p>
+      <div style="background:#fff; padding:12px; border-radius:12px; display:inline-block; margin-bottom:12px;">
+        <img id="qrCodeImg" src="" alt="QR Code" width="180" height="180" style="display:block;">
       </div>
-      <div id="phoneUrlText" style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; font-family:monospace; font-size:12px; color:#c7d2fe; word-break:break-all; margin-bottom:14px;">
-        http://192.168.1.30:8080/tylerland-roadmap.html
-      </div>
-      <p style="font-size:11px; color:#64748b;">
-        Full touch drag & pinch-to-zoom enabled on iPhone Safari & Android Chrome!
-      </p>
+      <div id="phoneUrlText" style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; font-family:monospace; font-size:11.5px; color:#c7d2fe; word-break:break-all;"></div>
     </div>
   </div>
 
 <script>
-// ─── DATA ───────────────────────────────────────────────────────────
+const PHASE_HEADERS = [
+  { num: 'Phase 1', name: 'Core Foundation',          x: 60,   y: 16 },
+  { num: 'Phase 2', name: 'Roster & Doggy Dog',       x: 370,  y: 16 },
+  { num: 'Phase 3', name: 'Roguelike & Economy',      x: 680,  y: 16 },
+  { num: 'Phase 4', name: 'Minigames & THE BOSS',     x: 990,  y: 16 },
+  { num: 'Phase 5', name: 'Infinity, Scares & Audio', x: 1300, y: 16 },
+  { num: 'Phase 6', name: 'Lore & Easter Eggs',       x: 1610, y: 16 },
+];
+
 const nodes = [
-  // Core Run Systems (col 1)
-  { id: 'fsm',       cat: 'core',        tier: 'MVP',     sec: '§3.1', title: 'Game Flow\nState Machine',      desc: 'Boot→Menu→Night→Shop→Dead loop',                      x: 80,   y: 80 },
-  { id: 'clock',     cat: 'core',        tier: 'MVP',     sec: '§3.2', title: 'Night Clock',                  desc: '12AM–6AM, 90s/hr, hourBlend',                          x: 80,   y: 230 },
-  { id: 'runmgr',    cat: 'core',        tier: 'MVP',     sec: '§3.3', title: 'Run Manager',                  desc: 'RunState (money, upgrades, weapons, damage)',           x: 80,   y: 380 },
-  { id: 'meta',      cat: 'core',        tier: 'MVP',     sec: '§3.4', title: 'Meta Progression\n& Save/Load',desc: 'Soul Coins, unlocks, JSON save',                       x: 80,   y: 540 },
+  // Phase 1 — Core Foundation
+  {
+    id: 'new-map', cat: 'foundation', tier: 'Phase 1', sec: 'P1.1',
+    title: 'A New Map',
+    desc: 'Data-driven MapDefinition supporting new rooms, corridors, camera nodes & doorway mounts beyond hardcoded 0–3 indices.',
+    hooks: 'MapDefinition · OfficeArtManager · PlayerViewController · DoorSystemManager · CameraMonitorSystem',
+    x: 60, y: 100
+  },
+  {
+    id: 'ui-change', cat: 'foundation', tier: 'Phase 1', sec: 'P1.2',
+    title: 'Change the UI',
+    desc: 'Full modular UI overhaul across HUD, Main Menu, Rear Panels, Shops, Paycheck & Codex with slots for Items, Tyler Coin & Infinity Mode.',
+    hooks: 'OfficeHUD · MainMenuController · BetweenNightsUI · SettingsPanelUI',
+    x: 60, y: 310
+  },
 
-  // Office Systems (col 2)
-  { id: 'view',      cat: 'office',      tier: 'MVP',     sec: '§4.1', title: 'Player View\n& Input (2.5D)',   desc: '3D camera rotation in 100% 2D sprite office, 4 angles', x: 400,  y: 60 },
-  { id: 'cameras',   cat: 'office',      tier: 'MVP',     sec: '§4.2', title: '4-Room Camera\nSystem (2D)',    desc: '4 Animatronic Rooms: 100% 2D fixed anchor positions per phase (no zooming/creeping toward camera)', x: 400,  y: 210 },
-  { id: 'doors',     cat: 'office',      tier: 'MVP',     sec: '§4.3', title: 'Door System (2D)',              desc: 'Energy (no night regen) + Durability, 2D sprite shutters', x: 400,  y: 370 },
-  { id: 'attack',    cat: 'office',      tier: 'MVP',     sec: '§4.4', title: 'Attack Window\n& Resolution',  desc: 'Per-character windows (20s/15s/12s/10s/8s) → kill or block', x: 400,  y: 530 },
-  { id: 'phone',     cat: 'office',      tier: 'MVP',     sec: '§4.5', title: 'Phone System',                 desc: 'Scheduled calls, subtitles, lore hooks',               x: 400,  y: 680 },
+  // Phase 2 — Roster & Doggy Dog
+  {
+    id: 'anim-pool', cat: 'roster', tier: 'Phase 2', sec: 'P2.1',
+    title: 'Pool of Animatronics',
+    desc: 'AnimatronicPoolConfig for run-time roster drafting, dynamic station/camera assignment, Continue save persistence & pool-aware shop tabs.',
+    hooks: 'AnimatronicPoolConfig · AnimatronicManager · RunManager · ShopCatalog',
+    x: 370, y: 100
+  },
+  {
+    id: 'doggy-dog', cat: 'roster', tier: 'Phase 2', sec: 'P2.2',
+    title: 'Implementation of\nDoggy Dog',
+    desc: 'Full new animatronic in the pool: DoggyDog.asset, unique Normal & Nightmare counter rules, camera AI, signature weapon & voiceline bank.',
+    hooks: 'DoggyDog.asset · AnimatronicUnit · AttackResolver · SpecialWeaponSystem · AnimatronicVoicelineBank',
+    x: 370, y: 300
+  },
+  {
+    id: 'anim-balance', cat: 'roster', tier: 'Phase 2 & 6', sec: 'P2.3',
+    title: 'Balance of the\nAnimatronics',
+    desc: 'Data-driven difficulty curves, tick pacing, retreat cooldowns, simultaneous-breach fairness caps & door-wear parity across the entire pool.',
+    hooks: 'AnimatronicConfig · NightConfig · AttackResolver · DifficultyCurveAsset',
+    x: 370, y: 505
+  },
 
-  // Animatronic Systems (col 3 — GDD Section 4)
-  { id: 'progai',    cat: 'animatronic', tier: 'MVP',     sec: '§5.1', title: 'Progression AI',               desc: 'Fixed anchor positions per phase (no creeping). Damage triggers Form Change + Location Change', x: 740,  y: 60 },
-  { id: 'cast',      cat: 'animatronic', tier: 'MVP',     sec: '§5.2', title: 'Cast Config (2D)',              desc: 'Tyler the Lion, Orville the Orca, Sandy the Snake, Erle the Eagle (Fixed phase anchors)', x: 740,  y: 210 },
-  { id: 'snake',     cat: 'animatronic', tier: 'Full',    sec: '§5.3', title: 'Nightmare Sandy:\nDecoys & Spoofing', desc: '5 stages, 8s window, shed decoy shells at fixed anchors, feed spoofing', x: 740,  y: 370 },
-  { id: 'jumpscare', cat: 'animatronic', tier: 'MVP',     sec: '§5.4', title: 'Attack &\nJumpscare (2D)',     desc: 'Distinct Normal & Nightmare 2D jumpscare frames + GDD kills', x: 740,  y: 520 },
-  { id: 'weapons',   cat: 'animatronic', tier: 'Full',    sec: '§5.5', title: 'Special Weapons',              desc: 'Permanent unlocks (1/run): Hits trigger Form Change (Nightmare) + Location Change (room retreat)', x: 740,  y: 670 },
-  { id: 'damage',    cat: 'animatronic', tier: 'Full',    sec: '§5.6', title: 'Nightmare System (2D)',         desc: 'When damaged: Form changes (nightmare sprites) AND Location changes (relocates to stage 0)', x: 740,  y: 820 },
-  { id: 'boss',      cat: 'animatronic', tier: 'Stretch', sec: '§5.7', title: 'True Final Boss',              desc: 'Requires all 4 Nightmare forms active in the same run (§4.7)', x: 740,  y: 970 },
+  // Phase 3 — Roguelike & Economy
+  {
+    id: 'roguelike', cat: 'roguelike', tier: 'Phase 3', sec: 'P3.1',
+    title: 'General Rogue-like\nMechanics',
+    desc: 'Shift mutators/modifiers, synergy tags (Door/Optics/Stealth), shop rerolls, branching 6 AM intermission events & run-history tracking.',
+    hooks: 'RunModifierSystem · RunManager · BetweenNightsUI',
+    x: 680, y: 100
+  },
+  {
+    id: 'items', cat: 'roguelike', tier: 'Phase 3', sec: 'P3.2',
+    title: 'Items System',
+    desc: 'Active consumables & passive gadgets (battery cells, jammers, decoys, patch kits) carried in a shift inventory bar with run/meta lifecycles.',
+    hooks: 'ItemDefinition · PlayerInventoryManager · OfficeHUD · RunManager',
+    x: 680, y: 295
+  },
+  {
+    id: 'tyler-coin', cat: 'roguelike', tier: 'Phase 3', sec: 'P3.3',
+    title: 'TYLER COIN',
+    desc: 'Dedicated skill/meta currency separate from Salary ($) & Soul Coins — earned from clean nights, Infinity milestones, challenges & secrets.',
+    hooks: 'MetaProgressionManager · EconomyConfig · GameEvents.OnTylerCoinsChanged',
+    x: 680, y: 485
+  },
+  {
+    id: 'meta-upgrades', cat: 'roguelike', tier: 'Phase 3', sec: 'P3.4',
+    title: 'Meta-Upgrades',
+    desc: 'Tiered permanent upgrade tree / prize counter (starting loadouts, extra item slots, rerolls, battery efficiency, pool unlocks) in meta v2.',
+    hooks: 'MetaUpgradeCatalog · MetaProgressionManager · tylerland_meta.json',
+    x: 680, y: 675
+  },
 
-  // Economy (col 4)
-  { id: 'salary',    cat: 'economy',     tier: 'MVP',     sec: '§6.1', title: 'Night End\n& Salary',          desc: 'Base + bonus − repairs, breakdown screen',             x: 1100, y: 80 },
-  { id: 'shop',      cat: 'economy',     tier: 'MVP',     sec: '§6.2', title: 'Normal Shop',                  desc: '4 offers, reroll, stackable upgrades',                 x: 1100, y: 260 },
-  { id: 'soulshop',  cat: 'economy',     tier: 'Full',    sec: '§6.3', title: 'Soul Coins\n& Soul Shop',      desc: 'Persistent currency, permanent unlocks',               x: 1100, y: 440 },
-  { id: 'minigames', cat: 'economy',     tier: 'Full',    sec: '§6.4', title: 'Minigames',                    desc: 'Lever, Wire, Memory — reward table',                   x: 1100, y: 620 },
+  // Phase 4 — Minigames & THE BOSS
+  {
+    id: 'new-minigames', cat: 'climax', tier: 'Phase 4', sec: 'P4.1',
+    title: 'New Minigames\n(New Animatronics)',
+    desc: 'Modular VHS tape registry so Doggy Dog & every new pool mascot gets an unskippable retro minigame, 2-page newspaper & weapon unlock.',
+    hooks: 'RetroMinigamePlayer · MinigameDefinition · BetweenNightsUI',
+    x: 990, y: 165
+  },
+  {
+    id: 'the-boss', cat: 'climax', tier: 'Phase 4', sec: 'P4.2',
+    title: 'THE BOSS',
+    desc: 'Signature multi-phase boss encounter leveraging the New Map, Items, Pool callbacks, stagger/phase HUD, unique QTEs & True Ending rewards.',
+    hooks: 'BossController · QteSystem · MapDefinition · SpecialWeaponSystem',
+    x: 990, y: 420
+  },
 
-  // Presentation (col 5)
-  { id: 'audio',     cat: 'presentation',tier: 'MVP',     sec: '§7.1', title: 'Audio System',                 desc: '6 buses, spatial 3D audio, cues by stage',             x: 1420, y: 80 },
-  { id: 'lighting',  cat: 'presentation',tier: 'Full',    sec: '§7.2', title: '2D Lighting &\nAtmosphere',     desc: '2D sprite darkness/light tinting, F-key flicker',      x: 1420, y: 260 },
-  { id: 'envstory',  cat: 'presentation',tier: 'Full',    sec: '§7.3', title: 'Environmental\nStorytelling',   desc: '2D hand-drawn wall posters, notes, lore flags',        x: 1420, y: 440 },
-  { id: 'ui',        cat: 'presentation',tier: 'MVP',     sec: '§7.4', title: 'UI, Menus\n& Settings',        desc: '2D HUD, 4-room tablet map, shop layout, settings',     x: 1420, y: 620 },
+  // Phase 5 — Infinity, Jumpscares & Audio Stack
+  {
+    id: 'infinity', cat: 'endgame', tier: 'Phase 5', sec: 'P5.1',
+    title: 'Infinity Mode\n(Rising Aggressiveness)',
+    desc: 'Endless shift loop where AI aggressiveness, tick speed, multi-threat overlap & pool rotations climb indefinitely, awarding Tyler Coins & high scores.',
+    hooks: 'InfinityModeController · NightClock · AnimatronicManager · MetaProgressionManager',
+    x: 1300, y: 95
+  },
+  {
+    id: 'jumpscares', cat: 'endgame', tier: 'Phase 5', sec: 'P5.2',
+    title: 'Jumpscares',
+    desc: 'Upgraded multi-frame/procedural jumpscare pipeline covering the full pool, Doggy Dog & THE BOSS with Normal/Nightmare kill variants.',
+    hooks: 'JumpscareManager · AnimatronicConfig',
+    x: 1300, y: 285
+  },
+  {
+    id: 'sfx-system', cat: 'endgame', tier: 'Phase 5', sec: 'P5.3',
+    title: 'Sound Effects &\nAudio System',
+    desc: 'Centralized AudioSystem with AudioMixer buses (Master/SFX/Music/Voice/Ambience), station-based 3D stereo panning & priority ducking.',
+    hooks: 'AudioSystem · AudioMixer · ProceduralAudioFactory',
+    x: 1300, y: 465
+  },
+  {
+    id: 'soundtrack', cat: 'endgame', tier: 'Phase 5', sec: 'P5.4',
+    title: 'Soundtrack',
+    desc: 'Adaptive MusicDirector with menu, tension-layered shift ambience, shop themes, VHS tracks, boss themes & Infinity heat crossfades.',
+    hooks: 'MusicDirector · MenuMusicManager',
+    x: 1300, y: 650
+  },
+  {
+    id: 'voices', cat: 'endgame', tier: 'Phase 5', sec: 'P5.5',
+    title: 'Voices for\nVoicelines',
+    desc: 'Recorded voice cast for Elliot, original 4, Doggy Dog, new pool, Mara & THE BOSS with subtitle sync & anti-overlap queueing.',
+    hooks: 'AnimatronicVoicelineBank · AnimatronicVoicelinePlayer · PhoneSystem',
+    x: 1300, y: 830
+  },
 
-  // Tools (col 6)
-  { id: 'scaling',   cat: 'tools',       tier: 'MVP',     sec: '§8.1', title: 'Night Scaling\nTable',         desc: 'AI levels per night, seconds/hour',                    x: 1740, y: 80 },
-  { id: 'debug',     cat: 'tools',       tier: 'MVP',     sec: '§8.2', title: 'Debug &\nBalance Tools',       desc: 'Overlay, cheats, CSV log, hot-reload',                 x: 1740, y: 260 },
-  { id: 'testing',   cat: 'tools',       tier: 'Full',    sec: '§8.3', title: 'Testing Plan',                 desc: 'Unit tests, playtests, regression',                    x: 1740, y: 440 },
-  { id: 'risks',     cat: 'tools',       tier: 'Full',    sec: '§8.4', title: 'Risks &\nCut List',            desc: 'Art scope, Snake complexity, boss',                    x: 1740, y: 620 },
+  // Phase 6 — Lore & Easter Eggs
+  {
+    id: 'lore-adj', cat: 'lore', tier: 'Phase 6', sec: 'P6.1',
+    title: 'Lore Adjustment',
+    desc: 'Canon pass aligning Grail Robotics, Percival Summers, Elliot Mercer, Doggy Dog, animatronic pool, Tyler Coins & THE BOSS.',
+    hooks: 'Phone Transcripts · Gazette Clippings · GDD Canon',
+    x: 1610, y: 165
+  },
+  {
+    id: 'lore-drops', cat: 'lore', tier: 'Phase 6', sec: 'P6.2',
+    title: 'Lore Drops',
+    desc: 'New 2-page Dallas County Gazette clippings, secret maintenance logs, rare phone intercepts & expanded Gothic Codex categories.',
+    hooks: 'CodexCatalog · BetweenNightsUI · MetaProgressionManager',
+    x: 1610, y: 385
+  },
+  {
+    id: 'easter-eggs', cat: 'lore', tier: 'Phase 6', sec: 'P6.3',
+    title: 'Easter Eggs',
+    desc: 'Rare camera/poster hallucinations, secret desk/Mara/Tyler Coin interactions, Main Menu diorama events & hidden Doggy Dog secrets.',
+    hooks: 'EasterEggDirector · CameraMonitorSystem · MainMenuOfficeDiorama',
+    x: 1610, y: 605
+  },
 ];
 
 const connections = [
-  ['fsm','clock',''],['fsm','runmgr',''],['fsm','meta',''],['clock','runmgr','OnNightCompleted'],
-  ['fsm','view','NightActive state'],['clock','cameras','hourBlendFactor'],['clock','attack',''],['runmgr','doors','upgrades[]'],
-  ['clock','progai','AI tick + hour ramp'],['runmgr','damage','RunState.damage'],
-  ['runmgr','salary','nightHistory'],['runmgr','shop','RunState.money'],['meta','soulshop','MetaState.soulCoins'],
-  ['fsm','salary','NightEnd state'],['fsm','shop','Shop state'],['fsm','minigames','Minigame state'],
-  ['view','cameras','monitor raise'],['view','doors','input → close/open'],['cameras','doors',''],
-  ['doors','attack','door state'],['attack','jumpscare','OnJumpscare'],
-  ['cameras','snake','feed modifier'],['cameras','progai','camera interaction'],['attack','progai','AttackReady'],
-  ['progai','cast','AnimatronicConfig'],['cast','jumpscare','killSequenceId'],['cast','weapons','per-character weapon'],
-  ['cast','damage','per-character mods'],['progai','jumpscare','stage → attack window'],
-  ['weapons','damage','damage dealt'],['damage','boss','behavior changes'],['progai','boss','overrides standard AI'],
-  ['snake','cameras','distorts feed'],
-  ['salary','shop','postSalaryChoice'],['salary','minigames','postSalaryChoice'],
-  ['minigames','soulshop','onSuccess → access'],['damage','salary','repairDeduction'],['weapons','salary','repairCost'],
-  ['soulshop','meta','permanent unlocks'],['salary','meta','soulCoins earned'],
-  ['progai','audio','footstep cues by stage'],['doors','audio','door sounds'],['phone','audio','call ducking'],
-  ['attack','audio','warning cue'],['clock','lighting','time-of-night'],['phone','envstory','loreHooks'],
-  ['meta','envstory','lore flags'],['shop','ui','shop layout'],['soulshop','ui','soul shop layout'],
-  ['doors','ui','energy/durability HUD'],['clock','ui','clock display'],['meta','ui','settings'],
-  ['progai','scaling','aiLevel per night'],['progai','debug','overlay data'],['doors','debug','energy/durability'],
-  ['scaling','testing','balance targets'],['debug','testing',''],
-  ['boss','risks','undefined scope'],['snake','risks','complexity risk'],['damage','risks','art scope risk'],
+  ['new-map', 'anim-pool', 'station slots'],
+  ['new-map', 'the-boss', 'boss arena'],
+  ['new-map', 'sfx-system', '3D station pan'],
+  ['new-map', 'easter-eggs', 'room secrets'],
+  ['ui-change', 'roguelike', 'mutator UI'],
+  ['ui-change', 'items', 'inventory bar'],
+  ['ui-change', 'tyler-coin', 'coin HUD'],
+  ['ui-change', 'meta-upgrades', 'upgrade tree UI'],
+  ['ui-change', 'lore-drops', 'Codex tabs'],
+  ['anim-pool', 'doggy-dog', 'pool entry'],
+  ['anim-pool', 'anim-balance', 'roster curves'],
+  ['anim-pool', 'roguelike', 'drafted shifts'],
+  ['anim-pool', 'new-minigames', 'per-mascot VHS'],
+  ['anim-pool', 'infinity', 'wave rotations'],
+  ['doggy-dog', 'new-minigames', 'Doggy Dog VHS'],
+  ['doggy-dog', 'jumpscares', 'Doggy Dog kill'],
+  ['doggy-dog', 'voices', 'voice lines'],
+  ['doggy-dog', 'lore-adj', 'canon slot'],
+  ['anim-balance', 'infinity', 'AI > 20 scaling'],
+  ['roguelike', 'infinity', 'wave drafts'],
+  ['items', 'the-boss', 'boss tactics'],
+  ['items', 'infinity', 'endless loadouts'],
+  ['tyler-coin', 'meta-upgrades', 'currency sink'],
+  ['tyler-coin', 'easter-eggs', 'secret rewards'],
+  ['infinity', 'tyler-coin', 'milestone payouts'],
+  ['new-minigames', 'lore-adj', 'incident canon'],
+  ['new-minigames', 'lore-drops', '2-page Gazette'],
+  ['the-boss', 'jumpscares', 'boss kill seq'],
+  ['the-boss', 'soundtrack', 'boss theme'],
+  ['the-boss', 'voices', 'boss lines'],
+  ['the-boss', 'lore-adj', 'finale canon'],
+  ['sfx-system', 'soundtrack', 'AudioMixer buses'],
+  ['sfx-system', 'voices', 'ducking & queue'],
+  ['sfx-system', 'jumpscares', 'scare stings'],
+  ['lore-adj', 'lore-drops', 'verified texts'],
+  ['lore-adj', 'easter-eggs', 'hidden clues'],
 ];
 
-// ─── STATE ──────────────────────────────────────────────────────────
+const STORE_KEY = 'tylerland_v2_roadmap_done';
+let doneSet = new Set(JSON.parse(localStorage.getItem(STORE_KEY) || '[]'));
+
 const canvasEl = document.getElementById('canvas');
 const world    = document.getElementById('world');
 const svg      = document.getElementById('connections');
@@ -309,15 +544,47 @@ let panX = 0, panY = 0, scale = 1;
 let isPanning = false, panStartX = 0, panStartY = 0;
 let selectedNode = null;
 let showConns = true;
+let isListView = false;
 
-// ─── CREATE NODES ───────────────────────────────────────────────────
+function saveDone() {
+  localStorage.setItem(STORE_KEY, JSON.stringify([...doneSet]));
+  updateProgressUI();
+}
+
+function updateProgressUI() {
+  document.getElementById('progPill').textContent = `${doneSet.size} / ${nodes.length} Done`;
+  nodes.forEach(n => {
+    const el = nodeEls[n.id];
+    if (!el) return;
+    const isD = doneSet.has(n.id);
+    el.classList.toggle('done', isD);
+    el.querySelector('.node-check').textContent = isD ? '✓' : '';
+  });
+  if (selectedNode) updateInspector(selectedNode);
+  if (isListView) renderListView();
+}
+
+// Render phase column headers inside world
+PHASE_HEADERS.forEach(ph => {
+  const h = document.createElement('div');
+  h.className = 'phase-header';
+  h.style.left = ph.x + 'px';
+  h.style.top = ph.y + 'px';
+  h.innerHTML = `<div class="ph-num">${ph.num}</div><div class="ph-name">${ph.name}</div>`;
+  world.appendChild(h);
+});
+
+// Create draggable nodes
 const nodeEls = {};
 nodes.forEach(n => {
   const el = document.createElement('div');
-  el.className = `node cat-${n.cat}`;
+  el.className = `node cat-${n.cat}` + (doneSet.has(n.id) ? ' done' : '');
   el.id = `node-${n.id}`;
   el.innerHTML = `
-    <div class="node-section">${n.sec}</div>
+    <div class="node-top">
+      <div class="node-section">${n.sec}</div>
+      <div class="node-check" title="Toggle Completed">${doneSet.has(n.id) ? '✓' : ''}</div>
+    </div>
     <div class="node-title">${n.title.replace(/\n/g, '<br>')}</div>
     <div class="node-desc">${n.desc}</div>
     <div class="node-tier">${n.tier}</div>
@@ -327,7 +594,15 @@ nodes.forEach(n => {
   world.appendChild(el);
   nodeEls[n.id] = el;
 
-  // Mouse Drag
+  const chk = el.querySelector('.node-check');
+  chk.addEventListener('mousedown', e => e.stopPropagation());
+  chk.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+  chk.addEventListener('click', e => {
+    e.stopPropagation();
+    if (doneSet.has(n.id)) doneSet.delete(n.id); else doneSet.add(n.id);
+    saveDone();
+  });
+
   let dragging = false, dx = 0, dy = 0;
   el.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
@@ -351,9 +626,8 @@ nodes.forEach(n => {
     if (dragging) { dragging = false; el.style.zIndex = selectedNode === n.id ? 15 : 2; }
   });
 
-  // Touch Drag for Mobile
-  let touchStartPos = { x: 0, y: 0 };
-  let hasMovedNode = false;
+  // Mobile Touch Drag
+  let touchStartPos = { x: 0, y: 0 }, hasMovedNode = false;
   el.addEventListener('touchstart', e => {
     if (e.touches.length === 1) {
       e.stopPropagation();
@@ -365,12 +639,10 @@ nodes.forEach(n => {
       hasMovedNode = false;
     }
   }, { passive: true });
-
   el.addEventListener('touchmove', e => {
     if (e.touches.length === 1) {
       const t = e.touches[0];
-      const dist = Math.hypot(t.clientX - touchStartPos.x, t.clientY - touchStartPos.y);
-      if (dist > 4) {
+      if (Math.hypot(t.clientX - touchStartPos.x, t.clientY - touchStartPos.y) > 5) {
         hasMovedNode = true;
         n.x = (t.clientX - panX) / scale - dx;
         n.y = (t.clientY - panY) / scale - dy;
@@ -381,12 +653,9 @@ nodes.forEach(n => {
       }
     }
   }, { passive: true });
-
   el.addEventListener('touchend', () => {
     el.style.zIndex = selectedNode === n.id ? 15 : 2;
-    if (!hasMovedNode) {
-      selectNode(n.id);
-    }
+    if (!hasMovedNode) selectNode(n.id);
   });
 });
 
@@ -397,28 +666,67 @@ function selectNode(id) {
     if (f === id) peerIds.add(t);
     if (t === id) peerIds.add(f);
   });
-
   nodes.forEach(n => {
     const el = nodeEls[n.id];
     el.classList.toggle('selected', n.id === id);
     el.classList.toggle('connected-peer', peerIds.has(n.id));
   });
-
+  updateInspector(id);
   drawConnections();
   drawMinimap();
+}
+
+function updateInspector(id) {
+  const n = nodes.find(x => x.id === id);
+  if (!n) return;
+  const ins = document.getElementById('inspector');
+  ins.classList.add('visible');
+  document.getElementById('insMeta').textContent = `${n.tier.toUpperCase()} · ${n.sec}`;
+  document.getElementById('insTitle').textContent = n.title.replace(/\n/g, ' ');
+  document.getElementById('insDesc').textContent = n.desc;
+  document.getElementById('insHooks').textContent = n.hooks;
+
+  const peersEl = document.getElementById('insPeers');
+  peersEl.innerHTML = '';
+  const rel = connections.filter(([f, t]) => f === id || t === id);
+  if (!rel.length) {
+    peersEl.innerHTML = '<span style="font-size:11px;color:#64748b;">Independent module</span>';
+  } else {
+    rel.forEach(([f, t, lbl]) => {
+      const otherId = f === id ? t : f;
+      const other = nodes.find(x => x.id === otherId);
+      if (!other) return;
+      const dir = f === id ? '→' : '←';
+      const chip = document.createElement('span');
+      chip.className = 'peer-chip';
+      chip.textContent = `${dir} ${other.title.replace(/\n/g, ' ')}`;
+      chip.title = lbl || '';
+      chip.onclick = () => selectNode(otherId);
+      peersEl.appendChild(chip);
+    });
+  }
+
+  const btn = document.getElementById('insDoneBtn');
+  const isD = doneSet.has(id);
+  btn.classList.toggle('is-done', isD);
+  btn.textContent = isD ? '↺ Mark Incomplete' : '✓ Mark Completed';
+}
+
+function toggleSelectedDone() {
+  if (!selectedNode) return;
+  if (doneSet.has(selectedNode)) doneSet.delete(selectedNode); else doneSet.add(selectedNode);
+  saveDone();
 }
 
 function clearSelection() {
   selectedNode = null;
-  nodes.forEach(n => {
-    const el = nodeEls[n.id];
-    el.classList.remove('selected', 'connected-peer');
-  });
+  document.getElementById('inspector').classList.remove('visible');
+  nodes.forEach(n => nodeEls[n.id].classList.remove('selected', 'connected-peer'));
   drawConnections();
   drawMinimap();
 }
 
-// ─── MOUSE PAN & WHEEL ZOOM ─────────────────────────────────────────
+// Mouse Pan & Wheel Zoom
 canvasEl.addEventListener('mousedown', e => {
   if (e.target === canvasEl || e.target === world || e.target === svg) {
     isPanning = true;
@@ -438,37 +746,31 @@ document.addEventListener('mouseup', () => {
   isPanning = false;
   canvasEl.classList.remove('dragging');
 });
-
 canvasEl.addEventListener('wheel', e => {
   e.preventDefault();
   const factor = e.deltaY > 0 ? 0.92 : 1.08;
-  const newScale = Math.max(0.15, Math.min(3, scale * factor));
+  const newScale = Math.max(0.2, Math.min(2.5, scale * factor));
   panX = e.clientX - (e.clientX - panX) * (newScale / scale);
   panY = e.clientY - (e.clientY - panY) * (newScale / scale);
   scale = newScale;
   applyTransform();
 }, { passive: false });
 
-// ─── TOUCH PAN & PINCH ZOOM ─────────────────────────────────────────
+// Touch Pan & Pinch Zoom
 let initialPinchDist = 0, initialPinchScale = 1;
-let touchPanStartX = 0, touchPanStartY = 0;
-let canvasTouchMoved = false;
-
+let touchPanStartX = 0, touchPanStartY = 0, canvasTouchMoved = false;
 canvasEl.addEventListener('touchstart', e => {
   if (e.target !== canvasEl && e.target !== world && e.target !== svg) return;
   if (e.touches.length === 1) {
-    isPanning = true;
-    canvasTouchMoved = false;
+    isPanning = true; canvasTouchMoved = false;
     touchPanStartX = e.touches[0].clientX - panX;
     touchPanStartY = e.touches[0].clientY - panY;
   } else if (e.touches.length === 2) {
     isPanning = false;
-    const t1 = e.touches[0], t2 = e.touches[1];
-    initialPinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    initialPinchDist = Math.hypot(e.touches[1].clientX - e.touches[0].clientX, e.touches[1].clientY - e.touches[0].clientY);
     initialPinchScale = scale;
   }
 }, { passive: true });
-
 canvasEl.addEventListener('touchmove', e => {
   if (isPanning && e.touches.length === 1) {
     canvasTouchMoved = true;
@@ -477,22 +779,18 @@ canvasEl.addEventListener('touchmove', e => {
     applyTransform();
   } else if (e.touches.length === 2 && initialPinchDist > 0) {
     const t1 = e.touches[0], t2 = e.touches[1];
-    const currentDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-    const midX = (t1.clientX + t2.clientX) / 2;
-    const midY = (t1.clientY + t2.clientY) / 2;
-    const factor = currentDist / initialPinchDist;
-    const newScale = Math.max(0.15, Math.min(3, initialPinchScale * factor));
+    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const midX = (t1.clientX + t2.clientX) / 2, midY = (t1.clientY + t2.clientY) / 2;
+    const newScale = Math.max(0.2, Math.min(2.5, initialPinchScale * (dist / initialPinchDist)));
     panX = midX - (midX - panX) * (newScale / scale);
     panY = midY - (midY - panY) * (newScale / scale);
     scale = newScale;
     applyTransform();
   }
 }, { passive: true });
-
 canvasEl.addEventListener('touchend', e => {
   if (e.touches.length === 0) {
-    isPanning = false;
-    initialPinchDist = 0;
+    isPanning = false; initialPinchDist = 0;
     if (!canvasTouchMoved && selectedNode) clearSelection();
   } else if (e.touches.length === 1) {
     isPanning = true;
@@ -502,35 +800,29 @@ canvasEl.addEventListener('touchend', e => {
   }
 });
 
-// ─── TRANSFORM APPLIER ──────────────────────────────────────────────
 function applyTransform() {
   world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
   drawMinimap();
 }
 
-// ─── CONNECTIONS ────────────────────────────────────────────────────
 function drawConnections() {
   if (!showConns) { svg.innerHTML = ''; return; }
-
   let html = '<defs>';
   html += '<marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="rgba(148,163,184,0.5)"/></marker>';
-  html += '<marker id="arr-hl" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="rgba(99,102,241,0.9)"/></marker>';
+  html += '<marker id="arr-hl" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="rgba(129,140,248,0.95)"/></marker>';
   html += '</defs>';
 
   connections.forEach(([from, to, label]) => {
     const hl = selectedNode && (from === selectedNode || to === selectedNode);
-    const opacity = selectedNode ? (hl ? 0.9 : 0.06) : 0.3;
-    const stroke  = hl ? '#6366f1' : '#94a3b8';
-    const sw      = hl ? 2.5 : 1.2;
-    const marker   = hl ? 'url(#arr-hl)' : 'url(#arr)';
+    const opacity = selectedNode ? (hl ? 0.92 : 0.06) : 0.28;
+    const stroke  = hl ? '#818cf8' : '#94a3b8';
+    const sw      = hl ? 2.5 : 1.25;
+    const marker  = hl ? 'url(#arr-hl)' : 'url(#arr)';
 
-    const nf = nodes.find(n => n.id === from);
-    const nt = nodes.find(n => n.id === to);
+    const nf = nodes.find(n => n.id === from), nt = nodes.find(n => n.id === to);
     if (!nf || !nt) return;
     const ef = nodeEls[from], et = nodeEls[to];
-    const fw = ef.offsetWidth, fh = ef.offsetHeight;
-    const tw = et.offsetWidth, th = et.offsetHeight;
-
+    const fw = ef.offsetWidth, fh = ef.offsetHeight, tw = et.offsetWidth, th = et.offsetHeight;
     const fcx = nf.x + fw / 2, fcy = nf.y + fh / 2;
     const tcx = nt.x + tw / 2, tcy = nt.y + th / 2;
     const ang = Math.atan2(tcy - fcy, tcx - fcx);
@@ -554,125 +846,138 @@ function drawConnections() {
       tx = tcx + (1 / Math.tan(rAng)) * (Math.sin(rAng) > 0 ? th / 2 : -th / 2);
     }
 
-    const cp1x = fx + (tx - fx) * 0.4, cp1y = fy;
-    const cp2x = fx + (tx - fx) * 0.6, cp2y = ty;
-    html += `<path d="M${fx},${fy} C${cp1x},${cp1y} ${cp2x},${cp2y} ${tx},${ty}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="${opacity}" marker-end="${marker}"/>`;
-
+    const cp1x = fx + (tx - fx) * 0.4, cp2x = fx + (tx - fx) * 0.6;
+    html += `<path d="M${fx},${fy} C${cp1x},${fy} ${cp2x},${ty} ${tx},${ty}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="${opacity}" marker-end="${marker}"/>`;
     if (label && hl) {
-      const lx = (fx + tx) / 2, ly = (fy + ty) / 2 - 10;
-      html += `<text x="${lx}" y="${ly}" fill="#a5b4fc" font-size="10" text-anchor="middle" font-family="sans-serif" opacity="0.9">${label}</text>`;
+      const lx = (fx + tx) / 2, ly = (fy + ty) / 2 - 8;
+      html += `<text x="${lx}" y="${ly}" fill="#c7d2fe" font-size="10.5" font-weight="700" text-anchor="middle" font-family="sans-serif">${label}</text>`;
     }
   });
   svg.innerHTML = html;
 }
 
-// ─── MINIMAP ────────────────────────────────────────────────────────
+// Minimap
 const mmCanvas = document.getElementById('minimapCanvas');
 const mctx = mmCanvas.getContext('2d');
-
 function drawMinimap() {
   if (window.innerWidth <= 768) return;
   const dpr = window.devicePixelRatio || 1;
-  mmCanvas.width  = 200 * dpr;
-  mmCanvas.height = 140 * dpr;
-  mctx.scale(dpr, dpr);
-  mctx.clearRect(0, 0, 200, 140);
+  mmCanvas.width = 210 * dpr; mmCanvas.height = 132 * dpr;
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mctx.clearRect(0, 0, 210, 132);
 
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   nodes.forEach(n => {
-    minX = Math.min(minX, n.x);      minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + 200); maxY = Math.max(maxY, n.y + 120);
+    minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + 248); maxY = Math.max(maxY, n.y + 150);
   });
-  const pad = 40;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const pad = 40; minX -= pad; minY -= pad; maxX += pad; maxY += pad;
   const sw = maxX - minX, sh = maxY - minY;
-  const ms = Math.min(190 / sw, 130 / sh);
-  const ox = 5 + (190 - sw * ms) / 2;
-  const oy = 5 + (130 - sh * ms) / 2;
-  const catC = { core:'#475569', office:'#2563eb', animatronic:'#e11d48', economy:'#10b981', presentation:'#8b5cf6', tools:'#f59e0b' };
+  const ms = Math.min(200 / sw, 122 / sh);
+  const ox = 5 + (200 - sw * ms) / 2, oy = 5 + (122 - sh * ms) / 2;
+  const catC = { foundation:'#2563eb', roster:'#e11d48', roguelike:'#10b981', climax:'#6366f1', endgame:'#8b5cf6', lore:'#f59e0b' };
 
   connections.forEach(([from, to]) => {
     const a = nodes.find(n => n.id === from), b = nodes.find(n => n.id === to);
     if (!a || !b) return;
     mctx.beginPath();
-    mctx.moveTo(ox + (a.x - minX + 90) * ms, oy + (a.y - minY + 50) * ms);
-    mctx.lineTo(ox + (b.x - minX + 90) * ms, oy + (b.y - minY + 50) * ms);
-    mctx.strokeStyle = 'rgba(148,163,184,0.15)'; mctx.lineWidth = 0.5; mctx.stroke();
+    mctx.moveTo(ox + (a.x - minX + 120) * ms, oy + (a.y - minY + 60) * ms);
+    mctx.lineTo(ox + (b.x - minX + 120) * ms, oy + (b.y - minY + 60) * ms);
+    mctx.strokeStyle = 'rgba(148,163,184,0.18)'; mctx.lineWidth = 0.6; mctx.stroke();
   });
 
   nodes.forEach(n => {
-    mctx.fillStyle = catC[n.cat] || '#666';
-    mctx.globalAlpha = n.id === selectedNode ? 1 : 0.6;
-    mctx.fillRect(ox + (n.x - minX) * ms, oy + (n.y - minY) * ms, Math.max(8, 180 * ms), Math.max(4, 80 * ms));
+    mctx.fillStyle = doneSet.has(n.id) ? '#10b981' : (catC[n.cat] || '#666');
+    mctx.globalAlpha = n.id === selectedNode ? 1 : 0.72;
+    mctx.fillRect(ox + (n.x - minX) * ms, oy + (n.y - minY) * ms, Math.max(8, 220 * ms), Math.max(5, 100 * ms));
   });
   mctx.globalAlpha = 1;
-
-  const vw = window.innerWidth, vh = window.innerHeight;
-  mctx.strokeStyle = 'rgba(99,102,241,0.7)'; mctx.lineWidth = 1.5;
+  mctx.strokeStyle = 'rgba(129,140,248,0.8)'; mctx.lineWidth = 1.5;
   mctx.strokeRect(
     ox + (-panX / scale - minX) * ms,
     oy + (-panY / scale - minY) * ms,
-    (vw / scale) * ms,
-    (vh / scale) * ms
+    (window.innerWidth / scale) * ms,
+    (window.innerHeight / scale) * ms
   );
-}
-
-// ─── TOOLBAR ────────────────────────────────────────────────────────
-function resetView() {
-  const isMobile = window.innerWidth <= 768;
-  scale = isMobile ? 0.45 : 1;
-  panX = isMobile ? 16 : 40;
-  panY = isMobile ? 65 : 40;
-  applyTransform();
-  drawConnections();
 }
 
 function fitAll() {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   nodes.forEach(n => {
     const el = nodeEls[n.id];
-    minX = Math.min(minX, n.x);      minY = Math.min(minY, n.y);
+    minX = Math.min(minX, n.x); minY = Math.min(minY, n.y - 80);
     maxX = Math.max(maxX, n.x + el.offsetWidth);
     maxY = Math.max(maxY, n.y + el.offsetHeight);
   });
-  const pad = window.innerWidth <= 768 ? 40 : 80;
+  const pad = window.innerWidth <= 768 ? 36 : 78;
   const w = maxX - minX + pad * 2, h = maxY - minY + pad * 2;
-  const vw = window.innerWidth, vh = window.innerHeight;
-  scale = Math.min(vw / w, vh / h, 1.2);
-  panX = (vw - w * scale) / 2 - minX * scale + pad * scale;
-  panY = (vh - h * scale) / 2 - minY * scale + pad * scale;
+  scale = Math.min(window.innerWidth / w, (window.innerHeight - 60) / h, 1.05);
+  panX = (window.innerWidth - w * scale) / 2 - minX * scale + pad * scale;
+  panY = (window.innerHeight - h * scale) / 2 - minY * scale + pad * scale + 24;
   applyTransform();
   drawConnections();
 }
 
 function toggleConnections() {
   showConns = !showConns;
-  document.getElementById('toggleConns').textContent = showConns ? '⊘ Hide Lines' : '⊘ Show Lines';
+  document.getElementById('toggleConns').textContent = showConns ? '⊘ Lines' : '○ Lines';
   drawConnections();
+}
+
+function toggleListView() {
+  isListView = !isListView;
+  document.getElementById('listView').classList.toggle('visible', isListView);
+  document.getElementById('viewModeBtn').textContent = isListView ? '🕸 Graph View' : '📋 List View';
+  if (isListView) renderListView();
+}
+
+function renderListView() {
+  const c = document.getElementById('lvContainer');
+  c.innerHTML = '';
+  const groups = [
+    { key: 'foundation', title: 'Phase 1 — Core Foundation (New Map & UI Overhaul)' },
+    { key: 'roster',     title: 'Phase 2 — Roster Architecture, Doggy Dog & Balance' },
+    { key: 'roguelike',  title: 'Phase 3 — Roguelike Core, Items, Tyler Coin & Meta-Upgrades' },
+    { key: 'climax',     title: 'Phase 4 — New Minigames & THE BOSS' },
+    { key: 'endgame',    title: 'Phase 5 — Infinity Mode, Jumpscares & Full Audio/Voice Stack' },
+    { key: 'lore',       title: 'Phase 6 — Lore Adjustment, Lore Drops & Easter Eggs' },
+  ];
+  groups.forEach(g => {
+    const sec = document.createElement('div');
+    sec.className = 'lv-phase';
+    sec.innerHTML = `<h2>${g.title}</h2><div class="lv-grid"></div>`;
+    const grid = sec.querySelector('.lv-grid');
+    nodes.filter(n => n.cat === g.key).forEach(n => {
+      const isD = doneSet.has(n.id);
+      const card = document.createElement('div');
+      card.className = 'lv-card' + (isD ? ' done' : '');
+      card.innerHTML = `
+        <h4>${isD ? '✓ ' : ''}${n.sec} · ${n.title.replace(/\n/g, ' ')}</h4>
+        <p>${n.desc}</p>
+        <div class="hooks">${n.hooks}</div>
+      `;
+      card.onclick = () => {
+        if (doneSet.has(n.id)) doneSet.delete(n.id); else doneSet.add(n.id);
+        saveDone();
+      };
+      grid.appendChild(card);
+    });
+    c.appendChild(sec);
+  });
 }
 
 function togglePhoneModal() {
   const modal = document.getElementById('phoneModal');
   modal.classList.toggle('visible');
-  if (modal.classList.contains('visible') && window.location.host && !window.location.host.startsWith('localhost') && !window.location.host.startsWith('127.0.0.1')) {
+  if (modal.classList.contains('visible')) {
     const fullUrl = window.location.href;
-    const txt = document.getElementById('phoneUrlText');
-    if (txt) txt.textContent = fullUrl;
-    const qr = document.getElementById('qrCodeImg');
-    if (qr) qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(fullUrl)}`;
+    document.getElementById('phoneUrlText').textContent = fullUrl;
+    document.getElementById('qrCodeImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(fullUrl)}`;
   }
 }
 
-// ─── INIT ───────────────────────────────────────────────────────────
-function initView() {
-  const isMobile = window.innerWidth <= 768;
-  scale = isMobile ? 0.45 : 1;
-  panX = isMobile ? 16 : 40;
-  panY = isMobile ? 65 : 40;
-  applyTransform();
-  drawConnections();
-}
-initView();
+updateProgressUI();
+setTimeout(fitAll, 40);
 window.addEventListener('resize', () => { drawConnections(); drawMinimap(); });
 </script>
 </body>
