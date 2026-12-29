@@ -6,43 +6,25 @@
   <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
-  <title>Tylerland — C# Scripts Architecture Roadmap (V1 ↔ V2)</title>
+  <title>Tylerland — C# Scripts Architecture Blueprint (30 V1 + 22 V2)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #0c1221; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; touch-action: none; color: #e2e8f0; }
 
-    #canvas {
-      width: 100vw; height: 100vh; position: relative;
-      overflow: hidden; cursor: grab; touch-action: none;
-    }
+    #canvas { width: 100vw; height: 100vh; position: relative; overflow: hidden; cursor: grab; touch-action: none; }
     #canvas.dragging { cursor: grabbing; }
-
-    #world {
-      position: absolute; top: 0; left: 0;
-      transform-origin: 0 0; touch-action: none;
-    }
+    #world { position: absolute; top: 0; left: 0; transform-origin: 0 0; touch-action: none; }
 
     /* V1 / V2 Zone Frames */
-    .zone-box {
-      position: absolute; border-radius: 18px; pointer-events: none; z-index: 0;
-      transition: opacity 0.2s ease;
-    }
-    .zone-v1 {
-      background: rgba(30, 41, 59, 0.26);
-      border: 1.5px solid rgba(148, 163, 184, 0.24);
-    }
-    .zone-v2 {
-      background: rgba(44, 24, 14, 0.26);
-      border: 1.5px solid rgba(245, 158, 11, 0.36);
-    }
+    .zone-box { position: absolute; border-radius: 18px; pointer-events: none; z-index: 0; transition: opacity 0.2s ease; }
+    .zone-v1 { background: rgba(30, 41, 59, 0.26); border: 1.5px solid rgba(148, 163, 184, 0.24); }
+    .zone-v2 { background: rgba(44, 24, 14, 0.26); border: 1.5px solid rgba(245, 158, 11, 0.38); }
     .zone-banner {
       position: absolute; top: 14px; left: 20px; right: 20px;
       display: flex; align-items: center; justify-content: space-between;
       padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
     }
-    .zb-title {
-      font-size: 13px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase;
-    }
+    .zb-title { font-size: 13px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
     .zone-v1 .zb-title { color: #cbd5e1; }
     .zone-v2 .zb-title { color: #fcd34d; }
     .zb-sub { font-size: 11px; color: #94a3b8; }
@@ -53,16 +35,16 @@
     }
     .divider-line {
       flex: 1; height: 2px;
-      background: repeating-linear-gradient(90deg, rgba(245,158,11,0.65) 0 10px, transparent 10px 18px);
+      background: repeating-linear-gradient(90deg, rgba(245,158,11,0.68) 0 10px, transparent 10px 18px);
     }
     .divider-strip span {
       font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
-      color: #fbbf24; background: #1e150c; border: 1px solid rgba(245,158,11,0.48);
+      color: #fbbf24; background: #1e150c; border: 1px solid rgba(245,158,11,0.5);
       padding: 4px 14px; border-radius: 999px; white-space: nowrap;
     }
 
     .node {
-      position: absolute; border-radius: 12px; padding: 10px 13px; width: 260px;
+      position: absolute; border-radius: 12px; padding: 10px 13px; width: 270px;
       cursor: move; user-select: none; -webkit-user-select: none;
       transition: box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.18s ease;
       border: 2px solid transparent; z-index: 2; touch-action: none;
@@ -77,11 +59,11 @@
       border-color: rgba(165,180,252,0.85) !important;
       box-shadow: 0 0 0 2px rgba(99,102,241,0.28);
     }
+    .node.done { opacity: 0.6; }
+    .node.done .node-title { text-decoration: line-through; opacity: 0.8; }
     .node.dimmed { opacity: 0.14; pointer-events: none; }
 
-    .node-head-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px;
-    }
+    .node-head-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
     .ver-pill {
       font-size: 8.5px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
       padding: 2px 6px; border-radius: 4px; display: inline-block;
@@ -90,22 +72,30 @@
     .ver-v2 { background: rgba(245,158,11,0.22); color: #fde68a; border: 1px solid rgba(245,158,11,0.55); }
     .ver-tbd { background: rgba(244,63,94,0.24); color: #fda4af; border: 1px solid rgba(244,63,94,0.5); margin-left: 4px; }
 
-    .node-title { font-weight: 700; font-size: 13px; line-height: 1.25; margin-bottom: 3px; font-family: 'Consolas', 'SF Mono', monospace; }
-    .node-section { font-size: 9.5px; opacity: 0.7; font-weight: 600; letter-spacing: 0.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .node-desc { font-size: 10.5px; opacity: 0.85; line-height: 1.32; margin-bottom: 6px; }
+    .node-check {
+      width: 17px; height: 17px; border-radius: 4px; flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.38);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 800; cursor: pointer; background: rgba(0,0,0,0.22); margin-left: 5px;
+    }
+    .node.done .node-check { background: #10b981; border-color: #10b981; color: #fff; }
+
+    .node-title { font-weight: 700; font-size: 12.5px; line-height: 1.25; margin-bottom: 3px; font-family: 'Consolas', 'SF Mono', monospace; color: #fff; }
+    .node-section { font-size: 9.2px; opacity: 0.7; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .node-desc { font-size: 10px; opacity: 0.86; line-height: 1.32; margin-bottom: 6px; }
     .node-params {
-      background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(0,0,0,0.32); border: 1px solid rgba(255,255,255,0.08);
       border-radius: 6px; padding: 5px 7px;
-      font-family: 'Consolas', 'SF Mono', monospace; font-size: 9.5px; line-height: 1.35;
-      color: #f8fafc; opacity: 0.92; max-height: 76px; overflow: hidden;
+      font-family: 'Consolas', 'SF Mono', monospace; font-size: 9.2px; line-height: 1.35;
+      color: #f8fafc; opacity: 0.94; max-height: 82px; overflow: hidden;
     }
     body.hide-params .node-params { display: none; }
     .node-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
     .node-tier {
-      display: inline-block; font-size: 9px; font-weight: 700;
+      display: inline-block; font-size: 8.5px; font-weight: 700;
       text-transform: uppercase; letter-spacing: 0.6px; padding: 2px 6px; border-radius: 4px;
     }
-    .node-conn-count { font-size: 9.5px; opacity: 0.7; font-weight: 600; }
+    .node-conn-count { font-size: 9px; opacity: 0.7; font-weight: 600; }
 
     /* V1 Categories */
     .cat-core { background: #1e293b; color: #e2e8f0; border-color: #334155; }
@@ -126,6 +116,8 @@
     .cat-v2-hub .node-tier { background: #db2777; color: #fff; }
     .cat-v2-roster { background: #3d1826; color: #fecdd3; border-color: #e11d48; }
     .cat-v2-roster .node-tier { background: #e11d48; color: #fff; }
+    .cat-v2-ui { background: #1d365c; color: #bfdbfe; border-color: #3b82f6; }
+    .cat-v2-ui .node-tier { background: #3b82f6; color: #fff; }
     .cat-v2-rogue { background: #14332a; color: #a7f3d0; border-color: #10b981; }
     .cat-v2-rogue .node-tier { background: #10b981; color: #064e3b; }
     .cat-v2-endgame { background: #272154; color: #c7d2fe; border-color: #6366f1; }
@@ -135,21 +127,23 @@
 
     svg#connections { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; z-index: 1; }
 
-    /* Fixed UI overlays */
     #title-bar {
       position: fixed; top: 12px; left: 12px;
       background: rgba(15,23,42,0.94); backdrop-filter: blur(12px);
       border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
-      padding: 10px 15px; z-index: 100; color: #e2e8f0;
-      max-width: calc(100vw - 24px);
+      padding: 10px 15px; z-index: 100; color: #e2e8f0; max-width: calc(100vw - 24px);
     }
     #title-bar h1 { font-size: 14px; font-weight: 800; letter-spacing: -0.2px; }
     #title-bar p  { font-size: 10.5px; opacity: 0.72; margin-top: 2px; }
+    .progress-pill {
+      display: inline-block; margin-left: 8px;
+      background: rgba(245,158,11,0.18); border: 1px solid rgba(245,158,11,0.45);
+      color: #fcd34d; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    }
 
     #toolbar {
       position: fixed; top: 12px; right: 12px;
-      display: flex; gap: 5px; z-index: 100;
-      flex-wrap: wrap; justify-content: flex-end; max-width: 56vw;
+      display: flex; gap: 5px; z-index: 100; flex-wrap: wrap; justify-content: flex-end; max-width: 56vw;
     }
     .tool-btn {
       background: rgba(15,23,42,0.94); backdrop-filter: blur(12px);
@@ -166,7 +160,7 @@
       position: fixed; bottom: 12px; left: 12px;
       background: rgba(15,23,42,0.94); backdrop-filter: blur(12px);
       border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
-      padding: 10px 14px; z-index: 100; color: #e2e8f0; max-width: 270px;
+      padding: 10px 14px; z-index: 100; color: #e2e8f0; max-width: 280px;
     }
     .legend-item { display: flex; align-items: center; gap: 8px; font-size: 10.5px; margin-bottom: 3px; }
     .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
@@ -182,12 +176,10 @@
     #minimap canvas { width: 100%; height: 100%; }
 
     #inspector {
-      position: fixed; top: 68px; right: 12px;
-      width: 360px; max-height: calc(100vh - 160px);
+      position: fixed; top: 68px; right: 12px; width: 390px; max-height: calc(100vh - 170px);
       background: rgba(15,23,42,0.97); backdrop-filter: blur(16px);
       border: 1px solid rgba(245,158,11,0.55); border-radius: 12px;
-      padding: 14px; z-index: 110; color: #e2e8f0;
-      overflow-y: auto; display: none;
+      padding: 14px; z-index: 110; color: #e2e8f0; overflow-y: auto; display: none;
       box-shadow: 0 16px 36px rgba(0,0,0,0.55);
     }
     #inspector.visible { display: block; }
@@ -205,7 +197,12 @@
       cursor: pointer; font-family: 'Consolas', monospace;
     }
     .conn-pill.cross { background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.55); color: #fde68a; }
-    .conn-pill:hover, .conn-pill:active { background: rgba(99,102,241,0.42); }
+    .conn-pill:hover { background: rgba(99,102,241,0.42); }
+    .done-btn {
+      width: 100%; margin-top: 10px; padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-size: 12px; font-weight: 700; background: #10b981; color: #052e16;
+    }
+    .done-btn.is-done { background: #334155; color: #e2e8f0; }
 
     #phoneModal {
       position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px);
@@ -215,7 +212,6 @@
     .modal-box {
       background: #0f172a; border: 1px solid rgba(99,102,241,0.4); border-radius: 16px;
       padding: 24px; max-width: 420px; width: 100%; color: #e2e8f0; text-align: center;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
     }
 
     #listViewOverlay {
@@ -223,7 +219,7 @@
       display: none; flex-direction: column; overflow: hidden; padding-top: 60px;
     }
     #listViewOverlay.visible { display: flex; }
-    .list-container { flex: 1; overflow-y: auto; padding: 12px 16px 80px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+    .list-container { flex: 1; overflow-y: auto; padding: 12px 16px 80px; touch-action: pan-y; }
     .list-card { border-radius: 10px; padding: 12px; margin-bottom: 10px; border: 1px solid transparent; cursor: pointer; }
     .lv-ver-banner {
       padding: 9px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
@@ -244,10 +240,7 @@
       }
       .tool-btn { padding: 5px 7px; font-size: 10px; }
       #minimap, #legend { display: none; }
-      #inspector {
-        top: auto; bottom: 62px; left: 8px; right: 8px; width: auto; max-height: 55vh;
-        border-radius: 16px 16px 12px 12px; padding: 14px;
-      }
+      #inspector { top: auto; bottom: 62px; left: 8px; right: 8px; width: auto; max-height: 55vh; border-radius: 16px 16px 12px 12px; }
       .sheet-handle { width: 36px; height: 4px; background: rgba(255,255,255,0.3); border-radius: 2px; margin: 0 auto 10px; }
     }
   </style>
@@ -257,8 +250,8 @@
   <div id="title-bar">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
       <div>
-        <h1>🧩 Tylerland — C# Scripts Architecture (V1 ↔ V2)</h1>
-        <p>Top: V1 Existing Scripts (30) · Bottom: V2 Planned Revamp &amp; 3D HUB Scripts (15) · Gold Dashed = V1→V2 Links</p>
+        <h1>🧩 Tylerland — C# Scripts Architecture Blueprint (V1 ↔ V2) <span class="progress-pill" id="progPill">V2 Code: 0 / 22 Written</span></h1>
+        <p>Top: 30 Existing V1 Scripts · Bottom: 22 Concrete V2 Scripts to Write (Exact Fields, Defaults, Signatures &amp; JSON Keys)</p>
       </div>
       <button class="tool-btn active" onclick="togglePhoneModal()">📱 QR</button>
     </div>
@@ -266,14 +259,14 @@
 
   <div id="toolbar">
     <a href="index.html" class="tool-btn">🏠 Portal</a>
-    <a href="tylerland-roadmap.html?v=7" class="tool-btn">🎮 Systems</a>
-    <a href="tylerland-art-roadmap.html?v=7" class="tool-btn">🎨 Art</a>
-    <button class="tool-btn active" id="f-all" onclick="setVersionFilter('all')">All (45)</button>
+    <a href="tylerland-roadmap.html?v=8" class="tool-btn">🎮 Systems</a>
+    <a href="tylerland-art-roadmap.html?v=8" class="tool-btn">🎨 Art</a>
+    <button class="tool-btn active" id="f-all" onclick="setVersionFilter('all')">All (52)</button>
     <button class="tool-btn" id="f-v1" onclick="setVersionFilter('v1')">V1 (30)</button>
-    <button class="tool-btn" id="f-v2" onclick="setVersionFilter('v2')">V2 (15)</button>
+    <button class="tool-btn" id="f-v2" onclick="setVersionFilter('v2')">V2 (22)</button>
     <button class="tool-btn amber" id="viewModeBtn" onclick="toggleViewMode()">📋 List</button>
     <button class="tool-btn" onclick="fitVisible()">⊡ Fit</button>
-    <button class="tool-btn" id="toggleParamsBtn" onclick="toggleParams()">⊟ Params</button>
+    <button class="tool-btn" id="toggleParamsBtn" onclick="toggleParams()">⊟ Fields</button>
     <button class="tool-btn" id="toggleConns" onclick="toggleConnections()">⊘ Lines</button>
   </div>
 
@@ -292,28 +285,31 @@
       </div>
       <button onclick="clearSelection()" style="background:rgba(255,255,255,0.1);border:none;color:#e2e8f0;cursor:pointer;width:28px;height:28px;border-radius:50%;font-size:14px;">✕</button>
     </div>
-    <div class="insp-sec-title">How It Works</div>
+    <div class="insp-sec-title">Responsibility &amp; Architecture</div>
     <div class="insp-box" id="insp-desc"></div>
-    <div class="insp-sec-title">Parameters &amp; Serialized State Fields</div>
+    <div class="insp-sec-title">Serialized Fields, Structs &amp; Defaults</div>
     <div class="insp-box insp-code" id="insp-params"></div>
-    <div class="insp-sec-title">Public API &amp; Methods</div>
+    <div class="insp-sec-title">Public API, Methods &amp; Events</div>
     <div class="insp-box insp-code" id="insp-methods"></div>
     <div class="insp-sec-title">Connected Scripts (Tap to Focus)</div>
     <div class="insp-box" id="insp-conns"></div>
+    <button class="done-btn" id="insp-done-btn" onclick="toggleSelectedDone()">✓ Mark V2 Script Written</button>
   </div>
 
   <div id="legend">
-    <div style="font-weight:800;font-size:11.5px;margin-bottom:5px;">Scripts Legend (30 V1 + 15 V2)</div>
+    <div style="font-weight:800;font-size:11.5px;margin-bottom:5px;">C# Scripts Blueprint (30 V1 + 22 V2)</div>
     <div class="legend-item"><div class="legend-dot" style="background:#475569;"></div> V1 Core Flow &amp; Events (6)</div>
     <div class="legend-item"><div class="legend-dot" style="background:#2563eb;"></div> V1 Office &amp; Doors (6)</div>
     <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div> V1 Animatronics &amp; AI (6)</div>
     <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> V1 Run &amp; Config SOs (6)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6;"></div> V1 2D Art &amp; UI (4) / Tools (2)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6;"></div> V1 2D Art, UI (4) &amp; Tools (2)</div>
     <div class="legend-item" style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.1);">
-      <div class="legend-dot" style="background:#db2777;"></div> V2 Dream/Reality &amp; 3D HUBs (6)
+      <div class="legend-dot" style="background:#db2777;"></div> V2 Dual-Layer Map &amp; 3D HUBs (7)
     </div>
-    <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> V2 Pool, Doggy Dog, Items &amp; Coins (5)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#6366f1;"></div> V2 VHS, Infinity, Audio &amp; Secrets (4)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div> V2 Pool, Doggy Dog &amp; Balance (3)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3b82f6;"></div> V2 Modular HUD &amp; 3D Prompts (2)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> V2 Roguelike, Items &amp; Tyler Coin (5)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#6366f1;"></div> V2 VHS, Boss, Infinity, Audio &amp; Lore (5)</div>
     <div class="legend-item" style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.1);">
       <div class="legend-line" style="border-top:2px dashed #f59e0b;"></div> V1 → V2 Script Evolution Link
     </div>
@@ -323,7 +319,7 @@
 
   <div id="listViewOverlay">
     <div style="padding: 10px 14px; background:#0f172a; border-bottom:1px solid rgba(255,255,255,0.1); display:flex; gap:8px; align-items:center;">
-      <input type="text" id="scriptSearch" placeholder="🔍 Search all 45 V1 & V2 scripts, fields, methods..."
+      <input type="text" id="scriptSearch" placeholder="🔍 Search all 52 V1 & V2 scripts, fields, methods, JSON keys..."
              oninput="renderListView()"
              style="flex:1; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:#fff; font-size:13px; outline:none;">
       <button class="tool-btn active" onclick="toggleViewMode()">📊 Graph</button>
@@ -347,260 +343,291 @@
 <script>
 // ─── ZONES ──────────────────────────────────────────────────────────
 const ZONES = [
-  { cls: 'zone-v1', title: 'V1 · Existing Unity C# Architecture (30 Scripts)', sub: 'Current Shipped Foundation — Core, Office, AI, Config SOs, Art & Debug', x: 45, y: 12, w: 2085, h: 1418 },
-  { cls: 'zone-v2', title: 'V2 · Planned Revamp & Concept Draft V2 Scripts (15 New Modules)', sub: 'Dream/Reality Layers, Explorable 3D Bar & Office HUBs, Pool, Doggy Dog, Items, Tyler Coin, Infinity & Audio', x: 45, y: 1500, w: 2085, h: 770 }
+  { cls: 'zone-v1', title: 'V1 · Existing Unity C# Architecture (30 Scripts)', sub: 'Current Shipped Foundation — Core, Office, AI, Config SOs, Art & Debug', x: 45, y: 12, w: 2150, h: 1465 },
+  { cls: 'zone-v2', title: 'V2 · Concrete C# Scripts to Write — Revamp & Concept Draft V2 (22 New Modules)', sub: 'Exact File Paths, [SerializeField] Defaults, ScriptableObject Schemas, Public API Signatures & JSON Persistence Keys', x: 45, y: 1550, w: 2150, h: 1090 }
 ];
 
-// ─── DATA FOR ALL 45 SCRIPTS (30 V1 + 15 V2) ────────────────────────
+// ─── DATA FOR ALL 52 SCRIPTS (30 V1 + 22 V2) ────────────────────────
 const nodes = [
   // ==================== V1 EXISTING SCRIPTS (30) ====================
-  // COL 1: Core Flow & Event Bus (x: 80)
   { id: 'singleton', ver: 'v1', cat: 'core', tier: 'Base Class', sec: 'Core/Singleton.cs',
     title: 'Singleton<T>.cs',
     desc: 'Generic thread-safe MonoBehaviour singleton with DontDestroyOnLoad & quit guard.',
     params: '_instance: T\n_applicationIsQuitting: bool\nInstance / HasInstance: prop',
-    methods: 'Awake() (enforces single instance)\nOnDestroy()\nOnApplicationQuit()', x: 80, y: 76 },
+    methods: 'Awake() (enforces single instance)\nOnDestroy()\nOnApplicationQuit()', x: 80, y: 78 },
   { id: 'events', ver: 'v1', cat: 'core', tier: 'Static Bus', sec: 'Core/GameEvents.cs',
     title: 'GameEvents.cs',
-    desc: 'Decoupled static C# event bus + SalaryBreakdown struct used across all V1/V2 scripts.',
+    desc: 'Decoupled static C# event bus + SalaryBreakdown struct shared across all V1 & V2 systems.',
     params: 'OnGameStateChanged(old, new)\nOnNightStarted(int) / Completed\nOnHourChanged(hr, blend)\nOnDoorClosed / Opened / Stats',
-    methods: 'RaiseGameStateChanged()\nRaiseNightStarted(int)\nRaiseAnimatronicStageChanged()\nRaiseJumpscare() / ClearAll()', x: 80, y: 296 },
+    methods: 'RaiseGameStateChanged()\nRaiseNightStarted(int)\nRaiseAnimatronicStageChanged()\nRaiseJumpscare() / ClearAll()', x: 80, y: 308 },
   { id: 'gamestate', ver: 'v1', cat: 'core', tier: 'Enum + Rules', sec: 'Core/GameState.cs',
     title: 'GameState.cs',
     desc: 'Defines GameState enum values + GameStateRules static validation helpers.',
     params: 'Boot, Menu, NightIntro,\nNightActive, NightEnd, Salary,\nChoice, Shop, Minigame,\nDead, RunReset, Victory',
-    methods: 'IsGameplayActive(GameState)\nCanPause(GameState)\nUsesOfficeScene(GameState)', x: 80, y: 516 },
+    methods: 'IsGameplayActive(GameState)\nCanPause(GameState)\nUsesOfficeScene(GameState)', x: 80, y: 538 },
   { id: 'flowmgr', ver: 'v1', cat: 'core', tier: 'Singleton', sec: 'Core/GameFlowManager.cs',
     title: 'GameFlowManager.cs',
     desc: 'Master state machine validating transitions, fades, NightIntro broadcasts & pause.',
-    params: '_currentState: GameState\n_fadeDuration: 0.6s\n_nightIntroDuration: 2.5s\n_screenFader: ScreenFader',
-    methods: 'TransitionTo(GameState)\nStartNightRun(int night)\nTriggerPlayerDeath(id)\nTogglePause() / SetPaused()', x: 80, y: 736 },
+    params: '_currentState: GameState\n_fadeDuration: 0.6f\n_nightIntroDuration: 2.5f\n_screenFader: ScreenFader',
+    methods: 'TransitionTo(GameState)\nStartNightRun(int night)\nTriggerPlayerDeath(id)\nTogglePause() / SetPaused()', x: 80, y: 768 },
   { id: 'fader', ver: 'v1', cat: 'core', tier: 'MonoBehaviour', sec: 'Core/ScreenFader.cs',
     title: 'ScreenFader.cs',
     desc: 'Full-screen black UI CanvasGroup fader for state transitions using unscaledDeltaTime.',
     params: '_canvasGroup: CanvasGroup\nIsFading: bool',
-    methods: 'FadeToBlack(float duration)\nFadeFromBlack(float duration)\nSetAlphaImmediate(float)', x: 80, y: 956 },
+    methods: 'FadeToBlack(float duration)\nFadeFromBlack(float duration)\nSetAlphaImmediate(float)', x: 80, y: 998 },
   { id: 'clock', ver: 'v1', cat: 'core', tier: 'Singleton', sec: 'Core/NightClock.cs',
     title: 'NightClock.cs',
-    desc: 'Drives 12 AM–6 AM shift timer, computes HourBlendFactor (0→1) for AI ramp.',
+    desc: 'Drives 12 AM–6 AM shift timer (45–60s/hr), computes HourBlendFactor (0→1) for AI ramp.',
     params: '_realSecondsPerHour: 45–60f\nCurrentGameHour: 0.0–6.0\nDisplayHour: 12,1,2,3,4,5\nHourBlendFactor: 0.0–1.0',
-    methods: 'Initialize(NightConfig)\nStartClock() / StopClock()\nForceAdvanceOneHour()\nForceCompleteNight()', x: 80, y: 1176 },
+    methods: 'Initialize(NightConfig)\nStartClock() / StopClock()\nForceAdvanceOneHour()\nForceCompleteNight()', x: 80, y: 1228 },
 
-  // COL 2: Office & Door Systems (x: 430)
   { id: 'view', ver: 'v1', cat: 'office', tier: 'Singleton', sec: 'Office/PlayerViewController.cs',
     title: 'PlayerViewController.cs',
-    desc: 'Rotates 3D camera across 4 walls (A/D) + moves into Dark Intermediate Rooms (W/S).',
+    desc: 'Rotates 3D camera across 4 walls (A/D) + moves physically into Dark Intermediate Rooms (W/S).',
     params: '_cameraTransform: Transform\n_rotationSpeed: 10f\n_currentDirection: Wall 0-3\n_isInDarkRoom: bool',
-    methods: 'LookInDirection(WallDirection)\nEnterDarkRoom() / ExitDarkRoom()\nSetMonitorState(bool open)\nGetYawForDirection()', x: 430, y: 76 },
+    methods: 'LookInDirection(WallDirection)\nEnterDarkRoom() / ExitDarkRoom()\nSetMonitorState(bool open)\nGetYawForDirection()', x: 440, y: 78 },
   { id: 'cameras', ver: 'v1', cat: 'office', tier: 'Singleton', sec: 'Office/CameraMonitorSystem.cs',
     title: 'CameraMonitorSystem.cs',
     desc: 'Local rear-panel CCTV tablet inside Dark Rooms showing adjacent corridor at fixed stage anchors.',
     params: '_rooms: RoomCameraFeed[4]\n_currentCameraIndex: 0-3\n_monitorOpenTime: float\n_baseFeedNoiseLevel: 0.08f',
-    methods: 'OpenMonitor() / CloseMonitor()\nSwitchCameraFeed(int idx)\nDrawDestroyedCameraScreen()\nIsWatchingCameraRoom(int)', x: 430, y: 296 },
+    methods: 'OpenMonitor() / CloseMonitor()\nSwitchCameraFeed(int idx)\nDrawDestroyedCameraScreen()\nIsWatchingCameraRoom(int)', x: 440, y: 308 },
   { id: 'doormgr', ver: 'v1', cat: 'office', tier: 'Singleton', sec: 'Office/DoorSystemManager.cs',
     title: 'DoorSystemManager.cs',
-    desc: 'Coordinates all 4 Office doors, Dark Room buttons (E door, F flashlight), and RunManager upgrades.',
-    params: '_doors: DoorController[4]\n_flashlightBattery: 100s\n_allowFacingInteraction: true',
-    methods: 'GetDoor(int doorIndex)\nIsDoorClosed(int doorIndex)\nIsHallwayLightOn(int idx)\nTryBlockAnimatronic(idx, drain)', x: 430, y: 516 },
+    desc: 'Coordinates all 4 Office doors, 100s flashlight battery, Dark Room buttons & RunManager upgrades.',
+    params: '_doors: DoorController[4]\n_flashlightBattery: 100f\n_allowFacingInteraction: true',
+    methods: 'GetDoor(int doorIndex)\nIsDoorClosed(int doorIndex)\nIsHallwayLightOn(int idx)\nTryBlockAnimatronic(idx, drain)', x: 440, y: 538 },
   { id: 'doorctrl', ver: 'v1', cat: 'office', tier: 'MonoBehaviour', sec: 'Office/DoorController.cs',
     title: 'DoorController.cs',
-    desc: 'Single door shutter behind wall layer, 100 Durability (0.65/s wear + breach slam-break).',
+    desc: 'Single door shutter sorted behind wall layer, 100 Durability (0.65/s wear + breach slam-break).',
     params: '_doorIndex: 0-3\n_currentDurability: 0-100\n_wearPerSecond: 0.65f\n_isBroken: bool',
-    methods: 'CloseDoor() / OpenDoor()\nToggleDoor() / BreakDoor()\nApplyDurabilityWear(float)', x: 430, y: 736 },
+    methods: 'CloseDoor() / OpenDoor()\nToggleDoor() / BreakDoor()\nApplyDurabilityWear(float)', x: 440, y: 768 },
   { id: 'attack', ver: 'v1', cat: 'office', tier: 'Singleton', sec: 'Office/AttackResolver.cs',
     title: 'AttackResolver.cs',
     desc: 'Tracks doorway breach windows, 8 Normal/Nightmare counter rules, slam-break & lethal resolution.',
     params: '_defaultAttackWindow: 4.5f\n_retreatDelayAfterBlock: 1.15f\n_simultaneousThreatCap: 2\n_activeThreats: List<Threat>',
-    methods: 'RegisterAttackArrival(Unit, int)\nGetRemainingWindowForDoor(int)\nIsDoorUnderImmediateThreat(int)\nCancelThreatForAnimatronic(id)', x: 430, y: 956 },
+    methods: 'RegisterAttackArrival(Unit, int)\nGetRemainingWindowForDoor(int)\nIsDoorUnderImmediateThreat(int)\nCancelThreatForAnimatronic(id)', x: 440, y: 998 },
   { id: 'phone', ver: 'v1', cat: 'office', tier: 'Singleton', sec: 'Office/PhoneSystem.cs',
     title: 'PhoneSystem.cs',
-    desc: 'Plays Elliot Mercer Nights 1–5 voice clips, timed subtitles & mute toggle.',
+    desc: 'Plays Elliot Mercer Nights 1–5 real voice recordings, timed subtitles & mute toggle.',
     params: '_audioSource: AudioSource\nIsCallActive: bool\nCurrentSubtitle: string',
-    methods: 'StartNightCall(NightConfig)\nMuteCall()', x: 430, y: 1176 },
+    methods: 'StartNightCall(NightConfig)\nMuteCall()', x: 440, y: 1228 },
 
-  // COL 3: Animatronic AI & Threat Systems (x: 780)
   { id: 'animgr', ver: 'v1', cat: 'animatronic', tier: 'Singleton', sec: 'Animatronics/AnimatronicManager.cs',
     title: 'AnimatronicManager.cs',
     desc: 'Spawns & coordinates Sandy, Orville, Erle, Tyler & Night 6/7 Vessel Boss.',
     params: '_tyler/_shark/_eagle/_snakeConfig\n_bossConfig: AnimatronicConfig\n_units: Dict<string, Unit>\n_bossController: BossController',
-    methods: 'InitializeForNight(NightConfig)\nGetUnit(id) / GetAllUnits()\nGetAnimatronicsInCameraRoom(i)\nSummonToDoorBlindspot(id)', x: 780, y: 76 },
+    methods: 'InitializeForNight(NightConfig)\nGetUnit(id) / GetAllUnits()\nGetAnimatronicsInCameraRoom(i)\nSummonToDoorBlindspot(id)', x: 800, y: 78 },
   { id: 'aniunit', ver: 'v1', cat: 'animatronic', tier: 'MonoBehaviour', sec: 'Animatronics/AnimatronicUnit.cs',
     title: 'AnimatronicUnit.cs',
     desc: 'Per-character AI loop, Normal/Shattered/Nightmare form persistence & fixed stage movement.',
     params: '_config: AnimatronicConfig\n_currentStage / MaxStage\n_isNightmare: bool\n_isAtDoorBlindspot: bool',
-    methods: 'InitializeForNight(ai, night)\nAdvanceStage()\nOnHitBySpecialWeapon()\nForceRetreatToStage(int)', x: 780, y: 296 },
+    methods: 'InitializeForNight(ai, night)\nAdvanceStage()\nOnHitBySpecialWeapon()\nForceRetreatToStage(int)', x: 800, y: 308 },
   { id: 'snake', ver: 'v1', cat: 'animatronic', tier: 'Singleton', sec: 'Animatronics/SnakeCameraManipulator.cs',
     title: 'SnakeCameraManipulator.cs',
     desc: 'Nightmare Sandy camera feed spoofing & static noise boost when shedding decoy shells.',
     params: '_spoofDuration: 6f\n_spoofChancePerTick: 0.35f\nIsFeedCurrentlySpoofed: bool\nSpoofedCameraIndex: int',
-    methods: 'TriggerSpoofOnCamera(int cam)\nClearSpoof()', x: 780, y: 516 },
+    methods: 'TriggerSpoofOnCamera(int cam)\nClearSpoof()', x: 800, y: 538 },
   { id: 'jumpscare', ver: 'v1', cat: 'animatronic', tier: 'Singleton', sec: 'Animatronics/JumpscareManager.cs',
     title: 'JumpscareManager.cs',
     desc: 'Chest-up doorway jumpscare animation, camera shake, Normal vs Nightmare kill text.',
     params: '_jumpscareDuration: 1.6f\n_cameraShakeMagnitude: 0.35f\n_wasKillerNightmare: bool',
-    methods: 'TriggerJumpscare(string id)\nGetKillerDisplayName()\nKillFlavorDescription: prop', x: 780, y: 736 },
+    methods: 'TriggerJumpscare(string id)\nGetKillerDisplayName()\nKillFlavorDescription: prop', x: 800, y: 768 },
   { id: 'weapons', ver: 'v1', cat: 'animatronic', tier: 'Singleton', sec: 'Animatronics/SpecialWeaponSystem.cs',
     title: 'SpecialWeaponSystem.cs',
     desc: 'Counter-weapons (Spiked Mace, Harpoon, Electric Gun, Shotgun, Soul Breaker) triggering Shattered→Nightmare.',
     params: 'ElectricGun / Shotgun / Harpoon /\nSpikedMace / SoulBreaker IDs\n1 use per run per weapon',
-    methods: 'TryUseWeaponAtDoor(int door)\nUnlockWeaponFromMinigame(id)\nGrantAllWeapons()\nGetCounterWeaponForDoor(int)', x: 780, y: 956 },
+    methods: 'TryUseWeaponAtDoor(int door)\nUnlockWeaponFromMinigame(id)\nGrantAllWeapons()\nGetCounterWeaponForDoor(int)', x: 800, y: 998 },
   { id: 'boss', ver: 'v1', cat: 'animatronic', tier: 'MonoBehaviour', sec: 'Animatronics/BossController.cs',
     title: 'BossController.cs',
     desc: 'Night 6 Vessel & Night 7 True Vessel (unlocked when all 4 Nightmares are active in one run).',
     params: '_isBossActive: bool\n_currentPhase: 1-3\n_bossUnit: AnimatronicUnit\n_phaseChangeTimer: float',
-    methods: 'InitializeBoss(AnimatronicUnit)\nDeactivateBoss()\nPickNewRandomDoor()', x: 780, y: 1176 },
+    methods: 'InitializeBoss(AnimatronicUnit)\nDeactivateBoss()\nPickNewRandomDoor()', x: 800, y: 1228 },
 
-  // COL 4: Run, Meta & Config ScriptableObjects (x: 1130)
   { id: 'runmgr', ver: 'v1', cat: 'economy', tier: 'Singleton', sec: 'Core/RunManager.cs',
     title: 'RunManager.cs',
     desc: 'Owns roguelite RunState & Continue JSON (tylerland_active_run.json): night, money, upgrades, damage.',
     params: 'currentNight: 1-7\nmoney: int\nupgrades / weaponsOwned: List\ndamage: Dict<id, 0-3>',
-    methods: 'StartNewRun() / LoadActiveRun()\nAdvanceToNextNight()\nInflictDamage(id, amount)\nAllFourNightmaresActive: prop', x: 1130, y: 76 },
+    methods: 'StartNewRun() / LoadActiveRun()\nAdvanceToNextNight()\nInflictDamage(id, amount)\nAllFourNightmaresActive: prop', x: 1160, y: 78 },
   { id: 'meta', ver: 'v1', cat: 'economy', tier: 'Singleton', sec: 'Core/MetaProgressionManager.cs',
     title: 'MetaProgressionManager.cs',
     desc: 'Persistent JSON save/load (tylerland_meta.json) for Soul Coins, Soul Shop unlocks & settings.',
     params: 'soulCoins: int\nunlockedSoulItems: List<string>\nbestNightReached: int\nsettings: GameSettings',
-    methods: 'AddSoulCoins(int)\nUnlockSoulItem(id, cost)\nSaveToFile() / LoadFromFile()\nResetSaveFile()', x: 1130, y: 296 },
+    methods: 'AddSoulCoins(int)\nUnlockSoulItem(id, cost)\nSaveToFile() / LoadFromFile()\nResetSaveFile()', x: 1160, y: 308 },
   { id: 'bootstrap', ver: 'v1', cat: 'economy', tier: 'Singleton', sec: 'Core/TylerlandBootstrap.cs',
     title: 'TylerlandBootstrap.cs',
     desc: 'Scene entry point holding Nights 1–7 configs + EconomyConfig and wiring NightStarted.',
     params: '_nightConfigs: NightConfig[7]\n_economyConfig: EconomyConfig\n_autoStartNight1OnPlay: false',
-    methods: 'GetConfigForNight(int night)\nEconomyConfig: prop', x: 1130, y: 516 },
+    methods: 'GetConfigForNight(int night)\nEconomyConfig: prop', x: 1160, y: 538 },
   { id: 'aniconfig', ver: 'v1', cat: 'economy', tier: 'ScriptableObject', sec: 'Config/AnimatronicConfig.cs',
     title: 'AnimatronicConfig.cs',
     desc: 'Data asset per character: fixed stage anchors, attack windows, energy drain & 2D sprites.',
     params: 'animatronicId / targetDoorIndex\nactiveFromNight: 1-4\nnormal/nightmareStageCount\nstageAnchorCoordinates: Vector2[]',
-    methods: 'GetStageAnchorCoordinate(s, tot)\nGetDefaultStageAnchor(id, s, t)\nGetBlindspotSpriteForDamage(lvl)', x: 1130, y: 736 },
+    methods: 'GetStageAnchorCoordinate(s, tot)\nGetDefaultStageAnchor(id, s, t)\nGetBlindspotSpriteForDamage(lvl)', x: 1160, y: 768 },
   { id: 'nightcfg', ver: 'v1', cat: 'economy', tier: 'ScriptableObject', sec: 'Config/NightConfig.cs',
     title: 'NightConfig.cs',
     desc: 'Per-night difficulty asset: seconds/hr, starting AI levels for all 4 characters & phone text.',
     params: 'nightNumber: 1-7\nrealSecondsPerGameHour: 45-60f\ntyler/shark/eagle/snakeAILevel\nbossActive: bool',
-    methods: 'GetAILevelFor(string id)\nGetDifficultySummary()\nphoneCallSubtitles: string', x: 1130, y: 956 },
+    methods: 'GetAILevelFor(string id)\nGetDifficultySummary()\nphoneCallSubtitles: string', x: 1160, y: 998 },
   { id: 'econcfg', ver: 'v1', cat: 'economy', tier: 'ScriptableObject', sec: 'Config/EconomyConfig.cs',
     title: 'EconomyConfig.cs',
     desc: 'Salary & Soul Coin formulas: base pay per night, clean bonus, actual-damage repair deductions.',
     params: 'baseSalaryPerNight: int[7]\ncleanNightBonusPercent: 10%\nrepairDeductionPerLevel: 25%\nminSalaryFraction: 20%',
-    methods: 'CalculateSalary(night, clean, dmg)\nsoulCoinsPerDamageLevel: 1\nsoulCoinNightCap: 3', x: 1130, y: 1176 },
+    methods: 'CalculateSalary(night, clean, dmg)\nsoulCoinsPerDamageLevel: 1\nsoulCoinNightCap: 3', x: 1160, y: 1228 },
 
-  // COL 5: 2D Art, UI & Presentation (x: 1480)
   { id: 'artmgr', ver: 'v1', cat: 'presentation', tier: 'MonoBehaviour', sec: 'Office/OfficeArtManager.cs',
     title: 'OfficeArtManager.cs',
     desc: 'Renders 2D office walls, Dark Rooms, behind-wall shutters, dynamic cone light & doorway sprites.',
     params: '_wallSlots: WallArtSlot[4]\n_darkRoomDepth: float\n_flashlightSpotCone\n_shutterSortOrder',
-    methods: 'ApplyCustomSprites()\nSyncDoorLightingAndShutters()\nSyncDoorwayAnimatronicSprites()\nFitSpriteRendererToSize()', x: 1480, y: 76 },
+    methods: 'ApplyCustomSprites()\nSyncDoorLightingAndShutters()\nSyncDoorwayAnimatronicSprites()\nFitSpriteRendererToSize()', x: 1520, y: 78 },
   { id: 'spritefac', ver: 'v1', cat: 'presentation', tier: 'Static Factory', sec: 'Office/Procedural2DSpriteFactory.cs',
     title: 'Procedural2DSpriteFactory.cs',
     desc: 'Generates fallback 2D sprites & Shattered shadow-overlay variants at runtime.',
     params: '_cache: Dict<string, Sprite>\nFilterMode.Point, 100 PPU',
-    methods: 'GetOrCreateWallSprite(dir)\nGetOrCreateDoorShutterSprite()\nGetOrCreateCorridorSprite()\nGetOrCreateAnimatronic2DSprite()', x: 1480, y: 296 },
+    methods: 'GetOrCreateWallSprite(dir)\nGetOrCreateDoorShutterSprite()\nGetOrCreateCorridorSprite()\nGetOrCreateAnimatronic2DSprite()', x: 1520, y: 308 },
   { id: 'billboard', ver: 'v1', cat: 'presentation', tier: 'MonoBehaviour', sec: 'Office/HandDrawnBillboard.cs',
     title: 'HandDrawnBillboard.cs',
     desc: 'Rotates 2D world-space props & animatronics in LateUpdate to face the Office camera.',
     params: '_lockYOnly: true\n_flipHorizontal: false',
-    methods: 'LateUpdate()', x: 1480, y: 516 },
+    methods: 'LateUpdate()', x: 1520, y: 538 },
   { id: 'hud', ver: 'v1', cat: 'presentation', tier: 'MonoBehaviour', sec: 'Office/OfficeHUD.cs',
     title: 'OfficeHUD.cs',
     desc: 'KNYuanmo HUD, sliding Status tab [Z], rear-panel CCTV, mask overlay & clean 6 AM input locks.',
     params: '_showHUD: true\n_statusPanelSlide: float\n_darkRoomDoorButton\n_isCutsceneLocked: bool',
-    methods: 'DrawStatusRearPanel()\nDrawDoorAndCameraControls()\nDrawTopRightClock()\nLockAllHUDForCutscene()', x: 1480, y: 736 },
+    methods: 'DrawStatusRearPanel()\nDrawDoorAndCameraControls()\nDrawTopRightClock()\nLockAllHUDForCutscene()', x: 1520, y: 768 },
 
-  // COL 6: Debug & Editor Tools (x: 1830)
   { id: 'debug', ver: 'v1', cat: 'tools', tier: 'MonoBehaviour', sec: 'Core/CoreDebugOverlay.cs',
     title: 'CoreDebugOverlay.cs',
     desc: 'Editor-only debug window showing live state, clock, doors, AI stages & letter cheats.',
     params: '_showOverlay: false\n_windowRect: Rect\nHotkeys: T,B,G,N,J,M,C,R,P',
-    methods: 'OnGUI() / DrawDebugWindow()\nUpdate() (cheat hotkeys)', x: 1830, y: 76 },
+    methods: 'OnGUI() / DrawDebugWindow()\nUpdate() (cheat hotkeys)', x: 1880, y: 78 },
   { id: 'setupmenu', ver: 'v1', cat: 'tools', tier: 'Editor Static', sec: 'Editor/TylerlandSetupMenu.cs',
     title: 'TylerlandSetupMenu.cs',
     desc: 'Unity Editor Tylerland menu: 1-click asset generator, scene setup & sprite room builder.',
     params: 'Menu: Tylerland/*\nGenerates ScriptableObjects\nin Assets/Configs/',
-    methods: 'GenerateDefaultConfigs()\nSetupCoreSystemsInScene()\nConnectConfigsMenu()\nBuild3DOfficeEnvironment()', x: 1830, y: 296 },
+    methods: 'GenerateDefaultConfigs()\nSetupCoreSystemsInScene()\nConnectConfigsMenu()\nBuild3DOfficeEnvironment()', x: 1880, y: 308 },
 
-  // ==================== V2 PLANNED REVAMP & CONCEPT DRAFT V2 SCRIPTS (15) ====================
-  // ROW 1 OF V2 (y: 1580) — Map, Dream/Reality Layers & Explorable 3D HUBs
-  { id: 'v2-mapdef', ver: 'v2', cat: 'v2-hub', tier: 'V2 · ScriptableObject', sec: 'V2/Map/MapDefinition.cs',
+  // ==================== V2 CONCRETE SCRIPTS TO WRITE (22) ====================
+  // ROW 1 (y: 1620) — Map, Dual-Layer Chapters & Explorable 3D HUBs (6)
+  { id: 'v2-mapdef', ver: 'v2', cat: 'v2-hub', tier: 'ScriptableObject', sec: 'V2/Map/MapDefinition.cs',
     title: 'MapDefinition.cs',
-    desc: 'Data-driven Lower Floor (Dream) & Upper Floor (Reality) map layout replacing hardcoded 0–3 doors.',
-    params: 'floorLayer: Dream | Reality\nstations: StationSlot[]\ncameraNodes: CameraNode[]\nhubSceneName: string',
-    methods: 'GetStation(int idx)\nGetAdjacentCamera(stationId)\nBuildOfficeGeometry()', x: 80, y: 1580 },
-  { id: 'v2-dreamdist', ver: 'v2', cat: 'v2-hub', tier: 'V2 · Chapter 1', sec: 'V2/Dream/DreamPhaseDistortionController.cs',
+    desc: 'Data-driven Lower Floor (Dream) & Upper Floor (Reality) spatial schema replacing hardcoded 0–3 doors.',
+    params: 'floorLayer: FloorLayer (Dream|Reality)\nstations: StationSlot[] (id, yaw, depth)\ncameraNodes: CameraNode[] (roomBg, anchors[3])\nhubSceneName: string',
+    methods: 'GetStation(int idx) : StationSlot\nGetAdjacentCamera(string stationId)\nValidateStationBindings() : bool', x: 80, y: 1620 },
+  { id: 'v2-dreamdist', ver: 'v2', cat: 'v2-hub', tier: 'Singleton', sec: 'V2/Dream/DreamPhaseDistortionController.cs',
     title: 'DreamPhaseDistortionController.cs',
-    desc: 'Drives Elliot\'s guilt/memory environmental distortion in Lower Floor as animatronics take damage.',
-    params: 'distortionLevel: 0.0–1.0\nnightmareCount: 0–4\npropSwapProfiles: List',
-    methods: 'EvaluateDistortionFromRun()\nApplyEnvironmentalShift()\nCheckVesselAwakeningTrigger()', x: 430, y: 1580 },
-  { id: 'v2-dreamhub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D HUB', sec: 'V2/Hub/DreamHubBarController.cs',
+    desc: 'Evaluates Elliot\'s guilt/damage state to swap Lower Floor corruption overlays (Tiers 0–3) & trigger Vessel awakening.',
+    params: '_distortionTier: int (0..3)\n_wallOverlays: SpriteRenderer[4]\n_warpedPosterSlots: PosterSlot[]\n_nightmareThreshold: 4',
+    methods: 'EvaluateFromRunState(RunState)\nApplyWallDistortionTier(int tier)\nCheckAllNightmaresVesselUnlock() : bool', x: 440, y: 1620 },
+  { id: 'v2-hubmover', ver: 'v2', cat: 'v2-hub', tier: 'MonoBehaviour', sec: 'V2/Hub/FirstPersonHubMover.cs',
+    title: 'FirstPersonHubMover.cs',
+    desc: 'Shared lightweight 3D first-person walker & raycast interactor used inside both The Bar & Reality Security Office.',
+    params: '_characterController: CharacterController\n_walkSpeed: 3.2f | _eyeHeight: 1.65f\n_mouseSensitivity: 1.8f\n_interactRange: 2.4f | _interactMask',
+    methods: 'SetMovementLocked(bool locked)\nRaycastCurrentTarget() : IHubInteractable\nTryTriggerInteract() // [E] / Click', x: 800, y: 1620 },
+  { id: 'v2-dreamhub', ver: 'v2', cat: 'v2-hub', tier: 'Singleton', sec: 'V2/Hub/DreamHubBarController.cs',
     title: 'DreamHubBarController.cs',
-    desc: 'Freely explorable 3D surreal Bar HUB between Dream nights: 2 shopkeepers, lore & Vessel foreshadowing.',
-    params: 'playerMover: FirstPersonHubMover\nshopkeepers: BarShopkeeperNPC[2]\nrunUnsettledTier: int',
-    methods: 'EnterBarHub(RunState)\nInteractWithShopkeeper(int)\nUpdateUnsettlingAtmosphere()', x: 780, y: 1580 },
-  { id: 'v2-realitydir', ver: 'v2', cat: 'v2-hub', tier: 'V2 · Ch. 2 (TBD)', sec: 'V2/Reality/RealityPhaseDirector.cs', tbd: true,
+    desc: 'Controls explorable 3D surreal Bar HUB between Dream nights: 2 shopkeepers, run-progressive dread & Vessel clues.',
+    params: '_shopkeepers: BarShopkeeperNPC[2]\n_runUnsettledTier: int (0..3)\n_vesselForeshadowProps: GameObject[]\n_exitDoorTrigger: Collider',
+    methods: 'EnterBarHub(RunState state)\nOpenShopkeeperUI(int keeperIdx)\nApplyUnsettlingBarShift(int tier)\nLeaveBarToNextDreamNight()', x: 1160, y: 1620 },
+  { id: 'v2-realitydir', ver: 'v2', cat: 'v2-hub', tier: 'Singleton (TBD)', sec: 'V2/Reality/RealityPhaseDirector.cs', tbd: true,
     title: 'RealityPhaseDirector.cs',
-    desc: 'Chapter 2 Upper Floor director triggered after The Vessel awakening; keeps cameras, core loop TBD.',
-    params: 'upperFloorMap: MapDefinition\nexpandedRoster: AnimatronicPool\nmechanicsSpec: TBD',
-    methods: 'TriggerElliotAwakening()\nBeginRealityChapter()\nSyncDreamMemoryLinks()', x: 1130, y: 1580 },
-  { id: 'v2-realityhub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D HUB', sec: 'V2/Hub/RealityHubOfficeController.cs',
+    desc: 'Chapter 2 Upper Floor director triggered after The Vessel Awakening; retains CCTV system while core loop is TBD.',
+    params: '_upperFloorMap: MapDefinition\n_awakeningCompleted: bool (meta JSON)\n_expandedRoster: AnimatronicPoolConfig\n_realityLoopModule: IRealityLoop (TBD)',
+    methods: 'TriggerElliotAwakeningCutscene()\nBeginRealityChapter(int night)\nSyncDreamMemoriesToReality()', x: 1520, y: 1620 },
+  { id: 'v2-realityhub', ver: 'v2', cat: 'v2-hub', tier: 'Singleton', sec: 'V2/Hub/RealityHubOfficeController.cs',
     title: 'RealityHubOfficeController.cs',
-    desc: 'Freely explorable 3D Reality Security Office before shifts for tangible physical prep & past docs.',
-    params: 'upgradeProps: List<InteractiveProp>\ndocumentNodes: LoreDocument[]\nisShiftReady: bool',
-    methods: 'EnterOfficePrepHub()\nApplyPhysicalUpgradesToShift()\nStartRealityNight()', x: 1480, y: 1580 },
-  { id: 'v2-prop', ver: 'v2', cat: 'v2-hub', tier: 'V2 · Interaction', sec: 'V2/Hub/InteractiveUpgradeProp.cs',
+    desc: 'Controls walkable 3D Reality Security Office before shifts so Elliot physically applies upgrades & inspects past docs.',
+    params: '_upgradeProps: List<InteractiveUpgradeProp>\n_documentNodes: List<LoreDocumentNode>\n_appliedReinforcements: Dict<int, int>\n_startShiftChair: IHubInteractable',
+    methods: 'EnterOfficePrepHub(RunState)\nCommitPhysicalPrepToShift()\nRestorePersistentPropMeshes()\nStartRealityNightShift()', x: 1880, y: 1620 },
+
+  // ROW 2 (y: 1875) — Tactile Props, Roster Pool, Doggy Dog, Balance & V2 UI (6)
+  { id: 'v2-prop', ver: 'v2', cat: 'v2-hub', tier: 'MonoBehaviour', sec: 'V2/Hub/InteractiveUpgradeProp.cs',
     title: 'InteractiveUpgradeProp.cs',
-    desc: 'World-space 3D interactable: hammer door reinforcement, install batteries, repair gear & place tools.',
-    params: 'kind: HammerDoor | Battery |\nRepairGear | PlaceTool | PastDoc\ncost / requiredItemId',
-    methods: 'OnPlayerInteract()\nPlayTactileAnimationAndSFX()\nCommitUpgradeToRun()', x: 1830, y: 1580 },
-
-  // ROW 2 OF V2 (y: 1815) — Roster Pool, Doggy Dog, Roguelike, Items & Tyler Coin
-  { id: 'v2-pool', ver: 'v2', cat: 'v2-roster', tier: 'V2 · ScriptableObject', sec: 'V2/Roster/AnimatronicPoolConfig.cs',
+    desc: 'World-space 3D interactable in Reality Office: hammer door plates, install batteries, repair gear, place tools & read docs.',
+    params: 'propKind: HammerDoor|Battery|Repair|Tool|Doc\ntargetStationIndex: int (0..N)\ncurrentTier: int (0..3) | maxTier: 3\n_tierMeshes: GameObject[4] | _sfxClip',
+    methods: 'GetPromptText() : string\nTryInteract(PlayerInventoryManager)\nApplyVisualTierMesh(int tier)\nCommitStatBonusToRun()', x: 80, y: 1875 },
+  { id: 'v2-pool', ver: 'v2', cat: 'v2-roster', tier: 'ScriptableObject', sec: 'V2/Roster/AnimatronicPoolConfig.cs',
     title: 'AnimatronicPoolConfig.cs',
-    desc: 'Run-time mascot pool drafting, station compatibility, Reality variants & pool-aware shop bindings.',
-    params: 'entries: PoolMascotEntry[]\nfloorFilter: Dream | Reality\ndraftedIds: List<string>',
-    methods: 'DraftRosterForRun(seed, night)\nBindMascotsToMap(MapDefinition)\nGetActiveShopPool()', x: 80, y: 1815 },
-  { id: 'v2-doggydog', ver: 'v2', cat: 'v2-roster', tier: 'V2 · New Mascot', sec: 'V2/Roster/DoggyDogController.cs',
+    desc: 'Run-time mascot drafting pool across Dream & Reality floors with Continue save serialization & pool-aware shops.',
+    params: 'entries: PoolEntry[] (config, tier, floorMask)\nminStarterCount: 2 | maxActiveSlots: 4..6\ndraftedIds: List<string> (active_run.json)\nallowRealityVariants: bool',
+    methods: 'DraftRosterForRun(int seed, FloorLayer)\nBindDraftedToStations(MapDefinition)\nGetActiveShopCatalogEntries()', x: 440, y: 1875 },
+  { id: 'v2-doggydog', ver: 'v2', cat: 'v2-roster', tier: 'MonoBehaviour', sec: 'V2/Roster/DoggyDogController.cs',
     title: 'DoggyDogController.cs',
-    desc: 'Full Doggy Dog mascot AI, Normal/Nightmare breach counter hooks, counter-weapon & voice triggers.',
-    params: 'config: DoggyDog.asset\nnormalCounter / nightmareCounter\nsignatureWeaponId: string',
-    methods: 'EvaluateDoggyDogTick()\nResolveBreachDefense()\nTriggerDoggyDogVoiceline()', x: 430, y: 1815 },
-  { id: 'v2-roguemod', ver: 'v2', cat: 'v2-rogue', tier: 'V2 · Singleton', sec: 'V2/Roguelike/RunModifierSystem.cs',
-    title: 'RunModifierSystem.cs',
-    desc: 'Shift mutators, build synergy tags (Door/Optics/Stealth), shop rerolls & branching 6 AM events.',
-    params: 'activeModifiers: List<ShiftMod>\nsynergyCounts: Dict<Tag, int>\nrerollTokens: int',
-    methods: 'RollNightModifiers(night)\nTryRerollShop()\nEvaluateSynergyBonuses()', x: 780, y: 1815 },
-  { id: 'v2-items', ver: 'v2', cat: 'v2-rogue', tier: 'V2 · Singleton', sec: 'V2/Items/PlayerInventoryManager.cs',
-    title: 'PlayerInventoryManager.cs',
-    desc: 'Active consumables & passive gadgets (battery cells, jammers, lures, patches) + ItemDefinition SO.',
-    params: 'maxSlots: int\nequippedItems: ItemSlot[]\nactiveCooldowns: Dict',
-    methods: 'AddItem(ItemDefinition)\nUseItemSlot(int slot)\nPlaceToolInRealityHub()', x: 1130, y: 1815 },
-  { id: 'v2-tylercoin', ver: 'v2', cat: 'v2-rogue', tier: 'V2 · Meta Tree', sec: 'V2/Economy/TylerCoinEconomy.cs',
-    title: 'TylerCoinEconomy.cs',
-    desc: 'Dedicated Tyler Coin currency & tiered MetaUpgradeCatalog persisted in tylerland_meta.json v2.',
-    params: 'tylerCoins: int\nupgradeTiers: Dict<id, int>\nprizeCatalog: MetaUpgradeCatalog',
-    methods: 'AwardTylerCoins(int, reason)\nTryPurchaseMetaUpgrade(id)\nMigrateMetaSaveV1ToV2()', x: 1480, y: 1815 },
-  { id: 'v2-minigamedef', ver: 'v2', cat: 'v2-endgame', tier: 'V2 · ScriptableObject', sec: 'V2/Minigames/MinigameDefinition.cs',
-    title: 'MinigameDefinition.cs',
-    desc: 'Modular VHS tape registry mapping Doggy Dog & new pool mascots to tapes, Gazette & weapons.',
-    params: 'mascotId: string\nvhsTapeId: string\ngazettePages: string[2]\nunlockWeaponId: string',
-    methods: 'LaunchTapeForMascot(id)\nArchiveToGothicCodex()', x: 1830, y: 1815 },
+    desc: 'Full Doggy Dog mascot AI, Normal/Shattered/Nightmare breach counters, counter-weapon hit & voice bank triggers.',
+    params: '_config: DoggyDog.asset\n_normalDefense: BreachDefenseKind\n_nightmareDefense: BreachDefenseKind\n_signatureWeaponId: "doggy_weapon"',
+    methods: 'EvaluateDoggyDogTick(float delta)\nResolveDoggyDogBreach(PlayerState)\nOnHitBySignatureWeapon()\nPlayDoggyDogVoice(VoiceTrigger)', x: 800, y: 1875 },
+  { id: 'v2-balance', ver: 'v2', cat: 'v2-roster', tier: 'ScriptableObject', sec: 'V2/Balance/DifficultyCurveAsset.cs',
+    title: 'DifficultyCurveAsset.cs',
+    desc: 'Zero-recompile tuning asset governing AI ramp, tick intervals, retreat cooldowns, breach caps & door-wear parity.',
+    params: 'aiCurveByNight: AnimationCurve\nbaseTickSeconds: float (3.5f→1.2f)\nmaxSimultaneousBreaches: int (2)\nretreatCooldownSec: float | doorWearMult: 1f',
+    methods: 'SampleEffectiveAI(int night, float hour)\nGetTickInterval(float effectiveAI)\nGetFairnessWindow(string mascotId)', x: 1160, y: 1875 },
+  { id: 'v2-hubhud', ver: 'v2', cat: 'v2-ui', tier: 'MonoBehaviour', sec: 'V2/UI/HubInteractionHUD.cs',
+    title: 'HubInteractionHUD.cs',
+    desc: '3D HUB screen overlay: center crosshair dot, context prompt pill ([E] Hammer Door +15%), Shopkeeper dialogue & Doc viewer.',
+    params: '_crosshairDot: Image\n_promptPillRoot: GameObject\n_docViewerModal: DocumentModalUI\n_safeMarginPx: 32',
+    methods: 'ShowWorldPrompt(string key, string text)\nHideWorldPrompt()\nOpenInspectDocument(LoreDocumentSO)\nCloseAllModals()', x: 1520, y: 1875 },
+  { id: 'v2-v2hud', ver: 'v2', cat: 'v2-ui', tier: 'Singleton', sec: 'V2/UI/V2ModularHUDController.cs',
+    title: 'V2ModularHUDController.cs',
+    desc: 'Modular V2 HUD shell unifying Rear Panels, Active Items hotbar, Tyler Coin badge, Infinity meter & cutscene input locks.',
+    params: '_itemBarWidget: ItemHotbarWidget\n_currencyHeader: CurrencyHeaderWidget\n_infinityMeter: InfinityHeatWidget\n_isCutsceneLocked: bool',
+    methods: 'BindToGameState(GameState state)\nRefreshCurrencies(int $, int soul, int tc)\nSetCutsceneInputLock(bool locked)', x: 1880, y: 1875 },
 
-  // ROW 3 OF V2 (y: 2045) — Infinity Mode, Audio/Music/Voice Stack & Easter Eggs
-  { id: 'v2-infinity', ver: 'v2', cat: 'v2-endgame', tier: 'V2 · Mode', sec: 'V2/Modes/InfinityModeController.cs',
+  // ROW 3 (y: 2130) — Roguelike Modifiers, Items, Inventory, Tyler Coin & Meta-Upgrades (5)
+  { id: 'v2-roguemod', ver: 'v2', cat: 'v2-rogue', tier: 'Singleton', sec: 'V2/Roguelike/RunModifierSystem.cs',
+    title: 'RunModifierSystem.cs',
+    desc: 'Manages shift mutators (risk/reward), synergy build tags (Door/Optics/Stealth), shop rerolls & branching 6 AM events.',
+    params: '_modifierPool: ShiftModifierSO[]\nactiveModifiers: List<ShiftModifierSO>\nsynergyCounts: Dict<SynergyTag, int>\nrerollTokens: int (saved in active_run)',
+    methods: 'RollNightModifiers(int night, int seed)\nTryRerollShop(CurrencyKind currency)\nGetSynergyMultiplier(SynergyTag tag)', x: 240, y: 2130 },
+  { id: 'v2-itemdef', ver: 'v2', cat: 'v2-rogue', tier: 'ScriptableObject', sec: 'V2/Items/ItemDefinition.cs',
+    title: 'ItemDefinition.cs',
+    desc: 'Data schema for every active consumable, passive gadget & deployable Reality Office defense item.',
+    params: 'itemId: string | displayName: string\nkind: Consumable | Passive | Deployable\ncooldownSec: float | maxStack: int\nicon256: Sprite | officePropPrefab: GameObject',
+    methods: 'CanActivateInState(GameState state)\nApplyEffect(ShiftContext ctx)', x: 600, y: 2130 },
+  { id: 'v2-items', ver: 'v2', cat: 'v2-rogue', tier: 'Singleton', sec: 'V2/Items/PlayerInventoryManager.cs',
+    title: 'PlayerInventoryManager.cs',
+    desc: 'Runtime shift inventory hotbar (3–5 slots, hotkeys 1–5), cooldown ticks, Reality HUB placement & Continue persistence.',
+    params: '_maxSlots: int (3 base, +2 via Meta)\n_slots: ItemSlot[] (def, count, cd)\n_activePassives: List<ItemDefinition>',
+    methods: 'TryAddItem(ItemDefinition def) : bool\nTryUseSlot(int slotIdx) : bool\nPlaceItemInRealityHub(int slot, Transform)\nSerializeToActiveRunJson()', x: 960, y: 2130 },
+  { id: 'v2-tylercoin', ver: 'v2', cat: 'v2-rogue', tier: 'Singleton', sec: 'V2/Economy/TylerCoinEconomy.cs',
+    title: 'TylerCoinEconomy.cs',
+    desc: 'Dedicated Tyler Coin economy separate from Salary ($) & Soul Coins — awarded for clean nights, Infinity & secrets.',
+    params: 'tylerCoins: int (tylerland_meta.json v2)\ncleanNightReward: 2 | bossReward: 10\ninfinityMilestoneTable: int[]\nGameEvents.OnTylerCoinsChanged(int)',
+    methods: 'AwardTylerCoins(int amount, string tag)\nTrySpendTylerCoins(int cost) : bool\nGetBalance() : int', x: 1320, y: 2130 },
+  { id: 'v2-metacatalog', ver: 'v2', cat: 'v2-rogue', tier: 'ScriptableObject', sec: 'V2/Economy/MetaUpgradeCatalog.cs',
+    title: 'MetaUpgradeCatalog.cs',
+    desc: 'Tiered permanent Meta-Upgrade Prize Counter tree (extra item slots, rerolls, battery efficiency, pool unlocks) + v2 JSON migration.',
+    params: 'nodes: MetaUpgradeNode[] (id, maxTier, costs[])\nschemaVersion: 2 (tylerland_meta.json)\nupgradeLevels: Dict<string, int>',
+    methods: 'MigrateMetaSaveV1ToV2(MetaSaveData)\nTryPurchaseUpgradeTier(string nodeId)\nComputePermanentStatBonuses() : MetaBonuses', x: 1680, y: 2130 },
+
+  // ROW 4 (y: 2385) — Modular VHS, V2 Boss, Infinity Mode, Audio/Music/Voice & Secrets (5)
+  { id: 'v2-minigamedef', ver: 'v2', cat: 'v2-endgame', tier: 'ScriptableObject', sec: 'V2/Minigames/MinigameDefinition.cs',
+    title: 'MinigameDefinition.cs',
+    desc: 'Modular VHS tape registry binding Doggy Dog & every new pool mascot to a 320×180 tape, 2-page Gazette & weapon unlock.',
+    params: 'mascotId: string | tapePrefab: GameObject\ngazetteFrontText / reverseConfidential: string\ngazettePortrait: Sprite (480×480 alpha)\nunlockWeaponId: string | codexId: string',
+    methods: 'LaunchTape(RetroMinigamePlayer player)\nCompleteAndOpenGazette()\nArchiveToGothicCodex()', x: 240, y: 2385 },
+  { id: 'v2-bossarena', ver: 'v2', cat: 'v2-endgame', tier: 'MonoBehaviour', sec: 'V2/Boss/V2BossArenaController.cs',
+    title: 'V2BossArenaController.cs',
+    desc: 'Upgraded multi-phase boss controller: Vessel bridges Dream → Awakening cutscene, plus New Map, Item & Pool mechanics.',
+    params: '_phase: int (1..3) | _stagger: 0..100f\n_activeWeakpointStation: int\n_qteWindowSec: float (2.2f)\n_awakeningSceneTrigger: bool',
+    methods: 'InitializeBossOnMap(MapDefinition)\nApplyItemCounterDamage(ItemDefinition)\nTriggerStaggerQTE()\nCompleteBossAndAwakenElliot()', x: 600, y: 2385 },
+  { id: 'v2-infinity', ver: 'v2', cat: 'v2-endgame', tier: 'Singleton', sec: 'V2/Modes/InfinityModeController.cs',
     title: 'InfinityModeController.cs',
-    desc: 'Endless shift loop with infinitely climbing AI (>20), wave drafts, boss waves & Tyler Coin milestones.',
-    params: 'waveNumber: int\naggressivenessMultiplier: float\nbestWaveRecord: int',
-    methods: 'StartInfinityRun()\nEscalateWaveDifficulty()\nGrantMilestoneTylerCoins()', x: 430, y: 2045 },
-  { id: 'v2-audio', ver: 'v2', cat: 'v2-audio', tier: 'V2 · Singleton', sec: 'V2/Audio/AudioSystemAndMusicDirector.cs',
+    desc: 'Endless escalating shift loop: AI climbs past 20, tick intervals shrink, pool rotates & boss waves spawn for Tyler Coins.',
+    params: 'waveNumber: int | aiMultiplier: float\nbossWaveInterval: 5 | bestWaveRecord: int\nheatOverlayTier: int (0..3)',
+    methods: 'StartInfinityRun()\nAdvanceToNextWave()\nComputeEscalatedAI(int baseAI, int wave)\nOpenBetweenWaveDraft() / GrantMilestoneTC()', x: 960, y: 2385 },
+  { id: 'v2-audio', ver: 'v2', cat: 'v2-audio', tier: 'Singleton', sec: 'V2/Audio/AudioSystemAndMusicDirector.cs',
     title: 'AudioSystem & MusicDirector.cs',
-    desc: 'Unified AudioMixer buses, 3D HUB/station panning, adaptive Dream/Reality soundtrack & voice queue.',
-    params: 'mixer: AudioMixer\nspatialChannels: 3D\nvoicePriorityQueue: Queue\ntensionLayer: 0.0–1.0',
-    methods: 'PlaySpatialSFX(clip, pos)\nCrossfadeChapterTrack(layer)\nEnqueueVoiceline(line, prio)', x: 955, y: 2045 },
-  { id: 'v2-easter', ver: 'v2', cat: 'v2-audio', tier: 'V2 · Singleton', sec: 'V2/Lore/EasterEggDirector.cs',
+    desc: 'Unified AudioMixer (5 buses), 3D HUB/station stereo panning, priority voice queue & adaptive Dream/Reality/Infinity soundtrack.',
+    params: '_mixer: AudioMixer (Master/SFX/Music/Voice/Amb)\n_voiceQueue: PriorityQueue<VoiceClip>\n_duckDbOnVoice: -7.5f\n_tensionLayerWeight: 0.0..1.0',
+    methods: 'PlaySpatialSFX(AudioClip, Vector3 pos, float pan)\nCrossfadeChapterTrack(FloorLayer, float tension)\nEnqueueVoiceline(VoiceClip, int priority)', x: 1320, y: 2385 },
+  { id: 'v2-easter', ver: 'v2', cat: 'v2-audio', tier: 'Singleton', sec: 'V2/Lore/EasterEggDirector.cs',
     title: 'EasterEggDirector.cs',
-    desc: 'Hallucinations, Bar HUB psychological shifts, Reality Office secrets, Lore Drops & Doggy Dog secrets.',
-    params: 'discoveredSecretIds: HashSet\nhallucinationChance: float\nbarCreepinessScore: int',
-    methods: 'TryTriggerCameraHallucination()\nUnlockSecretCodexEntry(id)\nEvaluateBarForeshadowing()', x: 1480, y: 2045 }
+    desc: 'Seeds rare camera hallucinations, Bar HUB creeping anomalies, Reality Office secret docs, Tyler Coin & Doggy Dog secrets.',
+    params: '_hallucinationChance: 0.04f\n_barCreepinessScore: int\n_discoveredSecretIds: HashSet<string> (meta)\n_secretCodexEntries: LoreDocumentSO[]',
+    methods: 'TryRollCameraHallucination(int camIdx)\nEvaluateBarForeshadowing(int night, int nm)\nRegisterSecretDiscovery(string id)', x: 1680, y: 2385 }
 ];
 
 const connections = [
-  // ── Intra-V1 (original architecture preserved) ──
+  // ── Intra-V1 (all original links preserved) ──
   ['singleton','flowmgr','Singleton<T>'], ['singleton','clock','Singleton<T>'],
   ['singleton','runmgr','Singleton<T>'],  ['singleton','meta','Singleton<T>'],
   ['singleton','bootstrap','Singleton<T>'],['singleton','view','Singleton<T>'],
@@ -608,28 +635,23 @@ const connections = [
   ['singleton','attack','Singleton<T>'],  ['singleton','phone','Singleton<T>'],
   ['singleton','animgr','Singleton<T>'],  ['singleton','snake','Singleton<T>'],
   ['singleton','jumpscare','Singleton<T>'],['singleton','weapons','Singleton<T>'],
-
   ['gamestate','flowmgr','state rules'], ['gamestate','events','GameState enum'],
   ['flowmgr','fader','FadeTo/FromBlack'], ['flowmgr','events','OnGameStateChanged'],
   ['clock','events','OnHourChanged'], ['clock','flowmgr','NightEnd @ 6AM'],
   ['bootstrap','flowmgr','StartNightRun'], ['bootstrap','clock','Initialize(NightConfig)'],
   ['bootstrap','animgr','InitializeForNight'], ['bootstrap','phone','StartNightCall'],
   ['bootstrap','nightcfg','_nightConfigs[7]'], ['bootstrap','econcfg','_economyConfig'],
-
   ['events','runmgr','OnNightCompleted'], ['runmgr','econcfg','CalculateSalary()'],
   ['runmgr','meta','AddSoulCoins()'], ['runmgr','events','OnSalaryCalculated'],
   ['meta','events','OnMetaSaved'],
-
   ['view','cameras','SetMonitorState()'], ['view','doormgr','CurrentDirection'],
   ['doormgr','doorctrl','manages _doors[4]'], ['doormgr','runmgr','Shop upgrades'],
   ['doorctrl','events','OnDoorClosed / Stats'], ['cameras','animgr','Room feeds'],
   ['cameras','snake','IsFeedCurrentlySpoofed'], ['cameras','doormgr','blindspot status'],
   ['cameras','attack','countdown timer'],
-
   ['attack','doormgr','IsDoorClosed()'], ['attack','aniunit','OnDoorwayAttackBlocked()'],
   ['attack','jumpscare','TriggerJumpscare(id)'], ['jumpscare','animgr','GetUnit(id) sprites'],
   ['jumpscare','flowmgr','TriggerPlayerDeath(id)'],
-
   ['animgr','aniconfig','AnimatronicConfigs'], ['animgr','aniunit','spawns & ticks'],
   ['animgr','boss','InitializeBoss()'], ['aniunit','aniconfig','stages & windows'],
   ['aniunit','clock','HourBlendFactor'], ['aniunit','cameras','IsWatchingCameraRoom()'],
@@ -638,7 +660,6 @@ const connections = [
   ['weapons','animgr','AtDoorBlindspot'], ['weapons','aniunit','OnHitBySpecialWeapon()'],
   ['weapons','attack','CancelThreat'], ['weapons','runmgr','InflictDamage()'],
   ['boss','aniunit','drives _bossUnit'], ['boss','runmgr','AllFourNightmaresActive'],
-
   ['artmgr','spritefac','fallback sprites'], ['artmgr','doormgr','shutter & light sync'],
   ['artmgr','animgr','doorway sprites'], ['artmgr','billboard','Y-billboard'],
   ['hud','flowmgr','menus + state'], ['hud','clock','12AM-6AM display'],
@@ -646,32 +667,34 @@ const connections = [
   ['hud','cameras','rear-panel monitor'], ['hud','animgr','status tracking'],
   ['hud','attack','breach prompts'], ['hud','weapons','weapon prompt'],
   ['hud','runmgr','Shop + Salary'], ['hud','meta','Soul Shop unlocks'],
-
   ['debug','flowmgr','state + night jumps'], ['debug','clock','+1 hr / 6AM cheats'],
   ['debug','doormgr','refill durability'], ['debug','animgr','force advance'],
   ['debug','weapons','grant weapons'], ['setupmenu','aniconfig','generates SOs'],
   ['setupmenu','nightcfg','generates Night SOs'], ['setupmenu','econcfg','EconomyConfig'],
   ['setupmenu','bootstrap','wires refs'], ['setupmenu','artmgr','builds sprite room'],
 
-  // ── Cross-Version Evolution (V1 → V2, rendered Gold Dashed) ──
+  // ── Cross-Version Evolution (V1 → V2, Gold Dashed) ──
   ['artmgr','v2-mapdef','reads MapDefinition'],
-  ['view','v2-mapdef','dynamic stations'],
-  ['cameras','v2-mapdef','data-driven feeds'],
-  ['runmgr','v2-dreamdist','guilt & damage state'],
-  ['flowmgr','v2-dreamhub','between-night 3D Bar'],
+  ['view','v2-mapdef','dynamic station slots'],
+  ['cameras','v2-mapdef','data-driven cameraNodes'],
+  ['runmgr','v2-dreamdist','damage → distortionTier'],
+  ['flowmgr','v2-dreamhub','between-night Bar state'],
   ['boss','v2-realitydir','Vessel → Awakening'],
-  ['cameras','v2-realitydir','retains camera system'],
-  ['doormgr','v2-realityhub','physical door/battery prep'],
-  ['doorctrl','v2-prop','hammer reinforcement'],
+  ['cameras','v2-realitydir','retains CCTV system'],
+  ['doormgr','v2-realityhub','applies physical prep'],
+  ['doorctrl','v2-prop','hammer durability bonus'],
   ['animgr','v2-pool','drafts active roster'],
   ['aniconfig','v2-doggydog','DoggyDog.asset'],
-  ['attack','v2-doggydog','new breach counter'],
-  ['weapons','v2-doggydog','signature weapon'],
-  ['runmgr','v2-roguemod','shift mutators & synergies'],
-  ['hud','v2-items','active item bar'],
-  ['meta','v2-tylercoin','meta save v2'],
-  ['econcfg','v2-tylercoin','Tyler Coin payouts'],
+  ['attack','v2-doggydog','DoggyDog breach rules'],
+  ['weapons','v2-doggydog','signature counter-weapon'],
+  ['nightcfg','v2-balance','samples DifficultyCurve'],
+  ['hud','v2-v2hud','modular HUD overhaul'],
+  ['runmgr','v2-roguemod','shift mutators & rerolls'],
+  ['runmgr','v2-items','saves active item slots'],
+  ['meta','v2-tylercoin','tylerCoins in meta v2'],
+  ['meta','v2-metacatalog','MigrateMetaSaveV1ToV2'],
   ['weapons','v2-minigamedef','modular weapon unlock'],
+  ['boss','v2-bossarena','multi-phase boss upgrade'],
   ['clock','v2-infinity','endless wave timer'],
   ['phone','v2-audio','voice priority queue'],
   ['jumpscare','v2-audio','AudioMixer scare bus'],
@@ -679,28 +702,42 @@ const connections = [
   // ── Intra-V2 ──
   ['v2-mapdef','v2-dreamdist','Lower Floor layout'],
   ['v2-mapdef','v2-realitydir','Upper Floor layout'],
-  ['v2-mapdef','v2-pool','station slot binding'],
-  ['v2-dreamdist','v2-dreamhub','unsettling Bar shifts'],
+  ['v2-mapdef','v2-pool','station binding'],
+  ['v2-mapdef','v2-bossarena','boss arena layout'],
+  ['v2-dreamdist','v2-dreamhub','unsettling Bar tier'],
+  ['v2-hubmover','v2-dreamhub','3D Bar exploration'],
+  ['v2-hubmover','v2-realityhub','3D Office exploration'],
+  ['v2-hubmover','v2-hubhud','raycast [E] prompts'],
   ['v2-dreamhub','v2-roguemod','2 shopkeepers & rerolls'],
-  ['v2-dreamhub','v2-easter','Bar Vessel foreshadowing'],
+  ['v2-dreamhub','v2-easter','Vessel foreshadowing'],
+  ['v2-bossarena','v2-realitydir','Awakening → Ch. 2'],
   ['v2-realitydir','v2-realityhub','pre-night 3D Office'],
-  ['v2-realitydir','v2-pool','expanded Upper cast'],
-  ['v2-realityhub','v2-prop','tactile office upgrades'],
-  ['v2-realityhub','v2-easter','past documents'],
-  ['v2-prop','v2-items','physical tool placement'],
+  ['v2-realitydir','v2-pool','Upper Floor variants'],
+  ['v2-realityhub','v2-prop','tactile upgrade props'],
+  ['v2-realityhub','v2-hubhud','document viewer modal'],
+  ['v2-prop','v2-items','deployable tool meshes'],
   ['v2-prop','v2-audio','hammer & repair SFX'],
   ['v2-pool','v2-doggydog','pool registration'],
-  ['v2-pool','v2-minigamedef','per-mascot VHS tape'],
-  ['v2-pool','v2-infinity','endless pool rotation'],
+  ['v2-pool','v2-balance','parity curves'],
+  ['v2-pool','v2-minigamedef','per-mascot VHS'],
+  ['v2-pool','v2-infinity','endless wave rotation'],
   ['v2-doggydog','v2-minigamedef','Doggy Dog VHS'],
+  ['v2-balance','v2-infinity','AI > 20 escalation'],
+  ['v2-v2hud','v2-items','hotbar slots 1–5'],
+  ['v2-v2hud','v2-tylercoin','Tyler Coin widget'],
+  ['v2-v2hud','v2-infinity','Infinity heat HUD'],
+  ['v2-itemdef','v2-items','item schema SO'],
+  ['v2-items','v2-bossarena','boss item counters'],
   ['v2-roguemod','v2-infinity','between-wave drafts'],
-  ['v2-items','v2-tylercoin','prize counter unlocks'],
-  ['v2-infinity','v2-tylercoin','milestone rewards'],
+  ['v2-tylercoin','v2-metacatalog','Prize Counter tree'],
+  ['v2-infinity','v2-tylercoin','milestone payouts'],
   ['v2-infinity','v2-audio','Infinity heat music'],
   ['v2-easter','v2-audio','secret audio cues']
 ];
 
-// ─── STATE ──────────────────────────────────────────────────────────
+const STORE_KEY = 'tylerland_v2_scripts_done';
+let doneSet = new Set(JSON.parse(localStorage.getItem(STORE_KEY) || '[]'));
+
 const canvasEl = document.getElementById('canvas');
 const world    = document.getElementById('world');
 const svg      = document.getElementById('connections');
@@ -713,7 +750,6 @@ let showParams = true;
 let isListView = false;
 let verFilter = 'all';
 
-// ─── ZONES & DIVIDER ────────────────────────────────────────────────
 const zoneEls = {};
 ZONES.forEach(z => {
   const d = document.createElement('div');
@@ -727,23 +763,24 @@ ZONES.forEach(z => {
 
 const dividerEl = document.createElement('div');
 dividerEl.className = 'divider-strip';
-dividerEl.style.left = '45px'; dividerEl.style.top = '1448px'; dividerEl.style.width = '2085px';
-dividerEl.innerHTML = `<div class="divider-line"></div><span>▲ V1 EXISTING C# SCRIPTS (30) &nbsp;│&nbsp; V2 PLANNED REVAMP &amp; 3D HUB SCRIPTS (15) ▼</span><div class="divider-line"></div>`;
+dividerEl.style.left = '45px'; dividerEl.style.top = '1498px'; dividerEl.style.width = '2150px';
+dividerEl.innerHTML = `<div class="divider-line"></div><span>▲ V1 EXISTING C# SCRIPTS (30) &nbsp;│&nbsp; V2 CONCRETE C# SCRIPTS TO WRITE (22) ▼</span><div class="divider-line"></div>`;
 world.appendChild(dividerEl);
 
-// ─── CREATE GRAPH NODES ─────────────────────────────────────────────
 const nodeEls = {};
 nodes.forEach(n => {
   const connCount = connections.filter(([f, t]) => f === n.id || t === n.id).length;
   const isV1 = n.ver === 'v1';
+  const isDone = !isV1 && doneSet.has(n.id);
   const el = document.createElement('div');
-  el.className = `node cat-${n.cat}`;
+  el.className = `node cat-${n.cat}` + (isDone ? ' done' : '');
   el.id = `node-${n.id}`;
   const tbd = n.tbd ? `<span class="ver-pill ver-tbd">TBD</span>` : '';
+  const chk = isV1 ? '' : `<span class="node-check" title="Toggle Written">${isDone ? '✓' : ''}</span>`;
   el.innerHTML = `
     <div class="node-head-row">
       <div class="node-section">${n.sec}</div>
-      <div><span class="ver-pill ${isV1 ? 'ver-v1' : 'ver-v2'}">${isV1 ? 'V1' : 'V2'}</span>${tbd}</div>
+      <div style="display:flex;align-items:center;"><span class="ver-pill ${isV1 ? 'ver-v1' : 'ver-v2'}">${isV1 ? 'V1' : 'V2'}</span>${tbd}${chk}</div>
     </div>
     <div class="node-title">${n.title}</div>
     <div class="node-desc">${n.desc}</div>
@@ -753,10 +790,20 @@ nodes.forEach(n => {
       <span class="node-conn-count">⇄ ${connCount} links</span>
     </div>
   `;
-  el.style.left = n.x + 'px';
-  el.style.top  = n.y + 'px';
+  el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
   world.appendChild(el);
   nodeEls[n.id] = el;
+
+  const chkEl = el.querySelector('.node-check');
+  if (chkEl) {
+    chkEl.addEventListener('mousedown', e => e.stopPropagation());
+    chkEl.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    chkEl.addEventListener('click', e => {
+      e.stopPropagation();
+      if (doneSet.has(n.id)) doneSet.delete(n.id); else doneSet.add(n.id);
+      saveDone();
+    });
+  }
 
   let dragging = false, dx = 0, dy = 0;
   el.addEventListener('mousedown', e => {
@@ -808,13 +855,30 @@ nodes.forEach(n => {
   });
 });
 
-// ─── VERSION FILTER ─────────────────────────────────────────────────
+function saveDone() {
+  localStorage.setItem(STORE_KEY, JSON.stringify([...doneSet]));
+  updateProgressUI();
+}
+
+function updateProgressUI() {
+  const v2Nodes = nodes.filter(n => n.ver === 'v2');
+  const count = v2Nodes.filter(n => doneSet.has(n.id)).length;
+  document.getElementById('progPill').textContent = `V2 Code: ${count} / ${v2Nodes.length} Written`;
+  v2Nodes.forEach(n => {
+    const el = nodeEls[n.id];
+    const isD = doneSet.has(n.id);
+    el.classList.toggle('done', isD);
+    const chk = el.querySelector('.node-check');
+    if (chk) chk.textContent = isD ? '✓' : '';
+  });
+  if (selectedNode) updateInspector(selectedNode);
+  if (isListView) renderListView();
+}
+
 function setVersionFilter(mode) {
   verFilter = mode;
   ['all','v1','v2'].forEach(m => document.getElementById('f-' + m).classList.toggle('active', m === mode));
-  nodes.forEach(n => {
-    nodeEls[n.id].classList.toggle('dimmed', mode !== 'all' && n.ver !== mode);
-  });
+  nodes.forEach(n => nodeEls[n.id].classList.toggle('dimmed', mode !== 'all' && n.ver !== mode));
   zoneEls['zone-v1'].style.opacity = mode === 'v2' ? '0.18' : '1';
   zoneEls['zone-v2'].style.opacity = mode === 'v1' ? '0.18' : '1';
   dividerEl.style.opacity = mode === 'all' ? '1' : '0.25';
@@ -822,7 +886,6 @@ function setVersionFilter(mode) {
   fitVisible();
 }
 
-// ─── SELECTION & INSPECTOR ──────────────────────────────────────────
 function selectNode(id) {
   selectedNode = id;
   const peerIds = new Set();
@@ -844,8 +907,7 @@ function clearSelection() {
   selectedNode = null;
   nodes.forEach(n => nodeEls[n.id].classList.remove('selected', 'connected-peer'));
   document.getElementById('inspector').classList.remove('visible');
-  drawConnections();
-  drawMinimap();
+  drawConnections(); drawMinimap();
 }
 
 function updateInspector(id) {
@@ -860,8 +922,7 @@ function updateInspector(id) {
   document.getElementById('insp-methods').textContent = n.methods;
 
   const related = connections.filter(([f, t]) => f === id || t === id);
-  const connsEl = document.getElementById('insp-conns');
-  connsEl.innerHTML = related.map(([f, t, lbl]) => {
+  document.getElementById('insp-conns').innerHTML = related.map(([f, t, lbl]) => {
     const otherId = f === id ? t : f;
     const dir = f === id ? '→' : '←';
     const other = nodes.find(x => x.id === otherId);
@@ -871,7 +932,24 @@ function updateInspector(id) {
     return `<span class="conn-pill ${isCross ? 'cross' : ''}" onclick="focusNode('${otherId}')">${dir} ${vTag}${other ? other.title : otherId}${labelStr}</span>`;
   }).join('');
 
+  const btn = document.getElementById('insp-done-btn');
+  if (n.ver === 'v1') {
+    btn.style.display = 'none';
+  } else {
+    btn.style.display = 'block';
+    const isD = doneSet.has(id);
+    btn.classList.toggle('is-done', isD);
+    btn.textContent = isD ? '↺ Mark V2 Script Pending' : '✓ Mark V2 Script Written';
+  }
   insp.classList.add('visible');
+}
+
+function toggleSelectedDone() {
+  if (!selectedNode) return;
+  const n = nodes.find(x => x.id === selectedNode);
+  if (!n || n.ver === 'v1') return;
+  if (doneSet.has(selectedNode)) doneSet.delete(selectedNode); else doneSet.add(selectedNode);
+  saveDone();
 }
 
 function focusNode(id) {
@@ -880,13 +958,11 @@ function focusNode(id) {
   if (verFilter !== 'all' && n.ver !== verFilter) setVersionFilter('all');
   selectNode(id);
   const vw = window.innerWidth, vh = window.innerHeight;
-  panX = vw / 2 - (n.x + 130) * scale;
-  panY = (vh < 768 ? vh * 0.35 : vh / 2) - (n.y + 80) * scale;
-  applyTransform();
-  drawConnections();
+  panX = vw / 2 - (n.x + 135) * scale;
+  panY = (vh < 768 ? vh * 0.35 : vh / 2) - (n.y + 90) * scale;
+  applyTransform(); drawConnections();
 }
 
-// ─── PAN & ZOOM ─────────────────────────────────────────────────────
 canvasEl.addEventListener('mousedown', e => {
   if (e.target === canvasEl || e.target === world || e.target === svg) {
     isPanning = true; panStartX = e.clientX - panX; panStartY = e.clientY - panY;
@@ -899,11 +975,10 @@ document.addEventListener('mousemove', e => {
   panX = e.clientX - panStartX; panY = e.clientY - panStartY; applyTransform();
 });
 document.addEventListener('mouseup', () => { isPanning = false; canvasEl.classList.remove('dragging'); });
-
 canvasEl.addEventListener('wheel', e => {
   e.preventDefault();
   const factor = e.deltaY > 0 ? 0.92 : 1.08;
-  const newScale = Math.max(0.14, Math.min(3.0, scale * factor));
+  const newScale = Math.max(0.12, Math.min(3.0, scale * factor));
   panX = e.clientX - (e.clientX - panX) * (newScale / scale);
   panY = e.clientY - (e.clientY - panY) * (newScale / scale);
   scale = newScale; applyTransform();
@@ -927,9 +1002,9 @@ canvasEl.addEventListener('touchmove', e => {
     panX = e.touches[0].clientX - touchPanStartX; panY = e.touches[0].clientY - touchPanStartY; applyTransform();
   } else if (e.touches.length === 2 && initialPinchDist > 0) {
     const t1 = e.touches[0], t2 = e.touches[1];
-    const currentDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
     const midX = (t1.clientX + t2.clientX) / 2, midY = (t1.clientY + t2.clientY) / 2;
-    const newScale = Math.max(0.14, Math.min(3.0, initialPinchScale * (currentDist / initialPinchDist)));
+    const newScale = Math.max(0.12, Math.min(3.0, initialPinchScale * (dist / initialPinchDist)));
     panX = midX - (midX - panX) * (newScale / scale);
     panY = midY - (midY - panY) * (newScale / scale);
     scale = newScale; applyTransform();
@@ -940,8 +1015,7 @@ canvasEl.addEventListener('touchend', e => {
     isPanning = false; initialPinchDist = 0;
     if (!canvasTouchMoved && selectedNode) clearSelection();
   } else if (e.touches.length === 1) {
-    isPanning = true;
-    touchPanStartX = e.touches[0].clientX - panX; touchPanStartY = e.touches[0].clientY - panY;
+    isPanning = true; touchPanStartX = e.touches[0].clientX - panX; touchPanStartY = e.touches[0].clientY - panY;
     initialPinchDist = 0;
   }
 });
@@ -951,10 +1025,8 @@ function applyTransform() {
   drawMinimap();
 }
 
-// ─── BEZIER CONNECTION LINES (V1, V2, AND GOLD DASHED V1→V2) ────────
 function drawConnections() {
   if (!showConns) { svg.innerHTML = ''; return; }
-
   let html = '<defs>';
   html += '<marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="rgba(148,163,184,0.45)"/></marker>';
   html += '<marker id="arr-hl" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#818cf8"/></marker>';
@@ -962,14 +1034,13 @@ function drawConnections() {
   html += '</defs>';
 
   connections.forEach(([from, to, label]) => {
-    const nf = nodes.find(n => n.id === from);
-    const nt = nodes.find(n => n.id === to);
+    const nf = nodes.find(n => n.id === from), nt = nodes.find(n => n.id === to);
     if (!nf || !nt) return;
     if (verFilter !== 'all' && nf.ver !== verFilter && nt.ver !== verFilter) return;
 
     const isCross = nf.ver !== nt.ver;
     const hl = selectedNode && (from === selectedNode || to === selectedNode);
-    let opacity = selectedNode ? (hl ? 0.96 : 0.04) : (isCross ? 0.42 : 0.22);
+    let opacity = selectedNode ? (hl ? 0.96 : 0.04) : (isCross ? 0.4 : 0.2);
     if (verFilter !== 'all' && (nf.ver !== verFilter || nt.ver !== verFilter)) opacity = hl ? 0.5 : 0.08;
 
     const stroke = isCross ? '#f59e0b' : (hl ? '#818cf8' : '#94a3b8');
@@ -980,7 +1051,6 @@ function drawConnections() {
     const ef = nodeEls[from], et = nodeEls[to];
     const fw = ef.offsetWidth, fh = ef.offsetHeight;
     const tw = et.offsetWidth, th = et.offsetHeight;
-
     const fcx = nf.x + fw / 2, fcy = nf.y + fh / 2;
     const tcx = nt.x + tw / 2, tcy = nt.y + th / 2;
     const ang = Math.atan2(tcy - fcy, tcx - fcx);
@@ -1018,61 +1088,51 @@ function drawConnections() {
   svg.innerHTML = html;
 }
 
-// ─── MINIMAP ────────────────────────────────────────────────────────
 const mmCanvas = document.getElementById('minimapCanvas');
 const mctx = mmCanvas.getContext('2d');
-
 function drawMinimap() {
   if (window.innerWidth <= 768) return;
   const dpr = window.devicePixelRatio || 1;
-  mmCanvas.width  = 210 * dpr;
-  mmCanvas.height = 136 * dpr;
+  mmCanvas.width = 210 * dpr; mmCanvas.height = 136 * dpr;
   mctx.scale(dpr, dpr);
   mctx.clearRect(0, 0, 210, 136);
 
-  const minX = 10, minY = 0, maxX = 2160, maxY = 2300;
+  const minX = 10, minY = 0, maxX = 2230, maxY = 2660;
   const sw = maxX - minX, sh = maxY - minY;
   const ms = Math.min(200 / sw, 126 / sh);
-  const ox = 5 + (200 - sw * ms) / 2;
-  const oy = 5 + (126 - sh * ms) / 2;
+  const ox = 5 + (200 - sw * ms) / 2, oy = 5 + (126 - sh * ms) / 2;
   const catC = {
     core:'#475569', office:'#2563eb', animatronic:'#e11d48', economy:'#10b981', presentation:'#8b5cf6', tools:'#f59e0b',
-    'v2-hub':'#db2777', 'v2-roster':'#e11d48', 'v2-rogue':'#10b981', 'v2-endgame':'#6366f1', 'v2-audio':'#f59e0b'
+    'v2-hub':'#db2777', 'v2-roster':'#e11d48', 'v2-ui':'#3b82f6', 'v2-rogue':'#10b981', 'v2-endgame':'#6366f1', 'v2-audio':'#f59e0b'
   };
 
-  // Divider line
   mctx.strokeStyle = 'rgba(245,158,11,0.7)'; mctx.lineWidth = 1;
   mctx.beginPath();
-  mctx.moveTo(ox, oy + (1464 - minY) * ms);
-  mctx.lineTo(ox + sw * ms, oy + (1464 - minY) * ms);
+  mctx.moveTo(ox, oy + (1514 - minY) * ms);
+  mctx.lineTo(ox + sw * ms, oy + (1514 - minY) * ms);
   mctx.stroke();
 
   nodes.forEach(n => {
-    mctx.fillStyle = catC[n.cat] || '#666';
-    mctx.globalAlpha = n.id === selectedNode ? 1 : (verFilter !== 'all' && n.ver !== verFilter ? 0.15 : 0.72);
-    mctx.fillRect(ox + (n.x - minX) * ms, oy + (n.y - minY) * ms, Math.max(6, 250 * ms), Math.max(4, 150 * ms));
+    mctx.fillStyle = n.ver === 'v2' && doneSet.has(n.id) ? '#10b981' : (catC[n.cat] || '#666');
+    mctx.globalAlpha = n.id === selectedNode ? 1 : (verFilter !== 'all' && n.ver !== verFilter ? 0.15 : 0.75);
+    mctx.fillRect(ox + (n.x - minX) * ms, oy + (n.y - minY) * ms, Math.max(6, 260 * ms), Math.max(4, 175 * ms));
   });
   mctx.globalAlpha = 1;
-
-  const vw = window.innerWidth, vh = window.innerHeight;
   mctx.strokeStyle = 'rgba(99,102,241,0.9)'; mctx.lineWidth = 1.5;
   mctx.strokeRect(
-    ox + (-panX / scale - minX) * ms,
-    oy + (-panY / scale - minY) * ms,
-    (vw / scale) * ms,
-    (vh / scale) * ms
+    ox + (-panX / scale - minX) * ms, oy + (-panY / scale - minY) * ms,
+    (window.innerWidth / scale) * ms, (window.innerHeight / scale) * ms
   );
 }
 
-// ─── TOOLBAR CONTROLS ───────────────────────────────────────────────
 function fitVisible() {
   const list = verFilter === 'all' ? nodes : nodes.filter(n => n.ver === verFilter);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   list.forEach(n => {
     const el = nodeEls[n.id];
     minX = Math.min(minX, n.x); minY = Math.min(minY, n.y - 60);
-    maxX = Math.max(maxX, n.x + (el.offsetWidth || 260));
-    maxY = Math.max(maxY, n.y + (el.offsetHeight || 180));
+    maxX = Math.max(maxX, n.x + (el.offsetWidth || 270));
+    maxY = Math.max(maxY, n.y + (el.offsetHeight || 195));
   });
   const pad = window.innerWidth <= 768 ? 35 : 65;
   const w = maxX - minX + pad * 2, h = maxY - minY + pad * 2;
@@ -1080,16 +1140,14 @@ function fitVisible() {
   scale = Math.min(vw / w, (vh - 60) / h, 1.0);
   panX = (vw - w * scale) / 2 - minX * scale + pad * scale;
   panY = 48 + ((vh - 60) - h * scale) / 2 - minY * scale + pad * scale;
-  applyTransform();
-  drawConnections();
+  applyTransform(); drawConnections();
 }
 
 function toggleParams() {
   showParams = !showParams;
   document.body.classList.toggle('hide-params', !showParams);
-  document.getElementById('toggleParamsBtn').textContent = showParams ? '⊟ Params' : '⊞ Params';
-  drawConnections();
-  drawMinimap();
+  document.getElementById('toggleParamsBtn').textContent = showParams ? '⊟ Fields' : '⊞ Fields';
+  drawConnections(); drawMinimap();
 }
 
 function toggleConnections() {
@@ -1108,7 +1166,6 @@ function togglePhoneModal() {
   }
 }
 
-// ─── SEARCHABLE LIST VIEW (DIVIDED V1 / V2) ─────────────────────────
 function toggleViewMode() {
   isListView = !isListView;
   document.getElementById('listViewOverlay').classList.toggle('visible', isListView);
@@ -1119,32 +1176,34 @@ function toggleViewMode() {
 function renderListView() {
   const filter = (document.getElementById('scriptSearch').value || '').toLowerCase();
   const container = document.getElementById('listContent');
-
   const matches = n =>
-    n.title.toLowerCase().includes(filter) ||
-    n.sec.toLowerCase().includes(filter) ||
-    n.desc.toLowerCase().includes(filter) ||
-    n.params.toLowerCase().includes(filter) ||
-    n.methods.toLowerCase().includes(filter) ||
-    n.ver.includes(filter);
+    n.title.toLowerCase().includes(filter) || n.sec.toLowerCase().includes(filter) ||
+    n.desc.toLowerCase().includes(filter) || n.params.toLowerCase().includes(filter) ||
+    n.methods.toLowerCase().includes(filter) || n.ver.includes(filter);
 
   const v1List = nodes.filter(n => n.ver === 'v1' && matches(n));
   const v2List = nodes.filter(n => n.ver === 'v2' && matches(n));
 
   const renderGroup = list => list.map(n => {
     const connCount = connections.filter(([f, t]) => f === n.id || t === n.id).length;
+    const isD = n.ver === 'v2' && doneSet.has(n.id);
     return `
       <div class="list-card cat-${n.cat}" onclick="selectFromList('${n.id}')">
         <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
           <div>
             <div style="font-size:10px; opacity:0.7; font-family:monospace;">[${n.ver.toUpperCase()}] ${n.sec}</div>
-            <div style="font-size:14px; font-weight:800; font-family:monospace; color:#fff;">${n.title}</div>
+            <div style="font-size:14px; font-weight:800; font-family:monospace; color:#fff;">${isD ? '☑ ' : ''}${n.title}</div>
           </div>
           <span class="node-tier">${n.tier}</span>
         </div>
         <div style="font-size:11.5px; opacity:0.88; margin: 6px 0;">${n.desc}</div>
         <div class="node-params" style="display:block; max-height:none; margin-bottom:6px;">
+          <div style="font-weight:700; color:#fcd34d; margin-bottom:2px;">FIELDS &amp; DEFAULTS:</div>
           ${n.params.replace(/\n/g, '<br>')}
+        </div>
+        <div class="node-params" style="display:block; max-height:none; margin-bottom:6px; color:#c7d2fe;">
+          <div style="font-weight:700; color:#a5b4fc; margin-bottom:2px;">PUBLIC API:</div>
+          ${n.methods.replace(/\n/g, '<br>')}
         </div>
         <div style="font-size:10px; opacity:0.8; display:flex; justify-content:space-between;">
           <span>⇄ ${connCount} Connections</span>
@@ -1155,15 +1214,9 @@ function renderListView() {
   }).join('');
 
   let html = '';
-  if (v2List.length) {
-    html += `<div class="lv-ver-banner lv-v2">V2 · Planned Revamp &amp; 3D HUB Scripts (${v2List.length})</div>` + renderGroup(v2List);
-  }
-  if (v1List.length) {
-    html += `<div class="lv-ver-banner lv-v1">V1 · Existing Unity C# Scripts (${v1List.length})</div>` + renderGroup(v1List);
-  }
-  if (!html) {
-    html = `<div style="text-align:center; padding:30px; color:#64748b;">No scripts match "${filter}"</div>`;
-  }
+  if (v2List.length) html += `<div class="lv-ver-banner lv-v2">V2 · Concrete C# Scripts to Write (${v2List.length})</div>` + renderGroup(v2List);
+  if (v1List.length) html += `<div class="lv-ver-banner lv-v1">V1 · Existing Unity C# Scripts (${v1List.length})</div>` + renderGroup(v1List);
+  if (!html) html = `<div style="text-align:center; padding:30px; color:#64748b;">No scripts match "${filter}"</div>`;
   container.innerHTML = html;
 }
 
@@ -1173,6 +1226,7 @@ function selectFromList(id) {
 }
 
 window.addEventListener('resize', () => { drawConnections(); drawMinimap(); });
+updateProgressUI();
 fitVisible();
 </script>
 </body>

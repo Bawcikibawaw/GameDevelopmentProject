@@ -319,8 +319,8 @@
     <button class="tool-btn" id="f-v1" onclick="setVersionFilter('v1')">V1 Shipped</button>
     <button class="tool-btn" id="f-v2" onclick="setVersionFilter('v2')">V2 Revamp</button>
     <button class="tool-btn amber" id="viewModeBtn" onclick="toggleListView()">📋 List</button>
-    <a href="tylerland-art-roadmap.html?v=7" class="tool-btn">🎨 Art (V1/V2)</a>
-    <a href="tylerland-scripts-roadmap.html?v=7" class="tool-btn">🧩 Scripts (V1/V2)</a>
+    <a href="tylerland-art-roadmap.html?v=8" class="tool-btn">🎨 Art (V1/V2)</a>
+    <a href="tylerland-scripts-roadmap.html?v=8" class="tool-btn">🧩 Scripts (V1/V2)</a>
     <button class="tool-btn" onclick="fitVisible()">⊡ Fit</button>
     <button class="tool-btn" id="toggleConns" onclick="toggleConnections()">⊘ Lines</button>
   </div>
@@ -341,8 +341,16 @@
     </div>
     <p class="ins-desc" id="insDesc"></p>
     <div class="ins-box">
-      <div class="ins-label">Unity Scripts &amp; Systems</div>
+      <div class="ins-label">Systems &amp; C# Scripts to Write</div>
       <div class="ins-code" id="insHooks"></div>
+    </div>
+    <div class="ins-box" id="insArtBox">
+      <div class="ins-label">Exact Art / Dimensions / Margins Required</div>
+      <div class="ins-code" id="insArt" style="color:#fda4af;"></div>
+    </div>
+    <div class="ins-box" id="insDoneBox">
+      <div class="ins-label">Done-When Acceptance Criteria</div>
+      <div class="ins-desc" id="insDoneSpec" style="margin:0;color:#86efac;font-size:11px;"></div>
     </div>
     <div class="ins-box">
       <div class="ins-label">Connected Nodes (Tap to Jump)</div>
@@ -466,109 +474,157 @@ const nodes = [
   { id: 'v2-narrative', ver: 'v2', cat: 'v2-found', tier: 'V2 · Concept §1', sec: 'V2 · Core Vision',
     title: 'Elliot Mercer Protagonist\n(Dual-Layer Narrative)',
     desc: 'Positions Elliot Mercer (Grail Robotics co-founder) as protagonist — guilt over Percy Summers\' death, attachment to the past & obsession with preserving his legacy across Dream & Reality.',
-    hooks: 'Dual-Layer Story Arc · Dream/Reality Awakening · Grail Robotics Canon', x: 60, y: 905 },
+    hooks: 'Write: FloorLayer enum (Dream|Reality) · AwakeningFlag in tylerland_meta.json v2 · Dual-chapter transcript hooks',
+    art: 'Draw: 6× 1920×1080 px Awakening transition stills + 1024×1448 px Percy/Elliot past documents',
+    doneSpec: 'All phone scripts, Bar dialogue, Awakening sequence & Reality notes consistently frame Elliot Mercer as protagonist.', x: 60, y: 905 },
   { id: 'v2-new-map', ver: 'v2', cat: 'v2-found', tier: 'V2 · Phase 1', sec: 'V2 · Map',
     title: 'A New Map\n(Lower & Upper Floors)',
     desc: 'Data-driven MapDefinition supporting both Lower Floor (Dream) & Upper Floor (Reality) layouts, new rooms, cameras & doorway mounts.',
-    hooks: 'MapDefinition · OfficeArtManager · PlayerViewController · CameraMonitorSystem', x: 60, y: 1135 },
+    hooks: 'Write: V2/Map/MapDefinition.cs (StationSlot[], CameraNode[], ValidateStationBindings()) · Refactor OfficeArtManager, PlayerViewController, CameraMonitorSystem',
+    art: 'Draw: 1920×700 px walls (400×560 px centered alpha cutout, 90 px baseboard, 100 PPU) · 800×1200 px lit/unlit corridors · 1920×1080 px 28mm CCTV room BGs (64 px margin)',
+    doneSpec: 'Zero hardcoded 0..3 door indices; swapping MapDefinition loads arbitrary station count & camera feeds cleanly.', x: 60, y: 1135 },
   { id: 'v2-ui', ver: 'v2', cat: 'v2-found', tier: 'V2 · Phase 1', sec: 'V2 · UI',
     title: 'Change the UI',
     desc: 'Full modular UI overhaul across HUD, Main Menu, Rear Panels, 3D HUB interaction prompts, Items bar, Tyler Coin, Meta-Upgrades & Infinity Mode.',
-    hooks: 'OfficeHUD · MainMenuController · BetweenNightsUI · HubInteractionHUD', x: 60, y: 1365 },
+    hooks: 'Write: V2/UI/V2ModularHUDController.cs · V2/UI/HubInteractionHUD.cs (ShowWorldPrompt, OpenInspectDocument, SetCutsceneInputLock)',
+    art: 'Draw: 256×256 px 9-slice frames (24 px corner slice) · 1920×1080 ref canvas w/ 32 px outer safe margin · 128×128 px [E] world prompts · kn_yuanmo ≥22pt body',
+    doneSpec: 'All screens & 3D HUB prompts scale crisply across 16:9 and 21:9 with zero input bleed on 6 AM cutscenes.', x: 60, y: 1365 },
   { id: 'v2-lore-adj', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 6', sec: 'V2 · Canon Pass',
     title: 'Lore Adjustment',
     desc: 'Full canon pass reconciling Elliot Mercer\'s dual-layer perspective, Percival Summers, Doggy Dog, the animatronic pool, Tyler Coins & THE BOSS across all scripts & files.',
-    hooks: 'Phone Transcripts · Newspapers · GDD Canon Alignment', x: 60, y: 1595 },
+    hooks: 'Write: Updated PhoneSystem transcript SOs · GazetteEntrySO canon pass · Gothic Codex timeline metadata',
+    art: 'Check: Zero contradictory dates/names baked into Newspaper.png, posters (300×500 px) or 1024×1448 px Reality memos',
+    doneSpec: 'Timeline (1978 opening → 1988–1990 incidents → Dream/Reality awakening) is 100% consistent across all text & art.', x: 60, y: 1595 },
 
   // Col 2: Dream / Reality Chapters & Explorable 3D HUBs (Concept Draft V2!)
   { id: 'v2-dream-phase', ver: 'v2', cat: 'v2-hub', tier: 'V2 · Chapter 1', sec: 'V2 · Concept §2',
     title: 'Dream Phase —\nLower Floor',
     desc: 'Underground security office inside Elliot\'s dreams. Expands V1 mechanics with run-over-run environmental distortion driven by guilt & animatronic damage; 4 Nightmares unlock The Vessel → Awakening.',
-    hooks: 'DreamPhaseDistortionController · OfficeArtManager · RunManager', x: 370, y: 905 },
+    hooks: 'Write: V2/Dream/DreamPhaseDistortionController.cs (_distortionTier 0..3, ApplyWallDistortionTier, CheckAllNightmaresVesselUnlock)',
+    art: 'Draw: 12× 1920×700 px wall corruption overlays (4 walls × 3 tiers, 400×560 px alpha=0 doorway keep-out, 100 PPU) + 6× 300×500 px warped posters',
+    doneSpec: 'Damaging mascots visibly escalates Lower Floor corruption across Tiers 0→3; 4 Nightmares trigger The Vessel → Awakening.', x: 370, y: 905 },
   { id: 'v2-dream-hub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D HUB', sec: 'V2 · Concept §4.1',
     title: 'Dream HUB —\nThe Bar (3D Explorable)',
     desc: 'Freely explorable 3D surreal bar between nights: 2 distinct shopkeepers, interactive shops/objects, hidden lore, progressive unsettling changes across runs & subtle Vessel foreshadowing.',
-    hooks: 'DreamHubBarController · FirstPersonHubMover · BarShopkeeperNPC · HubAtmosphereState', x: 370, y: 1135 },
+    hooks: 'Write: V2/Hub/FirstPersonHubMover.cs (_walkSpeed 3.2f, _eyeHeight 1.65f, _interactRange 2.4f) · V2/Hub/DreamHubBarController.cs (_shopkeepers[2], ApplyUnsettlingBarShift)',
+    art: 'Model/Draw: 12m×9m×3.6m 3D bar shell (≤25k tris, 2048px PBR trim, ≥1.2m walkways) · 2 Shopkeepers (1.85m ≤6k tris or 1024×1536 billboard + 3× 512×512 mood portraits)',
+    doneSpec: 'Player walks freely in 3D, trades with both shopkeepers, inspects hidden Bar objects & observes escalating dread across runs.', x: 370, y: 1135 },
   { id: 'v2-reality-phase', ver: 'v2', cat: 'v2-hub', tier: 'V2 · Ch. 2 (TBD)', sec: 'V2 · Concept §3', tbd: true,
     title: 'Reality Phase —\nUpper Floor (TBD)',
     desc: 'Chapter 2 after Elliot awakens in real Tylerland. Retains camera system, explores dream-to-reality links & expanded animatronic variants/roster. Core gameplay loop & defenses TBD.',
-    hooks: 'RealityPhaseDirector · UpperFloorMap · ExpandedRosterConfig (TBD)', x: 370, y: 1380 },
+    hooks: 'Write: V2/Reality/RealityPhaseDirector.cs (_upperFloorMap, TriggerElliotAwakeningCutscene, IRealityLoop stub [TBD])',
+    art: 'Draw: 1920×1080 px cold-fluorescent Upper Floor CCTV room plates (64 px margin); final defensive station art pending TBD gameplay lock',
+    doneSpec: 'Awakening unlocks Chapter 2 transition cleanly and loads Upper Floor CCTV system ready for finalized Reality loop.', x: 370, y: 1380 },
   { id: 'v2-reality-hub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D HUB', sec: 'V2 · Concept §4.2',
     title: 'Reality HUB —\nSecurity Office (3D)',
     desc: 'Freely explorable 3D security office before each night with physical upgrades: reinforcing doors with a hammer, installing batteries, repairing gear, placing tools & inspecting past documents.',
-    hooks: 'RealityHubOfficeController · InteractiveUpgradeProp · TactilePrepManager', x: 370, y: 1615 },
+    hooks: 'Write: V2/Hub/RealityHubOfficeController.cs · V2/Hub/InteractiveUpgradeProp.cs (PropKind: HammerDoor|Battery|Repair|Tool|Doc, ApplyVisualTierMesh, CommitStatBonusToRun)',
+    art: 'Model/Draw: 7.5m×6.5m×3.2m walkable 3D office (≤22k tris, ≥0.9m clearance, FBX snap sockets) · 5 Hero Prop sets (800–2.5k tris, 1024px PBR) · 6× 1024×1448 px readable docs',
+    doneSpec: 'Hammering doors, installing batteries, repairing gear & placing tools visually update office meshes and carry exact stat bonuses into the shift.', x: 370, y: 1615 },
 
   // Col 3: Pool, Doggy Dog & Balance
   { id: 'v2-anim-pool', ver: 'v2', cat: 'v2-roster', tier: 'V2 · Phase 2', sec: 'V2 · Roster',
     title: 'Pool of Animatronics',
     desc: 'AnimatronicPoolConfig for run-time roster drafting across Dream & Reality floors, dynamic station/camera binding, Continue persistence & pool-aware shop tabs.',
-    hooks: 'AnimatronicPoolConfig · AnimatronicManager · RunManager · ShopCatalog', x: 680, y: 905 },
+    hooks: 'Write: V2/Roster/AnimatronicPoolConfig.cs (DraftRosterForRun, BindDraftedToStations) · Extend AnimatronicManager, RunManager (draftedIds JSON), ShopCatalog',
+    art: 'Draw Template per Mascot: 9× 1920×1080 cam poses (Norm/Shat/NM) + 3× 700×1000 doorways (Pivot 0.5,0) + 512px weapon + 256px card + 480px alpha Gazette crop',
+    doneSpec: 'Any pooled mascot drafts cleanly onto any MapDefinition station, persists through Continue save, and populates Mara/Soul shops automatically.', x: 680, y: 905 },
   { id: 'v2-doggy-dog', ver: 'v2', cat: 'v2-roster', tier: 'V2 · Phase 2', sec: 'V2 · New Mascot',
     title: 'Implementation of\nDoggy Dog',
     desc: 'Full new mascot in the pool: DoggyDog.asset, unique Normal & Nightmare counters, camera AI, signature weapon, shop entries, VHS tape & voicelines.',
-    hooks: 'DoggyDog.asset · DoggyDogController · AttackResolver · SpecialWeaponSystem', x: 680, y: 1140 },
+    hooks: 'Write: V2/Roster/DoggyDogController.cs + DoggyDog.asset · Add DoggyDog BreachDefenseKind in AttackResolver & counter-weapon in SpecialWeaponSystem',
+    art: 'Draw: 9× 1920×1080 cam poses + 3× 700×1000 doorway sprites (100 PPU, 45px top margin) + 512×512 weapon icon + 800×500 fire sprite + 480×480 alpha Gazette mugshot',
+    doneSpec: 'Doggy Dog drafts into runs, patrols fixed cam anchors, enforces distinct Normal/Nightmare defenses, and transforms when hit by signature weapon.', x: 680, y: 1140 },
   { id: 'v2-balance', ver: 'v2', cat: 'v2-roster', tier: 'V2 · Phase 2 & 6', sec: 'V2 · Tuning',
     title: 'Balance of the\nAnimatronics',
     desc: 'Data-driven difficulty curves, tick pacing, retreat cooldowns, simultaneous-breach fairness caps & door-wear parity across the full pool & Infinity Mode.',
-    hooks: 'AnimatronicConfig · NightConfig · AttackResolver · DifficultyCurveAsset', x: 680, y: 1380 },
+    hooks: 'Write: V2/Balance/DifficultyCurveAsset.cs (aiCurveByNight, baseTickSeconds 3.5f→1.2f, maxSimultaneousBreaches=2, SampleEffectiveAI)',
+    art: 'Draw (Visual Parity): True Shattered form 700×1000 doorways & 1920×1080 cam overlays so mid-state threats read instantly without UI clutter',
+    doneSpec: 'Every mascot applies fair pressure across Nights 1–7 & Infinity with zero dead nights or unavoidable double-breach kills.', x: 680, y: 1380 },
 
   // Col 4: Roguelike Core, Items & Economy
   { id: 'v2-roguelike', ver: 'v2', cat: 'v2-rogue', tier: 'V2 · Phase 3', sec: 'V2 · Roguelike',
     title: 'General Rogue-like\nMechanics',
     desc: 'Shift mutators/modifiers, synergy tags (Door/Optics/Stealth), shop rerolls, branching intermission events & run-history tracking.',
-    hooks: 'RunModifierSystem · RunManager · BetweenNightsUI', x: 990, y: 905 },
+    hooks: 'Write: V2/Roguelike/RunModifierSystem.cs (ShiftModifierSO[], synergyCounts, rerollTokens, RollNightModifiers, TryRerollShop)',
+    art: 'Draw: Shift mutator cards (360×480 px 9-slice) + 64×64 px Synergy tag icons (Door / Optics / Stealth / Greed)',
+    doneSpec: 'Each shift rolls readable mutators, synergy bonuses stack accurately, and shop rerolls persist cleanly in active_run.json.', x: 990, y: 905 },
   { id: 'v2-items', ver: 'v2', cat: 'v2-rogue', tier: 'V2 · Phase 3', sec: 'V2 · Loadout',
     title: 'Items System',
     desc: 'Active consumables & passive gadgets (battery cells, hammer patches, jammers, lures) usable during shifts & physically placed in Reality HUB.',
-    hooks: 'ItemDefinition · PlayerInventoryManager · InteractiveUpgradeProp', x: 990, y: 1135 },
+    hooks: 'Write: V2/Items/ItemDefinition.cs (Consumable|Passive|Deployable) · V2/Items/PlayerInventoryManager.cs (_maxSlots 3–5, hotkeys 1–5, TryUseSlot, SerializeToActiveRunJson)',
+    art: 'Draw/Model: 256×256 px PNG icons (20 px inner pad) + 96×96 px hotbar slot frames + ≤800 tri 3D deployable office props (512px PBR)',
+    doneSpec: 'Items can be bought, carried across nights, triggered on hotbar 1–5 with cooldown radial masks, and placed physically in Reality HUB.', x: 990, y: 1135 },
   { id: 'v2-tyler-coin', ver: 'v2', cat: 'v2-rogue', tier: 'V2 · Phase 3', sec: 'V2 · Currency',
     title: 'TYLER COIN',
     desc: 'Dedicated skill/meta currency separate from Salary ($) & Soul Coins — earned from clean nights, Infinity milestones, challenges & secrets.',
-    hooks: 'TylerCoinEconomy · MetaProgressionManager · GameEvents.OnTylerCoinsChanged', x: 990, y: 1365 },
+    hooks: 'Write: V2/Economy/TylerCoinEconomy.cs (tylerCoins in tylerland_meta.json v2, AwardTylerCoins, TrySpendTylerCoins, GameEvents.OnTylerCoinsChanged)',
+    art: 'Draw: 256×256 px gold-lion token (16 px safe margin) + 2048×256 px 8-frame spin sheet @ 12 FPS (#E2A447 brass / #FEF08A highlight)',
+    doneSpec: 'Tyler Coins persist independently of Salary & Soul Coins, award cleanly at milestones, and update live in the V2 HUD.', x: 990, y: 1365 },
   { id: 'v2-meta-upgrades', ver: 'v2', cat: 'v2-rogue', tier: 'V2 · Phase 3', sec: 'V2 · Meta Tree',
     title: 'Meta-Upgrades',
     desc: 'Tiered permanent upgrade tree & prize counter (loadouts, item slots, rerolls, battery efficiency, pool unlocks) stored in tylerland_meta.json v2.',
-    hooks: 'MetaUpgradeCatalog · MetaProgressionManager · tylerland_meta.json', x: 990, y: 1595 },
+    hooks: 'Write: V2/Economy/MetaUpgradeCatalog.cs (MetaUpgradeNode[], schemaVersion=2, MigrateMetaSaveV1ToV2, ComputePermanentStatBonuses)',
+    art: 'Draw: 1920×1080 px Prize Counter BG (48 px margin) + 160×160 px node badges (Locked/Buy/Max) + 16×64 px tileable connector pipes',
+    doneSpec: 'Existing V1 meta saves auto-migrate with zero data loss; purchased permanent tiers apply immediately on every new run.', x: 990, y: 1595 },
 
   // Col 5: Minigames, THE BOSS & Infinity
   { id: 'v2-minigames', ver: 'v2', cat: 'v2-climax', tier: 'V2 · Phase 4', sec: 'V2 · VHS Tapes',
     title: 'New Minigames\n(New Animatronics)',
     desc: 'Modular VHS tape registry so Doggy Dog & every new pool mascot gets an unskippable retro minigame, 2-page Gazette clipping & permanent weapon.',
-    hooks: 'RetroMinigamePlayer · MinigameDefinition · BetweenNightsUI', x: 1300, y: 955 },
+    hooks: 'Write: V2/Minigames/MinigameDefinition.cs (mascotId, tapePrefab, gazetteFront/Reverse, unlockWeaponId, ArchiveToGothicCodex) · Refactor RetroMinigamePlayer',
+    art: 'Draw: 320×180 px native pixel canvas (16×16 tiles, 32×32 4-frame actors, FilterMode.Point, zero AA) matching V1 VHS palette',
+    doneSpec: 'Adding a new MinigameDefinition asset automatically registers its VHS tape, 2-page Gazette, weapon unlock & Codex entry.', x: 1300, y: 955 },
   { id: 'v2-the-boss', ver: 'v2', cat: 'v2-climax', tier: 'V2 · Phase 4', sec: 'V2 · Climax',
     title: 'THE BOSS\n(Vessel Awakening + Finale)',
     desc: 'Multi-phase signature boss architecture: Vessel bridges Dream Phase → Elliot\'s Awakening into Reality Phase, plus expanded final boss mechanics using New Map, Items & Pool.',
-    hooks: 'BossController · QteSystem · MapDefinition · RealityPhaseDirector', x: 1300, y: 1215 },
+    hooks: 'Write: V2/Boss/V2BossArenaController.cs (_phase 1..3, _stagger 0..100f, ApplyItemCounterDamage, TriggerStaggerQTE, CompleteBossAndAwakenElliot)',
+    art: 'Draw: 900×1200 px 3-phase boss sprites + 256×256 weakpoint FX + 960×96 px boss stagger bar (40px top margin) + 256×256 QTE ring + 6× 1920×1080 Awakening panels',
+    doneSpec: 'Defeating The Vessel plays Awakening cutscene, unlocks Reality Phase flag in meta save, and grants True Ending Codex/Tyler Coin rewards.', x: 1300, y: 1215 },
   { id: 'v2-infinity', ver: 'v2', cat: 'v2-climax', tier: 'V2 · Phase 5', sec: 'V2 · Endless',
     title: 'Infinity Mode\n(Rising Aggressiveness)',
     desc: 'Endless shift loop where AI aggressiveness, tick speed, multi-threat overlap & pool rotations climb indefinitely, awarding Tyler Coins & high scores.',
-    hooks: 'InfinityModeController · NightClock · AnimatronicManager', x: 1300, y: 1485 },
+    hooks: 'Write: V2/Modes/InfinityModeController.cs (waveNumber, aiMultiplier >20, bossWaveInterval=5, OpenBetweenWaveDraft, bestWaveRecord JSON)',
+    art: 'Draw: 3× 1920×1080 px peripheral heat vignettes (≥70% center alpha=0 clear zone) + 256×256 px Wave 10/25/50/100 milestone badges',
+    doneSpec: 'Waves escalate smoothly past AI 20 without softlocks, draft items between waves, save best wave record, and pay out Tyler Coins.', x: 1300, y: 1485 },
 
   // Col 6: Scares, Audio, Voices & Secrets
   { id: 'v2-jumpscares', ver: 'v2', cat: 'v2-audio', tier: 'V2 · Phase 5', sec: 'V2 · Horror',
     title: 'Jumpscares',
     desc: 'Upgraded multi-frame/procedural jumpscare pipeline covering the full pool, Doggy Dog & THE BOSS with Normal & Nightmare kill variants.',
-    hooks: 'JumpscareManager · AnimatronicConfig', x: 1610, y: 905 },
+    hooks: 'Refactor: JumpscareManager.cs to play Sprite[] frame sequences @ 14 FPS with Normal/Nightmare selection & non-blocking pre-kill voice cues',
+    art: 'Draw: 2016×1176 px frames (1920×1080 + 48 px shake bleed on all sides), 8 frames/mascot (Norm & NM), 10 frames for Boss, PNG 32-bit alpha',
+    doneSpec: 'Zero black border flashes during intense camera shake; every pooled mascot & Boss plays its exact Normal or Nightmare scare cleanly.', x: 1610, y: 905 },
   { id: 'v2-sfx', ver: 'v2', cat: 'v2-audio', tier: 'V2 · Phase 5', sec: 'V2 · Audio',
     title: 'Sound Effects &\nAudio System',
     desc: 'Centralized AudioSystem with AudioMixer buses, 3D spatial panning across New Map & 3D HUBs, tactile hammer/repair SFX & priority ducking.',
-    hooks: 'AudioSystem · AudioMixer · ProceduralAudioFactory', x: 1610, y: 1095 },
+    hooks: 'Write: V2/Audio/AudioSystemAndMusicDirector.cs (5 AudioMixer buses: Master/SFX/Music/Voice/Amb, -7.5dB voice duck, PlaySpatialSFX(clip, pos, pan))',
+    art: 'Audio Spec: 48 kHz / 16-bit WAV/OGG · Station stereo pan (-0.85 Left / 0 Center / +0.85 Right) · Tactile hammer, battery click & repair wrench SFX bank',
+    doneSpec: 'All SFX route through AudioMixer sliders, 3D HUB & hallway cues pan accurately, and voice cues duck ambience smoothly.', x: 1610, y: 1095 },
   { id: 'v2-soundtrack', ver: 'v2', cat: 'v2-audio', tier: 'V2 · Phase 5', sec: 'V2 · Music',
     title: 'Soundtrack',
     desc: 'Adaptive MusicDirector covering Dream vs. Reality chapters, surreal Bar HUB ambience, shift tension layers, Infinity heat & THE BOSS.',
-    hooks: 'MusicDirector · MenuMusicManager', x: 1610, y: 1285 },
+    hooks: 'Write: CrossfadeChapterTrack(FloorLayer, float tension) inside AudioSystemAndMusicDirector.cs + seamless loop markers',
+    art: 'Audio Spec: Seamless loop stems (Menu, Dream Shift Base + Tension stem, Surreal Bar HUB, Reality Office, VHS, Boss Phase 1–3, Infinity Heat) @ -14 LUFS',
+    doneSpec: 'Music crossfades cleanly between Menu, Bar HUB, Dream/Reality shifts, Boss phases & Infinity escalation with zero audio pops.', x: 1610, y: 1285 },
   { id: 'v2-voices', ver: 'v2', cat: 'v2-audio', tier: 'V2 · Phase 5', sec: 'V2 · Voice Cast',
     title: 'Voices for\nVoicelines',
     desc: 'Recorded voice cast for Elliot, mascots, Doggy Dog, 2 Bar shopkeepers & THE BOSS with subtitle sync & anti-overlap queueing.',
-    hooks: 'AnimatronicVoicelineBank · AnimatronicVoicelinePlayer · PhoneSystem', x: 1610, y: 1475 },
+    hooks: 'Write: EnqueueVoiceline(VoiceClip, int priority) queue + subtitle timing metadata in AnimatronicVoicelineBank.cs & PhoneSystem.cs',
+    art: 'Audio Spec: Mono 48 kHz WAV voice stems normalized to -3 dB peak with per-character radio/reverb preset & timed subtitle JSON cues',
+    doneSpec: 'Two characters never talk over each other; every mascot, Doggy Dog, both Bar shopkeepers & Boss have synced subtitles.', x: 1610, y: 1475 },
   { id: 'v2-lore-drops', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 6', sec: 'V2 · Lore',
     title: 'Lore Drops',
     desc: 'New 2-page Gazette clippings, Reality Office interactive documents, Bar HUB hidden memories & expanded Gothic Codex tabs.',
-    hooks: 'CodexCatalog · RealityHubOfficeController · DreamHubBarController', x: 1610, y: 1665 },
+    hooks: 'Write: LoreDocumentSO schema · CodexCatalog category tabs (Mascots, Incidents, Grail Files, Bosses, Relics) · HubInteractionHUD.OpenInspectDocument()',
+    art: 'Draw: 1920×1080 px 2-page Gazette spreads (96 px text margin, 480×480 alpha head crops) + 6× 1024×1448 px A4-ratio readable Reality Office memos',
+    doneSpec: 'Every discovered newspaper, Bar memory & Reality document unlocks permanently in the categorized Gothic Codex.', x: 1610, y: 1665 },
   { id: 'v2-easter-eggs', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 6', sec: 'V2 · Secrets',
     title: 'Easter Eggs',
     desc: 'Rare camera/poster hallucinations, Bar HUB psychological shifts, Reality Office secrets, Tyler Coin secrets & hidden Doggy Dog moments.',
-    hooks: 'EasterEggDirector · DreamHubBarController · CameraMonitorSystem', x: 1610, y: 1845 },
+    hooks: 'Write: V2/Lore/EasterEggDirector.cs (_hallucinationChance=0.04f, TryRollCameraHallucination, EvaluateBarForeshadowing, RegisterSecretDiscovery)',
+    art: 'Draw: 6× 1920×1080 px 1-frame camera hallucinations + 4× 300×500 px corrupt posters + 4× 512×512 px Bar mirror/shadow anomaly decals',
+    doneSpec: 'Secrets trigger reliably at low probability without mimicking fake threats or causing unfair deaths, and log in meta JSON.', x: 1610, y: 1845 },
 ];
 
 // ─── CONNECTIONS (Intra-V1, Cross V1→V2, Intra-V2) ──────────────────
@@ -834,6 +890,21 @@ function updateInspector(id) {
   document.getElementById('insDesc').textContent = n.desc;
   document.getElementById('insHooks').textContent = n.hooks;
 
+  const artBox = document.getElementById('insArtBox');
+  const doneBox = document.getElementById('insDoneBox');
+  if (n.art) {
+    artBox.style.display = 'block';
+    document.getElementById('insArt').textContent = n.art;
+  } else {
+    artBox.style.display = 'none';
+  }
+  if (n.doneSpec) {
+    doneBox.style.display = 'block';
+    document.getElementById('insDoneSpec').textContent = n.doneSpec;
+  } else {
+    doneBox.style.display = 'none';
+  }
+
   const peersEl = document.getElementById('insPeers');
   peersEl.innerHTML = '';
   const rel = connections.filter(([f, t]) => f === id || t === id);
@@ -1078,6 +1149,8 @@ function renderListView() {
         <h4>${ver === 'v1' ? '✓ [V1] ' : (isD ? '✓ [V2] ' : '[V2] ')}${n.title.replace(/\n/g, ' ')}</h4>
         <p>${n.desc}</p>
         <div class="hooks">${n.hooks}</div>
+        ${n.art ? `<div class="hooks" style="color:#fda4af;margin-top:4px;">${n.art}</div>` : ''}
+        ${n.doneSpec ? `<div style="font-size:11px;color:#86efac;margin-top:4px;">✓ Done: ${n.doneSpec}</div>` : ''}
       `;
       if (ver === 'v2') {
         card.onclick = () => { if (doneSet.has(n.id)) doneSet.delete(n.id); else doneSet.add(n.id); saveDone(); };

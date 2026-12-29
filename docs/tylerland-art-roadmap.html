@@ -6,7 +6,7 @@
   <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
-  <title>Tylerland — Art Asset Roadmap (V1 ↔ V2)</title>
+  <title>Tylerland — Production Art Asset Specs Roadmap (V1 ↔ V2)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -17,38 +17,20 @@
       touch-action: none;
     }
 
-    #canvas {
-      width: 100vw; height: 100vh; position: relative;
-      overflow: hidden; cursor: grab; touch-action: none;
-    }
+    #canvas { width: 100vw; height: 100vh; position: relative; overflow: hidden; cursor: grab; touch-action: none; }
     #canvas.dragging { cursor: grabbing; }
-
-    #world {
-      position: absolute; top: 0; left: 0;
-      transform-origin: 0 0; touch-action: none;
-    }
+    #world { position: absolute; top: 0; left: 0; transform-origin: 0 0; touch-action: none; }
 
     /* V1 / V2 Zone Frames */
-    .zone-box {
-      position: absolute; border-radius: 18px; pointer-events: none; z-index: 0;
-      transition: opacity 0.2s ease;
-    }
-    .zone-v1 {
-      background: rgba(30, 41, 59, 0.28);
-      border: 1.5px solid rgba(148, 163, 184, 0.25);
-    }
-    .zone-v2 {
-      background: rgba(46, 20, 30, 0.28);
-      border: 1.5px solid rgba(244, 63, 94, 0.38);
-    }
+    .zone-box { position: absolute; border-radius: 18px; pointer-events: none; z-index: 0; transition: opacity 0.2s ease; }
+    .zone-v1 { background: rgba(30, 41, 59, 0.28); border: 1.5px solid rgba(148, 163, 184, 0.26); }
+    .zone-v2 { background: rgba(46, 18, 28, 0.28); border: 1.5px solid rgba(244, 63, 94, 0.4); }
     .zone-banner {
       position: absolute; top: 14px; left: 20px; right: 20px;
       display: flex; align-items: center; justify-content: space-between;
       padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
     }
-    .zb-title {
-      font-size: 13px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase;
-    }
+    .zb-title { font-size: 13px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
     .zone-v1 .zb-title { color: #cbd5e1; }
     .zone-v2 .zb-title { color: #fda4af; }
     .zb-sub { font-size: 11px; color: #94a3b8; }
@@ -59,18 +41,18 @@
     }
     .divider-line {
       flex: 1; height: 2px;
-      background: repeating-linear-gradient(90deg, rgba(245,158,11,0.65) 0 10px, transparent 10px 18px);
+      background: repeating-linear-gradient(90deg, rgba(245,158,11,0.68) 0 10px, transparent 10px 18px);
     }
     .divider-strip span {
       font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
-      color: #fbbf24; background: #1e150c; border: 1px solid rgba(245,158,11,0.48);
+      color: #fbbf24; background: #1e150c; border: 1px solid rgba(245,158,11,0.5);
       padding: 4px 14px; border-radius: 999px; white-space: nowrap;
     }
 
     .col-header {
-      position: absolute; width: 256px; pointer-events: none; z-index: 1;
-      padding: 5px 10px; border-left: 3px solid rgba(244,63,94,0.65);
-      background: rgba(15,23,42,0.55); border-radius: 0 8px 8px 0;
+      position: absolute; width: 272px; pointer-events: none; z-index: 1;
+      padding: 5px 10px; border-left: 3px solid rgba(244,63,94,0.7);
+      background: rgba(15,23,42,0.6); border-radius: 0 8px 8px 0;
       transition: opacity 0.2s ease;
     }
     .col-header .ch-num { font-size: 9.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #fda4af; }
@@ -78,7 +60,7 @@
 
     /* Nodes */
     .node {
-      position: absolute; border-radius: 12px; padding: 10px 13px; width: 256px;
+      position: absolute; border-radius: 12px; padding: 10px 13px; width: 272px;
       cursor: move; user-select: none; -webkit-user-select: none;
       transition: box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.18s ease;
       border: 2px solid transparent; z-index: 2; touch-action: none;
@@ -93,13 +75,11 @@
       border-color: rgba(165,180,252,0.85) !important;
       box-shadow: 0 0 0 2px rgba(99,102,241,0.28);
     }
-    .node.done { opacity: 0.62; }
+    .node.done { opacity: 0.6; }
     .node.done .node-title { text-decoration: line-through; opacity: 0.8; }
     .node.dimmed { opacity: 0.13; pointer-events: none; }
 
-    .node-top {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;
-    }
+    .node-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
     .ver-pill {
       font-size: 8.5px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
       padding: 2px 6px; border-radius: 4px; display: inline-block;
@@ -117,44 +97,46 @@
     }
     .node.done .node-check { background: #10b981; border-color: #10b981; color: #fff; }
 
-    .node-title { font-weight: 800; font-size: 12.5px; line-height: 1.25; margin-bottom: 4px; color: #fff; }
-    .node-desc { font-size: 10.5px; opacity: 0.88; line-height: 1.34; margin-bottom: 6px; }
+    .node-title { font-weight: 800; font-size: 12.5px; line-height: 1.24; margin-bottom: 3px; color: #fff; }
+    .node-desc { font-size: 10px; opacity: 0.86; line-height: 1.32; margin-bottom: 6px; }
     .node-specs {
-      background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.09);
       border-radius: 6px; padding: 5px 7px; margin-bottom: 6px;
-      font-family: 'Consolas', 'SF Mono', monospace; font-size: 9.5px; line-height: 1.32;
-      color: #f8fafc; opacity: 0.92;
+      font-family: 'Consolas', 'SF Mono', monospace; font-size: 9.2px; line-height: 1.36;
+      color: #fde68a;
     }
     body.hide-specs .node-specs { display: none; }
+    .node-footer { display: flex; align-items: center; justify-content: space-between; }
     .node-tier {
       display: inline-block; font-size: 8.5px; font-weight: 800;
       text-transform: uppercase; letter-spacing: 0.6px; padding: 2px 6px; border-radius: 4px;
     }
+    .node-conn-count { font-size: 9px; opacity: 0.68; font-weight: 600; }
 
-    /* V1 Shipped Art Categories */
-    .cat-v1-env   { background: #192d47; color: #bfdbfe; border-color: #3b82f6; }
+    /* V1 Categories */
+    .cat-v1-env  { background: #192d47; color: #bfdbfe; border-color: #3b82f6; }
     .cat-v1-env .node-tier { background: #2563eb; color: #fff; }
-    .cat-v1-cam   { background: #1e293b; color: #cbd5e1; border-color: #64748b; }
+    .cat-v1-cam  { background: #1e293b; color: #cbd5e1; border-color: #64748b; }
     .cat-v1-cam .node-tier { background: #475569; color: #fff; }
-    .cat-v1-cast  { background: #361928; color: #fda4af; border-color: #be123c; }
+    .cat-v1-cast { background: #361928; color: #fda4af; border-color: #be123c; }
     .cat-v1-cast .node-tier { background: #be123c; color: #fff; }
-    .cat-v1-econ  { background: #173026; color: #a7f3d0; border-color: #059669; }
+    .cat-v1-econ { background: #173026; color: #a7f3d0; border-color: #059669; }
     .cat-v1-econ .node-tier { background: #059669; color: #fff; }
-    .cat-v1-ui    { background: #281d40; color: #ddd6fe; border-color: #7c3aed; }
+    .cat-v1-ui   { background: #281d40; color: #ddd6fe; border-color: #7c3aed; }
     .cat-v1-ui .node-tier { background: #7c3aed; color: #fff; }
 
-    /* V2 Planned Art Categories */
-    .cat-v2-env   { background: #1c3558; color: #bfdbfe; border-color: #3b82f6; }
+    /* V2 Categories */
+    .cat-v2-env  { background: #1c3558; color: #bfdbfe; border-color: #3b82f6; }
     .cat-v2-env .node-tier { background: #3b82f6; color: #fff; }
-    .cat-v2-hub   { background: #3c1633; color: #fbcfe8; border-color: #db2777; }
+    .cat-v2-hub  { background: #3c1633; color: #fbcfe8; border-color: #db2777; }
     .cat-v2-hub .node-tier { background: #db2777; color: #fff; }
-    .cat-v2-cast  { background: #3d1826; color: #fecdd3; border-color: #e11d48; }
+    .cat-v2-cast { background: #3d1826; color: #fecdd3; border-color: #e11d48; }
     .cat-v2-cast .node-tier { background: #e11d48; color: #fff; }
-    .cat-v2-ui    { background: #153429; color: #a7f3d0; border-color: #10b981; }
+    .cat-v2-ui   { background: #153429; color: #a7f3d0; border-color: #10b981; }
     .cat-v2-ui .node-tier { background: #10b981; color: #052e16; }
-    .cat-v2-boss  { background: #451c0c; color: #fed7aa; border-color: #ea580c; }
+    .cat-v2-boss { background: #451c0c; color: #fed7aa; border-color: #ea580c; }
     .cat-v2-boss .node-tier { background: #ea580c; color: #fff; }
-    .cat-v2-lore  { background: #3b2a14; color: #fde68a; border-color: #f59e0b; }
+    .cat-v2-lore { background: #3b2a14; color: #fde68a; border-color: #f59e0b; }
     .cat-v2-lore .node-tier { background: #f59e0b; color: #422006; }
 
     svg#connections { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; z-index: 1; }
@@ -193,7 +175,7 @@
       position: fixed; bottom: 12px; left: 12px;
       background: rgba(15,23,42,0.94); backdrop-filter: blur(12px);
       border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
-      padding: 10px 14px; z-index: 100; max-width: 270px;
+      padding: 10px 14px; z-index: 100; max-width: 275px;
     }
     .legend-item { display: flex; align-items: center; gap: 8px; font-size: 10.5px; margin-bottom: 3px; color: #cbd5e1; }
     .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
@@ -210,7 +192,7 @@
 
     /* Inspector Drawer */
     #inspector {
-      position: fixed; top: 70px; right: 12px; width: 360px; max-height: calc(100vh - 220px);
+      position: fixed; top: 68px; right: 12px; width: 390px; max-height: calc(100vh - 210px);
       background: rgba(15,23,42,0.97); backdrop-filter: blur(14px);
       border: 1px solid rgba(244,63,94,0.55); border-radius: 14px;
       padding: 15px; z-index: 120; display: none; overflow-y: auto;
@@ -218,15 +200,16 @@
     }
     #inspector.visible { display: block; }
     #inspector h3 { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 4px; }
-    .ins-meta { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #fda4af; margin-bottom: 6px; }
+    .ins-meta { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #fda4af; margin-bottom: 5px; }
     .ins-desc { font-size: 12px; color: #cbd5e1; line-height: 1.45; margin-bottom: 10px; }
     .ins-box {
-      background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(0,0,0,0.36); border: 1px solid rgba(255,255,255,0.08);
       border-radius: 8px; padding: 8px 10px; margin-bottom: 10px;
     }
     .ins-label { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; margin-bottom: 4px; }
-    .ins-code { font-family: 'Cascadia Code', Consolas, monospace; font-size: 10.5px; color: #fde68a; line-height: 1.4; white-space: pre-wrap; }
-    .ins-rules { font-size: 11px; color: #e2e8f0; line-height: 1.42; white-space: pre-wrap; }
+    .ins-code { font-family: 'Cascadia Code', Consolas, monospace; font-size: 10.5px; color: #fde68a; line-height: 1.42; white-space: pre-wrap; }
+    .ins-files { font-family: 'Cascadia Code', Consolas, monospace; font-size: 10.5px; color: #a5b4fc; line-height: 1.42; white-space: pre-wrap; }
+    .ins-rules { font-size: 11px; color: #e2e8f0; line-height: 1.45; white-space: pre-wrap; }
     .peer-chip {
       display: inline-block; margin: 2px 4px 2px 0; padding: 3px 8px; border-radius: 6px;
       background: rgba(99,102,241,0.18); border: 1px solid rgba(99,102,241,0.45);
@@ -251,14 +234,14 @@
       display: flex; gap: 8px; align-items: center;
     }
     .lv-scroll { flex: 1; overflow-y: auto; padding: 16px 18px 80px; touch-action: pan-y; }
-    .lv-inner { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .lv-inner { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
     .lv-ver-banner {
       padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 800;
       letter-spacing: 0.08em; text-transform: uppercase;
     }
     .lv-ver-v1 { background: #1e293b; color: #cbd5e1; border-left: 4px solid #64748b; }
     .lv-ver-v2 { background: #2c141d; color: #fda4af; border-left: 4px solid #f43f5e; }
-    .lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+    .lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
     .lv-card {
       background: #151e30; border: 1px solid rgba(255,255,255,0.08);
       border-left: 3px solid #64748b; border-radius: 10px; padding: 12px; cursor: pointer;
@@ -266,8 +249,9 @@
     .lv-card.v2 { border-left-color: #f43f5e; }
     .lv-card.done { opacity: 0.6; border-left-color: #10b981; }
     .lv-card h4 { font-size: 13.5px; font-weight: 700; color: #fff; margin-bottom: 4px; }
-    .lv-card p { font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
-    .lv-card .specs { font-family: monospace; font-size: 10.5px; color: #fde68a; white-space: pre-wrap; }
+    .lv-card p { font-size: 11.5px; color: #cbd5e1; margin-bottom: 6px; }
+    .lv-card .specs { font-family: monospace; font-size: 10px; color: #fde68a; white-space: pre-wrap; background: rgba(0,0,0,0.28); padding: 6px; border-radius: 6px; margin-bottom: 5px; }
+    .lv-card .files { font-family: monospace; font-size: 10px; color: #a5b4fc; white-space: pre-wrap; }
 
     #phoneModal {
       position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px);
@@ -291,7 +275,7 @@
       }
       .tool-btn { padding: 5px 7px; font-size: 10px; }
       #minimap, #legend { display: none; }
-      #inspector { top: auto; bottom: 64px; left: 8px; right: 8px; width: auto; max-height: 48vh; }
+      #inspector { top: auto; bottom: 64px; left: 8px; right: 8px; width: auto; max-height: 52vh; }
     }
   </style>
 </head>
@@ -300,8 +284,8 @@
   <div id="title-bar">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
       <div>
-        <h1>🎨 Tylerland — Art Asset Roadmap (V1 ↔ V2) <span class="progress-pill" id="progPill">V2 Art: 0 / 18 Done</span></h1>
-        <p>Top: V1 Shipped 2D Art Packs (16) · Bottom: V2 Planned 2D &amp; 3D HUB Art Packs (18) · Gold Dashed = V1→V2 Evolution</p>
+        <h1>🎨 Tylerland — Production Art Asset Specs (V1 ↔ V2) <span class="progress-pill" id="progPill">V2 Art: 0 / 24 Done</span></h1>
+        <p>Exact Pixel Dimensions · Cutouts &amp; Safe Margins · 3D Meter Scale &amp; Tri Budgets · File Names · Tap Node for Full Artist Spec</p>
       </div>
       <button class="tool-btn active" onclick="togglePhoneModal()">📱 QR</button>
     </div>
@@ -309,11 +293,11 @@
 
   <div id="toolbar">
     <a href="index.html" class="tool-btn">🏠 Portal</a>
-    <a href="tylerland-roadmap.html?v=7" class="tool-btn">🎮 Systems</a>
-    <a href="tylerland-scripts-roadmap.html?v=7" class="tool-btn">🧩 Scripts</a>
-    <button class="tool-btn active" id="f-all" onclick="setVersionFilter('all')">All (V1+V2)</button>
+    <a href="tylerland-roadmap.html?v=8" class="tool-btn">🎮 Systems</a>
+    <a href="tylerland-scripts-roadmap.html?v=8" class="tool-btn">🧩 Scripts</a>
+    <button class="tool-btn active" id="f-all" onclick="setVersionFilter('all')">All (40)</button>
     <button class="tool-btn" id="f-v1" onclick="setVersionFilter('v1')">V1 (16)</button>
-    <button class="tool-btn" id="f-v2" onclick="setVersionFilter('v2')">V2 (18)</button>
+    <button class="tool-btn" id="f-v2" onclick="setVersionFilter('v2')">V2 (24)</button>
     <button class="tool-btn amber" id="viewModeBtn" onclick="toggleListView()">📋 List</button>
     <button class="tool-btn" onclick="fitVisible()">⊡ Fit</button>
     <button class="tool-btn" id="toggleSpecsBtn" onclick="toggleSpecs()">⊟ Specs</button>
@@ -329,30 +313,34 @@
   <div id="inspector">
     <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
       <div>
-        <div class="ins-meta" id="insMeta">V2 · ART PACK</div>
+        <div class="ins-meta" id="insMeta">V2 · ART SPEC</div>
         <h3 id="insTitle">Asset Name</h3>
       </div>
       <button onclick="clearSelection()" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">✕</button>
     </div>
     <p class="ins-desc" id="insDesc"></p>
     <div class="ins-box">
-      <div class="ins-label">Technical Specifications &amp; Dimensions</div>
+      <div class="ins-label">Exact Dimensions, Margins, PPU / 3D Scale</div>
       <div class="ins-code" id="insSpecs"></div>
     </div>
     <div class="ins-box">
-      <div class="ins-label">Artist Guidelines &amp; Pipeline Rules</div>
+      <div class="ins-label">Required File Names &amp; Unity Paths</div>
+      <div class="ins-files" id="insFiles"></div>
+    </div>
+    <div class="ins-box">
+      <div class="ins-label">Critical Artist Rules &amp; Alignment Constraints</div>
       <div class="ins-rules" id="insRules"></div>
     </div>
     <div class="ins-box">
       <div class="ins-label">Connected Art Assets (Tap to Jump)</div>
       <div id="insPeers"></div>
     </div>
-    <button class="done-btn" id="insDoneBtn" onclick="toggleSelectedDone()">✓ Mark V2 Art Pack Completed</button>
+    <button class="done-btn" id="insDoneBtn" onclick="toggleSelectedDone()">✓ Mark V2 Art Deliverable Completed</button>
   </div>
 
   <div id="listView">
     <div class="lv-bar">
-      <input type="text" id="artSearch" placeholder="🔍 Search all 34 V1 & V2 art packs, dimensions, 3D HUB props..."
+      <input type="text" id="artSearch" placeholder="🔍 Search 40 V1 & V2 art specs (1920x700, 700x1000, cutout, margin, Doggy Dog, 3D Bar)..."
              oninput="renderListView()"
              style="flex:1; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:#fff; font-size:13px; outline:none;">
       <button class="tool-btn active" onclick="toggleListView()">📊 Graph</button>
@@ -363,14 +351,14 @@
   </div>
 
   <div id="legend">
-    <div style="font-weight:800;font-size:11.5px;margin-bottom:5px;">V1 vs. V2 Art Legend</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#475569;"></div> V1 Shipped 2D Art Packs (Top · 16)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#3b82f6;"></div> V2 Dual-Layer Maps &amp; Distortion</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#db2777;"></div> V2 Explorable 3D HUBs (Bar &amp; Office)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div> V2 Doggy Dog, Pool &amp; Shattered Cast</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> V2 UI Overhaul, Items &amp; Tyler Coin</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#ea580c;"></div> V2 VHS Minigames, Boss &amp; Jumpscares</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;"></div> V2 Gazette Docs, Secrets &amp; Infinity</div>
+    <div style="font-weight:800;font-size:11.5px;margin-bottom:5px;">Production Art Legend (16 V1 + 24 V2)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#475569;"></div> V1 Shipped 2D Art Baseline (16)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3b82f6;"></div> V2 Dual-Layer Maps &amp; Distortion (4)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#db2777;"></div> V2 Explorable 3D HUBs &amp; Props (4)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div> V2 Doggy Dog, Pool &amp; Shattered (4)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> V2 UI 9-Slice, Items &amp; Tyler Coin (4)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ea580c;"></div> V2 VHS Pixel, Boss &amp; Jumpscares (4)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;"></div> V2 Gazette, Docs, Secrets &amp; Infinity (4)</div>
     <div class="legend-item" style="margin-top:5px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.1);">
       <div class="legend-line" style="border-top:2px dashed #f59e0b;"></div> V1 → V2 Art Evolution Link
     </div>
@@ -394,279 +382,391 @@
 <script>
 // ─── ZONES & HEADERS ────────────────────────────────────────────────
 const ZONES = [
-  { cls: 'zone-v1', title: 'V1 · Shipped 2D Art Baseline (16 Asset Packs)', sub: 'Current Unity 6 2D Pipeline — Office, Dark Rooms, Cameras, 4 Mascots, VHS, Gazette & UI', x: 30, y: 20, w: 1850, h: 785 },
-  { cls: 'zone-v2', title: 'V2 · Roguelite Revamp & Concept Draft V2 Art Plan (18 Asset Packs)', sub: 'Lower/Upper Floors, Explorable 3D Bar & Office HUBs, Doggy Dog, Pool, Shattered Forms, Items, Tyler Coin & Boss', x: 30, y: 878, w: 1850, h: 895 }
+  { cls: 'zone-v1', title: 'V1 · Shipped 2D Art Baseline (16 Production Specs)', sub: '100 PPU · PNG 32-bit RGBA · Current Unity 6 Underground Office, Dark Rooms, Cameras, 4 Mascots, VHS, Gazette & UI', x: 30, y: 20, w: 1960, h: 830 },
+  { cls: 'zone-v2', title: 'V2 · Production Art Deliverables — Revamp & Concept Draft V2 (24 Exact Specs)', sub: 'Exact Pixel Sizes, Cutouts, Margins, Frame Rates, 3D Room Dimensions (Meters), PBR Maps, Tri Budgets & File Paths', x: 30, y: 922, w: 1960, h: 1215 }
 ];
 
 const V2_COL_HEADERS = [
-  { num: 'V2 · Col 1', name: 'New Map & Floor Layers',    x: 60,   y: 942 },
-  { num: 'V2 · Col 2', name: 'Explorable 3D HUBs',        x: 370,  y: 942 },
-  { num: 'V2 · Col 3', name: 'Doggy Dog & Pool Cast',     x: 680,  y: 942 },
-  { num: 'V2 · Col 4', name: 'UI, Items & Tyler Coin',    x: 990,  y: 942 },
-  { num: 'V2 · Col 5', name: 'VHS, Boss & Jumpscares',    x: 1300, y: 942 },
-  { num: 'V2 · Col 6', name: 'Lore, Secrets & Infinity',  x: 1610, y: 942 },
+  { num: 'V2 · Col 1', name: 'New Map & Dual Floors (4)',   x: 60,   y: 988 },
+  { num: 'V2 · Col 2', name: 'Explorable 3D HUBs (4)',      x: 385,  y: 988 },
+  { num: 'V2 · Col 3', name: 'Doggy Dog & Pool Cast (4)',   x: 710,  y: 988 },
+  { num: 'V2 · Col 4', name: 'UI, Items & Tyler Coin (4)',  x: 1035, y: 988 },
+  { num: 'V2 · Col 5', name: 'VHS, Boss & Jumpscares (4)',  x: 1360, y: 988 },
+  { num: 'V2 · Col 6', name: 'Gazette, Docs & Secrets (4)', x: 1685, y: 988 },
 ];
 
-// ─── ART ASSET NODES (16 V1 SHIPPED + 18 V2 PLANNED) ────────────────
+// ─── ART ASSET NODES (16 V1 SHIPPED + 24 V2 PRODUCTION SPECS) ───────
 const nodes = [
   // ==================== V1 SHIPPED 2D ART BASELINE (16) ====================
-  // Col 1: Office & Dark Rooms (x: 60)
-  { id: 'v1-art-walls', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · Office Walls',
-    title: '4 Office Walls, Floor\n& Ceiling',
-    desc: 'Center (Tyler), Left (Erle), Right (Orville) & Rear (Sandy) walls with transparent doorway cutouts + checkered floor & ceiling.',
-    specs: 'Walls: 1920×700 PNG (4) · 100 PPU\nFloor/Ceiling: 1024×1024 Seamless\nAssets/Sprites/Duvarlar/',
-    rules: 'Doorway cutouts must remain 100% transparent alpha so Dark Rooms & doorways render behind them cleanly.', x: 60, y: 90 },
-  { id: 'v1-art-darkrooms', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · Dark Rooms',
-    title: 'Dark Rooms & Hallway\nCorridor Backdrops',
-    desc: '3-perspective depth intermediate rooms (wall1/wall2/floor/ceiling) and lit/unlit hallway corridor sprites.',
-    specs: 'darkroom.wall1/wall2/floor/ceiling\nCorridors: 800×1200 Lit & Dark\nAssets/Sprites/darkroom/',
-    rules: 'Hallway backdrop fills the full doorway opening and reacts smoothly to dynamic cone flashlight & red ambient contrast.', x: 60, y: 330 },
-  { id: 'v1-art-doors', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · Defenses',
-    title: 'Iron Door Shutters &\nDark Room Buttons',
-    desc: '4 vertical steel roller shutters sorted behind walls + physical in-world Door button panel reacting to light/dark.',
-    specs: 'Shutters: 400×600 PNG (Closed/Broken)\nButton Backplate + Red Door Switch\nBehind-Wall Sorting Layer',
-    rules: 'Shutters slide strictly behind the wall layer (no Z-fighting); buttons dim in dark red light and brighten under flashlight beam.', x: 60, y: 568 },
+  { id: 'v1-art-walls', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · §4.1',
+    title: '4 Office Walls, Floor & Ceiling',
+    desc: 'Center (Tyler), Left (Erle), Right (Orville) & Rear (Sandy) walls with central transparent doorway cutouts + seamless floor/ceiling.',
+    specs: 'Walls: 1920×700 px (10m×3.5m) · 100 PPU\nCutout: 400×560 px centered (X=0, 100% alpha)\nFloor/Ceil: 1024×1024 px seamless (12.8 PPU)',
+    files: 'Assets/Sprites/Duvarlar/spr_wall_center|left|right|rear.png\nAssets/Sprites/Duvarlar/spr_floor.png | spr_ceiling.png',
+    rules: 'Doorway cutout must be 100% alpha=0 with clean anti-aliased edge so Dark Room & corridor show through. Baseboard height 90 px across all 4 walls for seamless corners.',
+    x: 60, y: 92 },
+  { id: 'v1-art-darkrooms', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · Dark Room',
+    title: 'Dark Rooms & Hallway Backdrops',
+    desc: '3-visible-direction depth intermediate rooms (wall1, wall2, floor, ceiling) + lit/unlit hallway backdrops behind doorways.',
+    specs: 'DarkRoom: 1920×1080 px (wall1/wall2/floor/ceil)\nHallway: 800×1200 px (Dark + Lit) · 100 PPU\nDoorway Fill Margin: +16 px bleed on all sides',
+    files: 'Assets/Sprites/darkroom/darkroom.wall1|wall2|floor|celling.png\nAssets/Sprites/spr_corridor_0..3_dark|lit.png',
+    rules: 'Hallway backdrop must fully cover the 400×560 px doorway aperture with zero corner gaps and respond cleanly to cone flashlight spot lighting.',
+    x: 60, y: 344 },
+  { id: 'v1-art-doors', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · §4.3',
+    title: 'Iron Door Shutters & Wall Buttons',
+    desc: 'Vertical steel roller shutters sorted behind wall layer + physical in-world Door button mounted right of each doorway.',
+    specs: 'Shutter: 400×600 px (40px top/bottom overdraw)\nButton Mount: +1.35m right of doorway center\nStates: Closed, Slam-Broken/Sparks · 100 PPU',
+    files: 'Assets/Sprites/spr_door_shutter_01..04.png\nAssets/Sprites/spr_door_button_backplate.png',
+    rules: 'Sorting order MUST sit strictly behind wall sprite so shutters never clash/clip through walls while opening/closing. Button dims in red dark-room light and brightens under flashlight.',
+    x: 60, y: 596 },
 
-  // Col 2: Surveillance & Cameras (x: 370)
-  { id: 'v1-art-cams', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · Cameras',
-    title: '4 Camera Rooms &\nFixed Stage Anchors',
-    desc: 'CAM 01 Sheriff Station, CAM 02 Main Stage, CAM 03 Medical Bay, CAM 04 Ball Pit — 3 Normal + 3 Nightmare fixed poses each.',
-    specs: '1920×1080 PNG · Assets/Sprites/cameras2/\n4 Rooms × (Room + 3 Norm + 3 NM)\nFixed Stage Anchors (No Lens Zoom)',
-    rules: 'Animatronics move strictly between fixed room anchor spots per phase rather than zooming toward the camera lens.', x: 370, y: 90 },
-  { id: 'v1-art-camfx', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · Cam States',
-    title: 'Smashed CAM 02 &\nSandy Decoy Shell',
-    desc: 'Broken camera feed after Nightmare Tyler\'s first attack + hollow shed snake husk left in CAM 04 ball pit.',
-    specs: 'camera.tyler.broken.png (1920×1080)\nspr_sandy_decoy_shell.png (600×500)\nTransparent Alpha PNG',
-    rules: 'Smashed feed shows spiderweb cracks & heavy static; Sandy\'s decoy shell has dead hollow eye sockets to deceive the player.', x: 370, y: 330 },
-  { id: 'v1-art-crt', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · Monitor UI',
-    title: 'Rear-Panel CCTV &\nCRT Static Overlays',
-    desc: 'Right-side sliding rear-panel monitor tablet inside Dark Rooms with scanlines, animated static sheet & REC badge.',
-    specs: '1920×1080 Scanlines & Vignette\n4-Frame Static Spritesheet\nAdjacent Room Feed Only',
-    rules: 'No stage numbers displayed on camera feeds; clean sliding rear-panel frame consistent with Status tab.', x: 370, y: 568 },
+  { id: 'v1-art-cams', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · §4.2',
+    title: '4 Camera Rooms & Fixed Stage Poses',
+    desc: 'CAM 01 Erle, CAM 02 Tyler, CAM 03 Orville, CAM 04 Sandy — room BG + 3 Normal + 3 Nightmare fixed anchor positions each.',
+    specs: 'Canvas: 1920×1080 px (16:9) · PNG 32-bit\nPer Room: 1 Empty BG + 3 Norm + 3 NM = 7 PNGs\nTotal: 28 Camera Feed Plates · 64 px HUD margin',
+    files: 'Assets/Sprites/cameras2/camera.<name>.room.png\ncamera.<name>.normal1..3.png | nightmare1..3.png',
+    rules: 'CRITICAL: NO ZOOMING TOWARD CAMERA LENS! Each phase places the mascot at a fixed room anchor (Stage 1/2/3). No baked stage numbers on artwork.',
+    x: 385, y: 92 },
+  { id: 'v1-art-camfx', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · §4.2',
+    title: 'Smashed CAM 02 & Sandy Decoy Shell',
+    desc: 'Broken camera lens feed after Nightmare Tyler\'s first hallway attack + empty rubber snake husk left in CAM 04 ball pit.',
+    specs: 'Broken CAM 02: 1920×1080 px (spiderweb cracks)\nSandy Decoy: 600×500 px PNG Transparent Alpha\nPivot: Center (0.5, 0.5) · 100 PPU',
+    files: 'Assets/Sprites/cameras2/camera.tyler.broken.png\nAssets/Sprites/spr_sandy_decoy_shell.png',
+    rules: 'Broken CAM 02 renders permanent static/cracked lens for rest of run (audio-only Tyler tracking). Decoy shell shows dead hollow eye sockets.',
+    x: 385, y: 344 },
+  { id: 'v1-art-crt', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · Monitor',
+    title: 'Rear-Panel CCTV & CRT Overlays',
+    desc: 'Right-side sliding rear-panel monitor tablet (only available inside Dark Rooms) with scanlines, 4-frame static & REC dot.',
+    specs: 'Overlay: 1920×1080 px (2 px scanline pitch)\nStatic Sheet: 4 frames (2×2 @ 960×540 each)\nTablet Bezel Margin: 36 px border',
+    files: 'Assets/Sprites/spr_crt_scanlines.png\nAssets/Sprites/spr_static_sheet.png',
+    rules: 'Matches sliding rear-panel geometry of Status tab. Displays adjacent room only with subtle vignette (max 35% edge darken).',
+    x: 385, y: 596 },
 
-  // Col 3: Cast, Doorways & Jumpscares (x: 680)
-  { id: 'v1-art-doorway', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · Cast',
-    title: '4 Mascots: Doorway\nSprites (Norm & NM)',
-    desc: 'Close-framed hallway/doorway sprites for Tyler, Orville, Sandy & Erle in Normal, Shattered (shadow pass) & Nightmare forms.',
-    specs: '700×1000 PNG Alpha (8 Files)\nAssets/Sprites/doorway/\ndoorway.<name>.normal/nightmare.png',
-    rules: 'Framed close to player view inside the doorway; Shattered state currently uses runtime shadow/tint pass over Normal sprites.', x: 680, y: 90 },
-  { id: 'v1-art-jumpscares', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · Horror',
-    title: 'Doorway Jumpscare\nVisuals (4 Mascots)',
-    desc: 'Chest-up close-framed Normal & Nightmare jumpscare lunges with screen shake, zoom & red flash impact.',
-    specs: 'High-Res Chest-Up Framing\nNormal & Nightmare Kill Variants\nPaired w/ Pre-Kill Voice Stings',
-    rules: 'Framed closer to player camera for maximum impact without stretching aspect ratio.', x: 680, y: 330 },
-  { id: 'v1-art-vessel', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · Boss',
-    title: 'The Vessel & True\nVessel Boss Sprites',
-    desc: 'Night 6 Mimic Vessel & Night 7 True Vessel chimera sprites (amalgamation of all 4 Nightmares) + boss kill visual.',
-    specs: '800×1100 PNG · 3 Phase Visuals\nMulti-Door Stalker Silhouette\nCREATE Sequence Visuals',
-    rules: 'Combines Tyler, Orville, Sandy & Erle visual motifs into a single eldritch Grail Robotics vessel.', x: 680, y: 568 },
+  { id: 'v1-art-doorway', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · §5.2',
+    title: '4 Mascots: Doorway Sprites (Norm/NM)',
+    desc: 'Close-framed doorway sprites for Tyler, Orville, Sandy & Erle in Normal & Nightmare forms (+ runtime Shattered shadow pass).',
+    specs: 'Canvas: 700×1000 px · PNG 32-bit Alpha\nPivot: Bottom-Center (0.5, 0.0) · 100 PPU\nFraming: Head-to-knees fill 85% vertical height',
+    files: 'Assets/Sprites/doorway/doorway.<name>.normal.png\nAssets/Sprites/doorway/doorway.<name>.nightmare.png',
+    rules: 'Zero gray background! Feet/base touch Y=0 bottom margin; top clearance 40–60 px so silhouettes frame tightly inside Dark Room doorway.',
+    x: 710, y: 92 },
+  { id: 'v1-art-jumpscares', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · §5.4',
+    title: 'Doorway Jumpscare Framing (4 Mascots)',
+    desc: 'Chest-up zoomed Normal & Nightmare kill lunges paired with camera shake, zoom curve & non-blocking pre-kill voice stings.',
+    specs: 'Canvas: 1920×1080 px · Close Chest-Up Crop\nShake Bleed Margin: +48 px beyond screen edge\nDuration: 1.6s @ 14 FPS animation curve',
+    files: 'Assets/Sprites/doorway/doorway.<name>.*.png (zoomed)\nJumpscareManager runtime zoom & shake curve',
+    rules: 'Face occupies central 55–65% of viewport without aspect-ratio stretching. Must never blank UI/camera before actual lethal trigger.',
+    x: 710, y: 344 },
+  { id: 'v1-art-vessel', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · §5.7',
+    title: 'The Vessel (N6) & True Vessel (N7)',
+    desc: 'Chimera amalgamation of all 4 Nightmare mascots unlocked when all 4 Nightmares are active in one run + CREATE VHS frames.',
+    specs: 'Sprite: 800×1100 px · 3 Phase Variants\nPivot: Bottom-Center (0.5, 0.0) · 100 PPU\nCREATE VHS: vessel_1.png, vessel_2.png (Point)',
+    files: 'Assets/Sprites/spr_boss_phase1..3.png\nAssets/Sprites/minigames/vessel_1|2.png',
+    rules: 'Combines Tyler mane, Orville jaws, Erle talons & Sandy coils into one unmistakable eldritch silhouette.',
+    x: 710, y: 596 },
 
-  // Col 4: Weapons, Shops & VHS (x: 990)
-  { id: 'v1-art-weapons', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · 2D', sec: 'V1 · Arsenal',
-    title: '4 Counter-Weapons\n& Soul Breaker Art',
-    desc: 'Spiked Mace (Sandy), Harpoon (Orville), Electric Gun (Erle), Shotgun (Tyler) + Night 7 Soul Breaker icons & firing visuals.',
-    specs: 'Icons: 512×512 PNG Alpha\nFiring Visuals: 800×500 PNG\n1 Use/Run Permanent Unlocks',
-    rules: 'Distinct silhouette and muzzle/spark FX per mascot counter-weapon.', x: 990, y: 90 },
-  { id: 'v1-art-shops', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · 2D', sec: 'V1 · Economy',
-    title: 'Mara\'s Shop (v2) &\nSoul Shop (v2) UI Art',
-    desc: 'Updated shop.v2 & 3-slot soulshop.v2 backgrounds, mascot header icons, Soul Coin token, Paycheck clipboard & Mara Tip Jar.',
-    specs: '1920×1080 Shop Plates (shop.v2 / soulshop.v2)\n3-Slot Soul Shop Alignment\nSoul Coin Token + Clipboard',
-    rules: 'Soul Shop strictly displays 3 aligned relic slots per mascot tab matching reference layout.', x: 990, y: 330 },
-  { id: 'v1-art-vhs', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · Pixel', sec: 'V1 · Minigames',
-    title: '4 Pixel-Art VHS\nMinigame Sprite Packs',
-    desc: 'FNAF-style retro arcade pixel-art PNG sets for Sandy, Orville, Erle & Tyler flashbacks + CREATE Vessel sequence.',
-    specs: 'Assets/Sprites/minigames/*.png\nPoint-Filtered Pixel Art + VHS Scanlines\nWalk Cycles, Victims, Props & BGs',
-    rules: 'Crisp Point filter mode with VHS tracking distortion and chromatic aberration overlay.', x: 990, y: 568 },
+  { id: 'v1-art-weapons', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · 2D', sec: 'V1 · §5.5',
+    title: '4 Counter-Weapons & Soul Breaker',
+    desc: 'Spiked Mace (Sandy), Harpoon (Orville), Electric Gun (Erle), Shotgun (Tyler) + Night 7 auto-unlocked Soul Breaker.',
+    specs: 'Icons: 512×512 px (32 px safe padding)\nIn-Hand Firing: 800×500 px PNG Alpha\n4 Weapons + Soul Breaker = 10 sprites',
+    files: 'Assets/Sprites/spr_weapon_mace|harpoon|gun|shotgun.png\nAssets/Sprites/spr_weapon_soulbreaker.png',
+    rules: 'Readable icon silhouette at 64×64 HUD scale; firing sprites align grip at bottom-right anchor (X=0.85, Y=0.0).',
+    x: 1035, y: 92 },
+  { id: 'v1-art-shops', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · 2D', sec: 'V1 · §6.2',
+    title: 'Mara\'s Shop (v2) & Soul Shop (v2)',
+    desc: 'shop.v2 4-tab layout (+Tip Jar), 3-slot aligned soulshop.v2 arcane interface, Soul Coin token & Paycheck clipboard.',
+    specs: 'Backdrops: 1920×1080 px (shop.v2 / soulshop.v2)\nSoul Shop: Strictly 3 aligned card slots/tab\nSoul Coin Token: 256×256 px PNG Alpha',
+    files: 'Assets/Sprites/shop.v2.png | soulshop.v2.png\nAssets/Sprites/spr_soul_coin.png | spr_salary_clipboard.png',
+    rules: 'Soul Shop card rows align exactly to the 3 etched frames in soulshop.v2 (no 6-slot overflow).',
+    x: 1035, y: 344 },
+  { id: 'v1-art-vhs', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · Pixel', sec: 'V1 · §6.4',
+    title: '4 Pixel-Art VHS Minigame Packs',
+    desc: 'FNAF-arcade pixel-art PNG sets for Sandy, Orville, Erle & Tyler flashbacks (BGs, walk cycles, victims, props, sparks).',
+    specs: 'Native Canvas: 320×180 px (16×16 tile grid)\nSprites: 16×16 to 32×32 px · FilterMode.Point\nCompression: None (RGBA32, zero blur)',
+    files: 'Assets/Sprites/minigames/sandy|orville|erle|tyler_bg.png\nAssets/Sprites/minigames/*_walk1|2.png, shell_*.png',
+    rules: 'Strict integer pixel scaling, crisp Point filtering, dark muted VHS palette with CRT scanlines & tracking jitter.',
+    x: 1035, y: 596 },
 
-  // Col 5 & 6: Gazette, Menu, Screens & HUD (x: 1300 & 1610)
   { id: 'v1-art-gazette', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D', sec: 'V1 · Gazette',
-    title: '2-Page Dallas County\nGazette & Portraits',
-    desc: 'FNAF 2-style 2-page clickable Newspaper.png layout with zoomed transparent-BG mascot head portraits.',
-    specs: 'Assets/Sprites/Newspaper.png\nAspect-Preserved Zoomed Head Crops\nTransparent Alpha (No Gray BG)',
-    rules: 'Preserve aspect ratio on all mascot mugshots with deep zoom onto face/head and clean alpha cutout.', x: 1300, y: 195 },
-  { id: 'v1-art-menu', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D/3D', sec: 'V1 · Main Menu',
-    title: 'Main Menu Logo &\n3D Office Diorama',
-    desc: 'Official mainmenu.logo over a 45° top-down rotating 3D office diorama where doorway animatronics periodically appear.',
-    specs: 'mainmenu.logo PNG Alpha\n360° Slow-Rotating 45° Office Scene\nHallway Animatronic Silhouettes',
-    rules: 'No desk computer on menu; compact spacing under Continue when no active night progression exists.', x: 1300, y: 475 },
+    title: '2-Page Dallas County Gazette',
+    desc: 'FNAF 2-style 2-page clickable Newspaper.png layout with deep head-zoomed transparent mascot mugshots.',
+    specs: 'Spread: 1920×1080 px (Newspaper.png)\nPhoto Box: Aspect-locked head zoom (no stretch)\nAlpha Cutout: Zero gray background box',
+    files: 'Assets/Sprites/Newspaper.png\nCropped doorway head textures (aspect preserved)',
+    rules: 'No Skip button on Page 1; clicking flips to Confidential Reverse Side. Photo must stay strictly proportional (never stretched).',
+    x: 1360, y: 205 },
+  { id: 'v1-art-menu', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D/3D', sec: 'V1 · Menu',
+    title: 'Main Menu Logo & 3D Diorama',
+    desc: 'Official mainmenu.logo over a 45° top-down 360°-rotating office diorama with periodic hallway animatronic appearances.',
+    specs: 'Logo: 1000×400 px PNG Alpha (top-center)\nCamera Pitch: 45° top-down, 360° slow orbit\nContinue sub-label collapses cleanly when empty',
+    files: 'Assets/Sprites/mainmenu.logo.png\nMainMenuOfficeDiorama 3D scene',
+    rules: 'No desk computer in main menu diorama; tight vertical rhythm under Continue when no saved night exists.',
+    x: 1360, y: 495 },
   { id: 'v1-art-screens', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D', sec: 'V1 · Screens',
-    title: 'Win, Death & Night\nSummary Screens',
-    desc: 'Custom winscreen & deathscreen layered art, buttons2 summary controls, KNYuanmo typography & 6 AM transition.',
-    specs: 'Assets/Sprites/Win and Death screens/\nbuttons2 Spritesheet · kn_yuanmo Font\nClean Unobstructed 6 AM Screen',
-    rules: 'All HUD/mask/clock layers hide completely during 6 AM cutscene and Victory/Death screens.', x: 1610, y: 195 },
-  { id: 'v1-art-ui', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D', sec: 'V1 · HUD & Codex',
-    title: 'HUD, Mask, Settings\n& Gothic Codex UI',
-    desc: 'Sliding Status rear panel [Z], Desk Mask overlay, Gothic Codex styled with Settings assets, custom sliders & toggles.',
-    specs: 'KNYuanmo Unified Font Family\nSettings-Styled Gothic Codex Frames\nDiegetic Gauges & Threat Indicators',
-    rules: 'No floating top-center animatronic arrival banners; crisp readable text with zero blur.', x: 1610, y: 475 },
+    title: 'Win, Death & Night Summary Art',
+    desc: 'Layered winscreen & deathscreen compositions, buttons2 summary sprites, KNYuanmo typography & unobstructed 6 AM screen.',
+    specs: 'Screens: 1920×1080 px layered BG + FG\nButtons: buttons2.png 9-slice (16 px borders)\nFont: kn_yuanmo across 100% of game UI',
+    files: 'Assets/Sprites/Win and Death screens/*.png\nAssets/Sprites/buttons2.png | kn_yuanmo.ttf',
+    rules: '6 AM transition hides mask, status tab, rear panels & top-right clock completely with zero text clipping.',
+    x: 1685, y: 205 },
+  { id: 'v1-art-ui', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D', sec: 'V1 · UI/Codex',
+    title: 'HUD, Mask, Settings & Codex',
+    desc: 'Sliding Status panel [Z], Desk Mask overlay, Gothic Codex built with Settings menu assets, crisp non-blurry typography.',
+    specs: 'Mask Overlay: 1920×1080 px (eye cutout alpha)\nStatus Panel: 340×680 px left slide-out\nCodex/Settings: 1480×860 px centered modal',
+    files: 'Assets/Sprites/Settings UI & Codex Frames\nkn_yuanmo TMP SDF Asset (oversampled crisp)',
+    rules: 'No top-center arrival warning banners; Settings & Codex share identical border frame and contrast hierarchy.',
+    x: 1685, y: 495 },
 
-  // ==================== V2 PLANNED ART PACKAGES (18) ====================
-  // Col 1: New Map & Floor Layers (x: 60)
-  { id: 'v2-art-dream-distort', ver: 'v2', cat: 'v2-env', tier: 'V2 · Concept §2', sec: 'V2 · Dream Layer',
-    title: 'Dream Phase Distortion\nOverlays (Lower Floor)',
-    desc: 'Progressive visual corruption layers for the underground office reflecting Elliot\'s guilt, Percy memories & animatronic damage.',
-    specs: '3–4 Corruption Tiers (Subtle → Severe)\nWarped Posters, Grime, Flicker & Lighting\nAlpha Decal & Wall Variant Sheets',
-    rules: 'Must escalate smoothly as animatronics are damaged into Nightmare forms without obscuring doorway silhouettes.', x: 60, y: 1018 },
-  { id: 'v2-art-new-map', ver: 'v2', cat: 'v2-env', tier: 'V2 · Phase 1', sec: 'V2 · Map Kit',
-    title: 'New Map Architecture\n(Lower & Upper Rooms)',
-    desc: 'Modular room walls, corridors, doorway frames, and camera feed backdrops supporting data-driven MapDefinition layouts.',
-    specs: 'Modular Wall/Doorway/Corridor Kit\n1920×1080 New Camera Room BGs\n100 PPU Consistent Lighting Pass',
-    rules: 'Designed for arbitrary station counts and dynamic animatronic pool assignments beyond fixed 0–3 doors.', x: 60, y: 1266 },
+  // ==================== V2 PRODUCTION ART DELIVERABLES (24) ====================
+  // COL 1: New Map & Dual-Layer Environments (x: 60)
+  { id: 'v2-art-dream-distort', ver: 'v2', cat: 'v2-env', tier: 'V2 · Draw Spec', sec: 'V2 · Concept §2',
+    title: 'Dream Phase Distortion\nOverlay Sheets (3 Tiers)',
+    desc: 'Progressive visual corruption decals & lighting overlays for Lower Floor reflecting Elliot\'s guilt & animatronic damage.',
+    specs: 'Canvas: 1920×700 px × 4 walls × 3 tiers (12 PNGs)\nKeep-Out Cutout: 400×560 px centered (alpha=0)\nPPU: 100 | Safe Edge Bleed: 24 px',
+    files: 'Assets/Sprites/V2/DreamDistort/spr_distort_w0..3_t1..3.png\nAssets/Sprites/V2/DreamDistort/spr_warped_poster_01..06.png',
+    rules: 'Tier 1 (1–2 dmg): peeling wallpaper, damp stains. Tier 2 (3 dmg): Percy scribbles, hairline wall fractures. Tier 3 (4 NM): heavy dark rot & warped posters. NEVER darken doorway silhouette contrast below 70%.',
+    x: 60, y: 1060 },
+  { id: 'v2-art-new-map-walls', ver: 'v2', cat: 'v2-env', tier: 'V2 · Draw Spec', sec: 'V2 · Phase 1',
+    title: 'New Map Modular Walls,\nCorridors & Floors',
+    desc: 'Data-driven Lower Floor expansion walls, new station doorways, corridor depths & seamless floor/ceiling tiles for MapDefinition.',
+    specs: 'Walls: 1920×700 px | Cutout: 400×560 px (X=0)\nCorridors: 800×1200 px (Dark + Lit pairs)\nFloors/Ceils: 1024×1024 px seamless · 100 PPU',
+    files: 'Assets/Sprites/V2/NewMap/spr_v2_wall_<station>.png\nAssets/Sprites/V2/NewMap/spr_v2_corridor_<station>_dark|lit.png',
+    rules: 'Every new wall MUST match the exact 90 px baseboard line and 400×560 px doorway aperture (bottom-aligned to floor) so DoorController shutters drop in without code offsets.',
+    x: 60, y: 1325 },
+  { id: 'v2-art-new-map-cams', ver: 'v2', cat: 'v2-env', tier: 'V2 · Draw Spec', sec: 'V2 · Phase 1',
+    title: 'New Map Camera Room\nBackdrops & Anchors',
+    desc: 'Empty surveillance room backdrops for new map sectors + 3 documented anchor floor spots per room for pooled mascots.',
+    specs: 'Canvas: 1920×1080 px (16:9) · PNG 24/32-bit\nHUD Safe Margin: 64 px top/bottom, 48 px sides\nAnchor Guide Layer: 3 floor X-marks per room',
+    files: 'Assets/Sprites/V2/NewMap/Cameras/spr_v2_cam_<room>_bg.png\nAssets/Sprites/V2/NewMap/Cameras/guides_<room>_anchors.png',
+    rules: 'All camera rooms use consistent 28mm wide-angle high-corner CCTV perspective (mounted ~2.7m high, pitched 22° down) so pooled mascots scale uniformly across rooms.',
+    x: 60, y: 1590 },
   { id: 'v2-art-reality-env', ver: 'v2', cat: 'v2-env', tier: 'V2 · Ch. 2 (TBD)', sec: 'V2 · Concept §3', tbd: true,
-    title: 'Reality Phase — Upper\nFloor Art (TBD)',
-    desc: 'Real-world Tylerland Upper Floor rooms, surveillance camera feeds & gritty grounded lighting after Elliot awakens.',
-    specs: 'Grounded Real-World Palette vs Dream\nUpper Floor Camera Feed Pack (TBD)\nFinal Room Count Pending Gameplay Spec',
-    rules: 'Visually distinct from the surreal Lower Floor dreamscape; camera system art remains core while mechanics are TBD.', x: 60, y: 1514 },
+    title: 'Reality Phase — Upper\nFloor Art Kit (TBD)',
+    desc: 'Real-world Tylerland Upper Floor surveillance rooms & grounded fluorescent aesthetic after Elliot awakens (final room count TBD).',
+    specs: 'CCTV Rooms: 1920×1080 px (16:9, 64 px margin)\nPalette: Cold fluorescent/dusty real-world 1990s\nFinal Station Count: Pending Reality Loop Lock',
+    files: 'Assets/Sprites/V2/RealityFloor/spr_real_cam_<room>_bg.png\nAssets/Sprites/V2/RealityFloor/spr_real_props_*.png',
+    rules: 'Must visually contrast immediately against Lower Floor Dream (sharper realism, cold sodium/fluorescent tubes, abandoned 1990 diner dust). Camera feeds remain mandatory even while defenses are TBD.',
+    x: 60, y: 1855 },
 
-  // Col 2: Explorable 3D HUBs — Concept Draft V2 (x: 370)
-  { id: 'v2-art-bar-hub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D HUB', sec: 'V2 · Concept §4.1', is3d: true,
-    title: 'Dream HUB — The Bar\n(3D Environment)',
-    desc: 'Freely explorable 3D surreal bar between Dream nights: warm refuge that turns increasingly unsettling across runs with Vessel clues.',
-    specs: 'Compact 3D Interior (Bar, Booths, Stage)\nProgressive Run-State Lighting & Props\nHidden Memory Objects & Vessel Motifs',
-    rules: 'Initial visits feel cozy/nostalgic; subsequent runs subtly distort geometry, reflections, and background details.', x: 370, y: 1018 },
-  { id: 'v2-art-shopkeepers', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D NPCs', sec: 'V2 · Concept §4.1', is3d: true,
-    title: '2 Bar Shopkeepers &\nInteractive Shop Props',
-    desc: 'Two distinct 3D/2.5D shopkeeper characters inside The Bar HUB with idle/dialogue poses, counters, shelves & unsettling variants.',
-    specs: '2 Character Models / Billboards + Portraits\nShop Counter, Bottles, Relics & Ledger\nRun-Progressive Expression Variants',
-    rules: 'Each shopkeeper needs an unmistakable silhouette and personality separating standard gear from cursed/meta offerings.', x: 370, y: 1266 },
-  { id: 'v2-art-office-hub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D HUB', sec: 'V2 · Concept §4.2', is3d: true,
-    title: 'Reality HUB — 3D Office\n& Tactile Prep Props',
-    desc: 'Explorable 3D Security Office before Reality shifts with physical upgrade props: hammer/door plates, batteries, repair gear & past docs.',
-    specs: '3D Office Interior + Interactive Workbenches\nHammer, Steel Plates, Battery Banks, Tools\nExaminable Grail Robotics Past Objects',
-    rules: 'Every applied upgrade (hammered plate, installed battery, placed defense) must visibly persist inside the office.', x: 370, y: 1514 },
+  // COL 2: Explorable 3D HUBs — Concept Draft V2 (x: 385)
+  { id: 'v2-art-bar-hub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D Model', sec: 'V2 · Concept §4.1', is3d: true,
+    title: 'Dream HUB — The Bar\n(3D Environment & States)',
+    desc: 'Freely explorable 3D surreal bar between Dream nights: warm haven that subtly distorts & foreshadows The Vessel across runs.',
+    specs: 'Footprint: 12.0m × 9.0m × 3.6m (1u = 1m)\nEye Height: 1.65m | Walkway Clearance: ≥1.2m\nBudget: ≤25k tris | PBR Trim: 2048×2048 PNG',
+    files: 'Assets/Models/V2/DreamBar/mesh_bar_architecture.fbx\nAssets/Materials/V2/DreamBar/tex_bar_trim_albedo|norm|rough.png',
+    rules: 'Include 3 toggleable prop/decal layers: Run 1 (warm amber neon, clean booths), Run 3+ (tilted frames, humming shadows), 3–4 Nightmares (Vessel scratches, dark liquid leaks, distorted mirror).',
+    x: 385, y: 1060 },
+  { id: 'v2-art-shopkeepers', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D/2.5D NPC', sec: 'V2 · Concept §4.1', is3d: true,
+    title: '2 Bar Shopkeepers &\nShop Counter Props',
+    desc: 'Two distinct shopkeepers inside The Bar HUB (Gear/Survival vs Cursed/Meta) with idle/talk loops, dialogue busts & counter props.',
+    specs: '3D Model: 1.85m tall, ≤6,000 tris, 2048px PBR\n(OR 2.5D Billboard: 1024×1536 px PNG Alpha)\nDialogue Portraits: 512×512 px × 3 moods each',
+    files: 'Assets/Models/V2/DreamBar/npc_keeper_a|b.fbx\nAssets/Sprites/V2/DreamBar/spr_keeper_a|b_port_1..3.png',
+    rules: 'Shopkeeper A (warm brass/tool apron) and Shopkeeper B (shadowy occult/vintage coat) must read immediately from 6m away across the bar. Include subtle unsettling expression for high-Nightmare runs.',
+    x: 385, y: 1325 },
+  { id: 'v2-art-office-hub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D Model', sec: 'V2 · Concept §4.2', is3d: true,
+    title: 'Reality HUB — 3D Security\nOffice Shell & Sockets',
+    desc: 'Walkable 3D Reality Security Office explored before shifts with mounted snap sockets for doors, batteries, repairs & past docs.',
+    specs: 'Footprint: 7.5m × 6.5m × 3.2m | Eye: 1.65m\nWalkway Margin: ≥0.9m around central desk\nBudget: ≤22k tris | PBR Maps: 2048×2048 PNG',
+    files: 'Assets/Models/V2/RealityOffice/mesh_real_office.fbx\nAssets/Materials/V2/RealityOffice/tex_office_pbr_*.png',
+    rules: 'Author dedicated empty transform sockets in FBX: Socket_DoorPlate_0..3, Socket_BatteryRack_0..2, Socket_RepairPanel, Socket_ToolSlot_0..3, Socket_LoreDoc_0..5 so upgrades snap visually with zero floating.',
+    x: 385, y: 1590 },
+  { id: 'v2-art-tactile-props', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D Props', sec: 'V2 · Concept §4.2', is3d: true,
+    title: 'Reality HUB — Tactile\nUpgrade Prop Sets (5)',
+    desc: 'Physical interactive upgrade models: Hammer + 3-tier door reinforcement plates, spare batteries, repair kit & tool mounts.',
+    specs: 'Hero Props: 800–2,500 tris each · 1024×1024 PBR\nDoor Plates: 3 visual tiers (bolted→welded→armored)\nFirst-Person Hammer Swing: 3-keyframe anim clip',
+    files: 'Assets/Models/V2/RealityOffice/Props/prop_hammer.fbx\nprop_door_plate_t1..3.fbx | prop_battery_cell.fbx | prop_repair_kit.fbx',
+    rules: 'Every physical interaction must leave a permanent visible mesh change on the office (rivets/steel bars on doors, glowing green LEDs on installed batteries, sparks cleared on repaired terminals).',
+    x: 385, y: 1855 },
 
-  // Col 3: Expanded Cast & Doggy Dog (x: 680)
-  { id: 'v2-art-doggydog', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Phase 2', sec: 'V2 · New Mascot',
-    title: 'Doggy Dog — Full\nMascot Art Suite',
-    desc: 'Complete art kit for Doggy Dog: camera fixed-stage poses (Normal/Shattered/Nightmare), doorway renders, signature weapon & shop icon.',
-    specs: 'Cameras: 3 Norm + 3 NM Fixed Poses\nDoorway: 700×1000 Norm/Shattered/NM\nCounter-Weapon Icon + Firing Sprite',
-    rules: 'Follows exact V1 fixed-anchor camera rule (no lens zooming) and chest-up close doorway framing.', x: 680, y: 1018 },
-  { id: 'v2-art-pool-cast', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Phase 2', sec: 'V2 · Pool Cast',
-    title: 'Animatronic Pool — New\nMascots & Reality Variants',
-    desc: 'Modular art pipeline for additional pooled animatronics and expanded Upper Floor Reality variants across Normal & Nightmare states.',
-    specs: 'Per Mascot: 6 Cam Poses + 2 Doorways\nShop Tab Portrait + Gazette Mugshot\nConsistent 100 PPU Silhouette Scale',
-    rules: 'Every new mascot ships with clean alpha head portrait for Gazette clippings and pool-draft selection cards.', x: 680, y: 1266 },
-  { id: 'v2-art-shattered', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Visual Pass', sec: 'V2 · Mid-Form',
-    title: 'True Shattered Form\nSprite Overhaul',
-    desc: 'Dedicated cracked/damaged mid-state art (exposed endo wiring, dents, scorch marks) for Sandy, Orville, Erle, Tyler & Doggy Dog.',
-    specs: 'Dedicated Shattered Doorway & Cam Art\nReplaces V1 Shadow-Tint Placeholder\nVisual Bridge: Normal → Shattered → NM',
-    rules: 'Clearly communicates damage state at a glance before the full Nightmare transformation.', x: 680, y: 1514 },
+  // COL 3: Expanded Cast, Doggy Dog & Shattered (x: 710)
+  { id: 'v2-art-doggydog-cams', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Draw Spec', sec: 'V2 · Phase 2',
+    title: 'Doggy Dog — Camera &\nDoorway Sprite Suite',
+    desc: 'Complete 3-form art set for Doggy Dog: fixed-anchor camera room poses + chest-up doorway blindspot sprites.',
+    specs: 'Cams: 1920×1080 px (3 Norm + 3 Shat + 3 NM = 9)\nDoorways: 700×1000 px × 3 forms (Pivot 0.5, 0.0)\nPPU: 100 | Safe Top Margin: 45 px | PNG 32-bit',
+    files: 'Assets/Sprites/V2/DoggyDog/spr_cam_doggydog_p1..3_norm|shat|nm.png\nAssets/Sprites/V2/DoggyDog/spr_door_doggydog_norm|shat|nm.png',
+    rules: 'Strict V1 camera rule: NO zooming toward lens across phases — fixed room positions only. Doorway silhouette must contrast cleanly against 800×1200 lit & unlit hallway backdrops.',
+    x: 710, y: 1060 },
+  { id: 'v2-art-doggydog-weapon', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Draw Spec', sec: 'V2 · Phase 2',
+    title: 'Doggy Dog — Counter-\nWeapon & UI Portraits',
+    desc: 'Signature Doggy Dog counter-weapon icon + in-hand firing sprite, Mara/Soul Shop header icon & Gazette head mugshot.',
+    specs: 'Weapon Icon: 512×512 px (32 px inner margin)\nIn-Hand Fire: 800×500 px (Pivot 0.85, 0.0)\nShop Tab: 256×256 px | Gazette Crop: 480×480 px',
+    files: 'Assets/Sprites/V2/DoggyDog/spr_weapon_doggydog_icon|fire.png\nAssets/Sprites/V2/DoggyDog/spr_doggydog_tab|mugshot.png',
+    rules: 'Gazette mugshot must be tight head-only crop on 100% transparent alpha (zero gray box) matching Sandy/Orville/Erle/Tyler newspaper framing.',
+    x: 710, y: 1325 },
+  { id: 'v2-art-pool-cast', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Kit Template', sec: 'V2 · Phase 2',
+    title: 'Animatronic Pool — New\nMascot Asset Template',
+    desc: 'Standardized art checklist required for every additional pooled mascot & Reality Phase Upper Floor variant.',
+    specs: 'Per Mascot: 9× 1920×1080 Cam + 3× 700×1000 Door\n+ 1× 512px Weapon + 1× 256px Draft Card Portrait\n+ 1× 480px Gazette Crop | All 100 PPU PNG Alpha',
+    files: 'Assets/Sprites/V2/Pool/<MascotId>/spr_cam_*.png\nAssets/Sprites/V2/Pool/<MascotId>/spr_door_*.png | spr_card.png',
+    rules: 'Every new pooled character must follow this exact folder/dimension spec so AnimatronicPoolConfig binds it to any MapDefinition station with zero per-character UI tweaks.',
+    x: 710, y: 1590 },
+  { id: 'v2-art-shattered', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Draw Spec', sec: 'V2 · Visual Pass',
+    title: 'True Shattered Form\nSprite Pass (All Cast)',
+    desc: 'Dedicated damaged mid-form art (cracked shells, exposed endo wiring, flickering eye) replacing V1 runtime shadow-tint.',
+    specs: 'Doorways: 700×1000 px × 4 V1 cast (Pivot 0.5, 0.0)\nCam Poses: 1920×1080 px × 3 spots × 4 cast (12)\nPPU: 100 | Consistent silhouette w/ Normal base',
+    files: 'Assets/Sprites/V2/Shattered/spr_door_<name>_shattered.png\nAssets/Sprites/V2/Shattered/spr_cam_<name>_p1..3_shat.png',
+    rules: 'Must read unmistakably as "damaged but not yet Nightmare" — cracked fiberglass casing, hanging wires, one dim/flickering eye socket, slight oil streaks.',
+    x: 710, y: 1855 },
 
-  // Col 4: UI Overhaul, Items & Economy (x: 990)
-  { id: 'v2-art-ui', ver: 'v2', cat: 'v2-ui', tier: 'V2 · Phase 1', sec: 'V2 · UI Overhaul',
-    title: 'V2 Modular UI &\n3D HUB Prompt Kit',
-    desc: 'Redesigned HUD, Main Menu, Rear Panels, world-space 3D HUB interaction prompts, shift mutator cards & Codex skin.',
-    specs: '9-Slice Modular Frames & Buttons\n3D Interaction Prompts ([E] Hammer/Inspect)\n16:9 & Ultrawide Crisp Scaling',
-    rules: 'Preserves KNYuanmo typography and horror aesthetic while adding clean slots for Items, Tyler Coin & Infinity HUD.', x: 990, y: 1018 },
-  { id: 'v2-art-items', ver: 'v2', cat: 'v2-ui', tier: 'V2 · Phase 3', sec: 'V2 · Items Pack',
-    title: 'Active Items & Deployable\nGadgets Art Pack',
-    desc: '256px inventory icons, cooldown frames & placeable 3D office models for consumables and defensive gadgets.',
-    specs: 'Icons: 256×256 PNG Alpha\nBattery Cell, Jammer, Lure, Patch Kit\n3D Reality Office Placement Props',
-    rules: 'Each item needs instant silhouette readability on the shift hotbar and matching physical prop in Reality HUB.', x: 990, y: 1266 },
-  { id: 'v2-art-tylercoin', ver: 'v2', cat: 'v2-ui', tier: 'V2 · Phase 3', sec: 'V2 · Economy Art',
-    title: 'TYLER COIN & Meta-\nUpgrade Prize Counter',
-    desc: 'Signature gold-lion Tyler Coin token art, pickup/spend FX, and tiered permanent Meta-Upgrade tree / prize counter screen.',
-    specs: 'Tyler Coin Token: 256×256 + Shine Sheet\nPrize Counter / Meta-Tree Screen BG\nTier Node Icons (Locked/Owned/Max)',
-    rules: 'Visually unmistakable from green Salary ($) and purple arcane Soul Coins.', x: 990, y: 1514 },
+  // COL 4: UI Overhaul, Items & Economy (x: 1035)
+  { id: 'v2-art-ui-shell', ver: 'v2', cat: 'v2-ui', tier: 'V2 · UI Kit', sec: 'V2 · Phase 1',
+    title: 'V2 Modular UI 9-Slice\nKit & 3D HUB Prompts',
+    desc: 'Unified 9-slice UI panels for redesigned HUD, Main Menu, Rear Panels, 3D world interaction prompts & Shift Mutator cards.',
+    specs: 'Ref Canvas: 1920×1080 (Outer Safe Margin: 32 px)\n9-Slice Panels: 256×256 px (24 px corner slice)\n3D Prompts: 128×128 px [E] icon + 360×64 px pill',
+    files: 'Assets/Sprites/V2/UI/spr_panel_9slice_dark|amber|crimson.png\nAssets/Sprites/V2/UI/spr_hub_prompt_e.png | spr_mutator_card.png',
+    rules: 'All text uses kn_yuanmo TMP SDF (minimum 22 pt body at 1080p, 4.5:1 contrast). HUD edges respect 32 px title-safe margin for 16:9 and 21:9 ultrawide.',
+    x: 1035, y: 1060 },
+  { id: 'v2-art-items', ver: 'v2', cat: 'v2-ui', tier: 'V2 · 2D + 3D', sec: 'V2 · Phase 3',
+    title: 'Active Items — Hotbar\nIcons & 3D Office Props',
+    desc: 'HUD icons, slot frames & 3D placeable models for Battery Cell, Emergency Jammer, Decoy Lure, Quick-Patch Kit & Sensor Ping.',
+    specs: 'Icons: 256×256 px PNG Alpha (20 px inner pad)\nSlot Frame: 96×96 px (4 px border, cooldown mask)\n3D Office Props: ≤800 tris each, 512×512 PBR',
+    files: 'Assets/Sprites/V2/Items/spr_item_battery|jammer|lure|patch|ping.png\nAssets/Models/V2/Items/prop_item_*.fbx',
+    rules: 'Icons must remain readable at 64×64 px on the shift hotbar with distinct silhouette & color accent per item category (amber=power, cyan=sensor, crimson=defense).',
+    x: 1035, y: 1325 },
+  { id: 'v2-art-tylercoin', ver: 'v2', cat: 'v2-ui', tier: 'V2 · UI + FX', sec: 'V2 · Phase 3',
+    title: 'TYLER COIN Emblem &\n8-Frame Spin Sheet',
+    desc: 'Signature gold-lion Tyler Coin token art, animated spin spritesheet & pickup sparkle FX separate from Salary & Soul Coins.',
+    specs: 'Static Icon: 256×256 px (16 px safe margin)\nSpin Sheet: 2048×256 px (8× 256px frames @ 12 FPS)\nColors: Antique Brass #E2A447 / Highlight #FEF08A',
+    files: 'Assets/Sprites/V2/Economy/spr_tyler_coin_256.png\nAssets/Sprites/V2/Economy/spr_tyler_coin_spin_sheet.png',
+    rules: 'Engraved lion profile with serrated arcade-token rim so it is visually impossible to confuse with green paper Salary ($) or purple skull Soul Coins.',
+    x: 1035, y: 1590 },
+  { id: 'v2-art-meta-tree', ver: 'v2', cat: 'v2-ui', tier: 'V2 · UI Kit', sec: 'V2 · Phase 3',
+    title: 'Meta-Upgrade Prize\nCounter & Tree Nodes',
+    desc: 'Permanent Meta-Upgrade Prize Counter backdrop, tiered node frames (Locked/Unlocked/Maxed) & connector line tiles.',
+    specs: 'Backdrop: 1920×1080 px (48 px outer margin)\nNode Badges: 160×160 px × 3 states (Locked/Buy/Max)\nTree Connectors: 16×64 px tileable lit/unlit pipes',
+    files: 'Assets/Sprites/V2/MetaUI/spr_prize_counter_bg.png\nAssets/Sprites/V2/MetaUI/spr_meta_node_locked|open|max.png',
+    rules: 'Tier pips (e.g., 2/5) sit in a 160×28 px bottom strip beneath each badge so players can read permanent build progression at a glance.',
+    x: 1035, y: 1855 },
 
-  // Col 5: VHS Minigames, Boss & Jumpscares (x: 1300)
-  { id: 'v2-art-minigames', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Phase 4', sec: 'V2 · VHS Pixel',
-    title: 'New VHS Minigame\nArt (Doggy Dog + Pool)',
-    desc: 'Retro pixel-art spritesheets, room tilesets & animated horror beat frames for Doggy Dog and every new pool mascot.',
-    specs: 'Point-Filtered Pixel Art Spritesheets\nMatches V1 FNAF-Arcade Resolution\nModular MinigameDefinition Assets',
-    rules: 'Maintain identical pixel scale and dark VHS tape palette as V1 minigames.', x: 1300, y: 1018 },
-  { id: 'v2-art-boss', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Phase 4', sec: 'V2 · Climax Art',
-    title: 'THE BOSS — Vessel\nAwakening & Finale Art',
-    desc: 'Expanded multi-phase Vessel art, Elliot Awakening transition visuals (Dream → Reality), boss stagger HUD, QTE FX & True Ending.',
-    specs: 'Multi-Phase Boss & Weakpoint Sprites\nAwakening Cutscene Frames\nBoss Health/Stagger Bar & QTE Prompts',
-    rules: 'Elevates The Vessel into the dramatic bridge between Lower Floor Dream and Upper Floor Reality.', x: 1300, y: 1266 },
-  { id: 'v2-art-jumpscares', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Phase 5', sec: 'V2 · Horror FX',
-    title: 'Upgraded Multi-Frame\nJumpscares (Pool + Boss)',
-    desc: '6–10 frame jumpscare animation sequences (Normal & Nightmare variants) for Doggy Dog, new pool cast & THE BOSS.',
-    specs: '1920×1080 Alpha Frames (6–10/Mascot)\nNormal vs Nightmare Kill Sequences\nCrack / Venom / Static Overlay FX',
-    rules: 'Matches chest-up close framing and high-impact timing paired with non-blocking pre-kill voice cues.', x: 1300, y: 1514 },
+  // COL 5: VHS Minigames, THE BOSS & Jumpscares (x: 1360)
+  { id: 'v2-art-minigames', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Pixel Art', sec: 'V2 · Phase 4',
+    title: 'New VHS Minigame Pixel\nPacks (Doggy Dog + Pool)',
+    desc: 'Retro FNAF-arcade pixel-art tilesets, walk cycles, incident props & VHS glitch frames for Doggy Dog and every new pool mascot.',
+    specs: 'Canvas: 320×180 px native (16×16 px tile grid)\nActors: 32×32 px (4-frame walk, 2-frame action)\nFilter: Point | PPU: 16 | Compression: None',
+    files: 'Assets/Sprites/V2/Minigames/doggydog_bg.png\nAssets/Sprites/V2/Minigames/doggydog_walk1..4.png | props.png',
+    rules: 'Strict 1-bit alpha, zero anti-aliasing, limited 16-color muted CRT palette matching V1 Sandy/Orville/Erle/Tyler minigames.',
+    x: 1360, y: 1060 },
+  { id: 'v2-art-boss-vessel', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Draw Spec', sec: 'V2 · Phase 4',
+    title: 'THE BOSS — Vessel\nPhases & Awakening Art',
+    desc: 'Multi-phase boss visuals on New Map, glowing weakpoint overlays & 6-frame Awakening cutscene stills (Dream → Reality).',
+    specs: 'Boss Sprites: 900×1200 px × 3 phases (Pivot 0.5, 0)\nWeakpoint FX: 256×256 px additive pulse PNG\nAwakening Cutscene: 6× 1920×1080 px stills',
+    files: 'Assets/Sprites/V2/Boss/spr_v2_boss_p1..3.png\nAssets/Sprites/V2/Boss/spr_awakening_panel_01..06.png',
+    rules: 'Awakening panels transition palette from subterranean crimson/ochre dreamscape to sterile cold Reality fluorescent light.',
+    x: 1360, y: 1325 },
+  { id: 'v2-art-boss-hud', ver: 'v2', cat: 'v2-boss', tier: 'V2 · UI + End', sec: 'V2 · Phase 4',
+    title: 'THE BOSS — Stagger HUD,\nQTE Ring & True Ending',
+    desc: 'Boss health/stagger bar, high-contrast radial QTE prompts & final True Ending victory screen artwork.',
+    specs: 'Boss Bar: 960×96 px (9-slice 32 px caps, top 40px)\nQTE Ring: 256×256 px (360° radial fill + key icon)\nTrue Ending Illustration: 1920×1080 px layered',
+    files: 'Assets/Sprites/V2/Boss/spr_boss_stagger_bar.png\nAssets/Sprites/V2/Boss/spr_qte_ring.png | spr_true_ending.png',
+    rules: 'Boss bar stays top-center with 40 px top margin so it never collides with doorway threat sightlines. QTE ring uses high-contrast amber/white.',
+    x: 1360, y: 1590 },
+  { id: 'v2-art-jumpscares', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Animation', sec: 'V2 · Phase 5',
+    title: 'Multi-Frame Jumpscares\n(Doggy Dog, Pool & Boss)',
+    desc: 'Full-screen 8–10 frame animation sequences (Normal & Nightmare variants) with shake-bleed margins & screen-impact FX.',
+    specs: 'Canvas: 2016×1176 px (1920×1080 + 48 px bleed)\nFrames: 8/mascot @ 14 FPS | 10 frames for Boss\nFormat: PNG 32-bit RGBA | Impact Flash: 1920×1080',
+    files: 'Assets/Sprites/V2/Jumpscares/<id>/js_<id>_norm|nm_01..08.png\nAssets/Sprites/V2/Jumpscares/boss/js_boss_01..10.png',
+    rules: '48 px bleed margin on all 4 sides prevents black borders showing during intense camera shake. Frames 1–2 lunge from shadow; 3–6 fill 70% frame; 7–8 jaw clamp.',
+    x: 1360, y: 1855 },
 
-  // Col 6: Lore, Secrets & Infinity (x: 1610)
-  { id: 'v2-art-gazette', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 6', sec: 'V2 · Lore Drops',
-    title: 'New Gazette Clippings\n& Reality Past Docs',
-    desc: '2-page Dallas County Gazette entries for Doggy Dog & new mascots, Grail Robotics memos & examinable Percy/Elliot memorabilia.',
-    specs: '2-Page Newspaper Variants + Head Crops\n3D Inspectable Files, Photos & Blueprints\nGothic Codex Category Badges',
-    rules: 'Every inspectable document in Reality HUB must be legible on 1080p displays with KNYuanmo/typewriter styling.', x: 1610, y: 1018 },
-  { id: 'v2-art-easter', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 6', sec: 'V2 · Secrets',
-    title: 'Hallucinations &\nEaster Egg Visuals',
-    desc: 'Rare camera/poster hallucinations, Bar HUB creeping anomalies, secret Tyler Coin visuals & hidden Doggy Dog cameos.',
-    specs: 'Swap Posters, Rare Cam Silhouettes\nSubtle Bar Mirror/Shadow Variants\nSecret Codex Unlock Art',
-    rules: 'Designed to feel eerie and discoverable rather than noisy or distracting during active threats.', x: 1610, y: 1266 },
-  { id: 'v2-art-infinity', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 5', sec: 'V2 · Endless FX',
-    title: 'Infinity Mode Heat\nOverlays & Badges',
-    desc: 'Escalating tension/heat screen overlays, wave counter badges, boss-wave alerts & high-score trophy icons for Infinity Mode.',
-    specs: 'Heat Vignette & Static Intensity Layers\nWave Milestone Emblems (10/25/50+)\nInfinity Leaderboard Card Art',
-    rules: 'Subtle peripheral cues that heighten adrenaline as AI climbs past 20 without blocking visibility.', x: 1610, y: 1514 }
+  // COL 6: Lore, Reality Docs, Secrets & Infinity (x: 1685)
+  { id: 'v2-art-gazette', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Draw Spec', sec: 'V2 · Phase 6',
+    title: 'New 2-Page Dallas County\nGazette Clippings',
+    desc: 'New 2-page newspaper layouts & Confidential Reverse Sides for Doggy Dog and newly added pool mascots.',
+    specs: 'Spread: 1920×1080 px | Safe Text Margin: 96 px\nPhoto Frame: 480×480 px (16 px distressed ink)\nHead Crops: 480×480 px PNG Alpha (aspect locked)',
+    files: 'Assets/Sprites/V2/Gazette/spr_gazette_doggydog_p1|p2.png\nAssets/Sprites/V2/Gazette/spr_gazette_<mascot>_p1|p2.png',
+    rules: 'Keep typography area clean sepia parchment so runtime KNYuanmo / typewriter text stays 100% legible. Zero background box behind mascot photo.',
+    x: 1685, y: 1060 },
+  { id: 'v2-art-docs', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Lore Props', sec: 'V2 · Concept §4.2',
+    title: 'Reality Office Examinable\nPast Documents (6+)',
+    desc: 'Full-res inspectable Grail Robotics memos, Percy Summers blueprints, employee badges & Elliot diary scraps found in Reality HUB.',
+    specs: 'Full Page Inspect: 1024×1448 px (A4 ratio)\nSticky Notes / Polaroids: 512×512 px PNG Alpha\nWorld Prop Proxy: 256×360 px flat/folded mesh',
+    files: 'Assets/Sprites/V2/Documents/doc_percy_blueprint.png\ndoc_grail_memo_01..04.png | doc_elliot_note_01..03.png',
+    rules: 'All handwritten or typed details baked into art must remain clearly readable at 1080p full-screen inspection modal with 48 px margin.',
+    x: 1685, y: 1325 },
+  { id: 'v2-art-easter', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Secrets', sec: 'V2 · Phase 6',
+    title: 'Hallucinations, Bar Shifts\n& Easter Egg Visuals',
+    desc: 'Low-probability camera/poster hallucinations, Bar HUB mirror/shadow anomalies, Mara/Tyler Coin secrets & Doggy Dog cameos.',
+    specs: 'Cam Hallucinations: 1920×1080 px (1-frame flash)\nSwapped Posters: 300×500 px (100 PPU)\nBar Mirror Decals: 512×512 px PNG Alpha',
+    files: 'Assets/Sprites/V2/EasterEggs/spr_hallucination_01..06.png\nspr_poster_corrupt_01..04.png | spr_bar_anomaly_01..04.png',
+    rules: 'Subtle psychological horror tone — never cover HUD gauges or mimic fake attack indicators that cause unfair deaths.',
+    x: 1685, y: 1590 },
+  { id: 'v2-art-infinity', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Endless FX', sec: 'V2 · Phase 5',
+    title: 'Infinity Mode Heat\nOverlays & Wave Badges',
+    desc: 'Peripheral tension/heat vignettes as AI scales past 20, boss-wave banners & milestone emblem badges (Wave 10/25/50/100).',
+    specs: 'Heat Vignettes: 1920×1080 px × 3 tiers\nCenter Clear Safe Zone: ≥70% unobstructed alpha=0\nWave Badges: 256×256 px PNG (16 px padding)',
+    files: 'Assets/Sprites/V2/Infinity/spr_heat_vignette_t1..3.png\nAssets/Sprites/V2/Infinity/spr_badge_wave_10|25|50|100.png',
+    rules: 'Center 70% of heat overlays must stay completely clear (alpha=0) so players can always spot dark-room threats during extreme AI > 20 waves.',
+    x: 1685, y: 1855 }
 ];
 
 // ─── CONNECTIONS (Intra-V1, Cross V1→V2, Intra-V2) ──────────────────
 const connections = [
   // Intra-V1
-  ['v1-art-walls','v1-art-darkrooms','transparent cutouts'],
-  ['v1-art-darkrooms','v1-art-doors','behind-wall shutters'],
-  ['v1-art-doors','v1-art-doorway','hallway silhouettes'],
-  ['v1-art-cams','v1-art-camfx','broken CAM 02 & decoy'],
+  ['v1-art-walls','v1-art-darkrooms','400×560 cutout'],
+  ['v1-art-darkrooms','v1-art-doors','behind-wall shutter'],
+  ['v1-art-doors','v1-art-doorway','hallway silhouette'],
+  ['v1-art-cams','v1-art-camfx','CAM 02 & decoy'],
   ['v1-art-cams','v1-art-crt','rear-panel display'],
   ['v1-art-cams','v1-art-doorway','room → doorway'],
-  ['v1-art-doorway','v1-art-jumpscares','breach → jumpscare'],
+  ['v1-art-doorway','v1-art-jumpscares','breach → lunge'],
   ['v1-art-doorway','v1-art-vessel','4 NM → Vessel'],
   ['v1-art-weapons','v1-art-camfx','shotgun breaks CAM 02'],
-  ['v1-art-weapons','v1-art-doorway','Norm → Shattered/NM'],
+  ['v1-art-weapons','v1-art-doorway','form damage'],
   ['v1-art-shops','v1-art-vhs','6 AM fork'],
   ['v1-art-vhs','v1-art-gazette','tape → 2-page Gazette'],
-  ['v1-art-vhs','v1-art-weapons','weapon unlock'],
-  ['v1-art-menu','v1-art-doorway','menu hallway cameos'],
-  ['v1-art-screens','v1-art-shops','6 AM → Paycheck/Shop'],
-  ['v1-art-ui','v1-art-crt','consistent rear panels'],
+  ['v1-art-vhs','v1-art-weapons','permanent unlock'],
+  ['v1-art-menu','v1-art-doorway','hallway cameos'],
+  ['v1-art-screens','v1-art-shops','6 AM → Shop'],
+  ['v1-art-ui','v1-art-crt','rear-panel style'],
 
   // Cross-Version Evolution (V1 → V2, Gold Dashed)
-  ['v1-art-walls','v2-art-dream-distort','guilt corruption pass'],
-  ['v1-art-darkrooms','v2-art-new-map','modular room kit'],
-  ['v1-art-cams','v2-art-reality-env','Upper Floor cam feeds'],
+  ['v1-art-walls','v2-art-dream-distort','same 1920×700 / 400×560'],
+  ['v1-art-darkrooms','v2-art-new-map-walls','extends modular kit'],
+  ['v1-art-cams','v2-art-new-map-cams','28mm fixed-anchor rule'],
+  ['v1-art-cams','v2-art-reality-env','Upper Floor CCTV feeds'],
   ['v1-art-shops','v2-art-bar-hub','2D shops → 3D Bar HUB'],
   ['v1-art-shops','v2-art-shopkeepers','2 Bar shopkeepers'],
-  ['v1-art-doors','v2-art-office-hub','hammer/battery prep'],
-  ['v1-art-doorway','v2-art-doggydog','new mascot suite'],
-  ['v1-art-cams','v2-art-pool-cast','fixed-anchor pipeline'],
+  ['v1-art-doors','v2-art-office-hub','3D Office + door sockets'],
+  ['v1-art-doors','v2-art-tactile-props','hammer door plates'],
+  ['v1-art-doorway','v2-art-doggydog-cams','700×1000 doorway spec'],
+  ['v1-art-weapons','v2-art-doggydog-weapon','512px / 800×500 weapon'],
+  ['v1-art-cams','v2-art-pool-cast','pool template spec'],
   ['v1-art-doorway','v2-art-shattered','replaces shadow tint'],
-  ['v1-art-ui','v2-art-ui','modular UI overhaul'],
-  ['v1-art-weapons','v2-art-items','active loadout & props'],
-  ['v1-art-shops','v2-art-tylercoin','new meta currency'],
-  ['v1-art-vhs','v2-art-minigames','modular VHS pixel packs'],
-  ['v1-art-vessel','v2-art-boss','Awakening & Finale'],
-  ['v1-art-jumpscares','v2-art-jumpscares','multi-frame upgrade'],
-  ['v1-art-gazette','v2-art-gazette','new cases & 3D docs'],
-  ['v1-art-camfx','v2-art-easter','hallucinations & secrets'],
+  ['v1-art-ui','v2-art-ui-shell','9-slice & 3D prompts'],
+  ['v1-art-weapons','v2-art-items','hotbar icons + 3D props'],
+  ['v1-art-shops','v2-art-tylercoin','new gold coin currency'],
+  ['v1-art-shops','v2-art-meta-tree','Prize Counter UI'],
+  ['v1-art-vhs','v2-art-minigames','320×180 Point spec'],
+  ['v1-art-vessel','v2-art-boss-vessel','Awakening & phases'],
+  ['v1-art-jumpscares','v2-art-jumpscares','+48px bleed multi-frame'],
+  ['v1-art-gazette','v2-art-gazette','480×480 alpha mugshots'],
+  ['v1-art-camfx','v2-art-easter','hallucinations & clues'],
   ['v1-art-screens','v2-art-infinity','endless wave overlays'],
 
   // Intra-V2
-  ['v2-art-dream-distort','v2-art-bar-hub','unsettling run shifts'],
-  ['v2-art-new-map','v2-art-dream-distort','Lower Floor geometry'],
-  ['v2-art-new-map','v2-art-reality-env','Upper Floor geometry'],
+  ['v2-art-new-map-walls','v2-art-dream-distort','Lower Floor base'],
+  ['v2-art-new-map-walls','v2-art-new-map-cams','paired station feeds'],
+  ['v2-art-dream-distort','v2-art-bar-hub','shared run corruption'],
   ['v2-art-bar-hub','v2-art-shopkeepers','Bar counter & NPCs'],
-  ['v2-art-bar-hub','v2-art-boss','Vessel foreshadowing'],
-  ['v2-art-bar-hub','v2-art-easter','Bar anomalies'],
-  ['v2-art-boss','v2-art-reality-env','Awakening → Upper Floor'],
+  ['v2-art-bar-hub','v2-art-boss-vessel','Vessel foreshadow'],
+  ['v2-art-bar-hub','v2-art-easter','Bar mirror anomalies'],
+  ['v2-art-boss-vessel','v2-art-reality-env','Awakening → Upper Floor'],
   ['v2-art-reality-env','v2-art-office-hub','pre-night 3D Office'],
-  ['v2-art-office-hub','v2-art-items','placed defense props'],
-  ['v2-art-office-hub','v2-art-gazette','inspectable past docs'],
-  ['v2-art-doggydog','v2-art-pool-cast','pool registration'],
-  ['v2-art-doggydog','v2-art-minigames','Doggy Dog VHS'],
-  ['v2-art-doggydog','v2-art-jumpscares','Doggy Dog scare'],
+  ['v2-art-office-hub','v2-art-tactile-props','FBX upgrade sockets'],
+  ['v2-art-office-hub','v2-art-docs','Socket_LoreDoc_0..5'],
+  ['v2-art-tactile-props','v2-art-items','deployable tool meshes'],
+  ['v2-art-doggydog-cams','v2-art-doggydog-weapon','Doggy Dog kit'],
+  ['v2-art-doggydog-cams','v2-art-pool-cast','pool template'],
+  ['v2-art-doggydog-cams','v2-art-minigames','Doggy Dog VHS'],
+  ['v2-art-doggydog-cams','v2-art-jumpscares','Doggy Dog 8-frame JS'],
   ['v2-art-pool-cast','v2-art-shattered','3-form parity'],
-  ['v2-art-pool-cast','v2-art-minigames','per-mascot VHS'],
-  ['v2-art-ui','v2-art-items','item hotbar UI'],
-  ['v2-art-ui','v2-art-tylercoin','coin & prize UI'],
-  ['v2-art-ui','v2-art-infinity','Infinity heat HUD'],
-  ['v2-art-minigames','v2-art-gazette','2-page counter files'],
-  ['v2-art-boss','v2-art-jumpscares','boss kill frames'],
-  ['v2-art-gazette','v2-art-easter','hidden clues'],
-  ['v2-art-tylercoin','v2-art-infinity','milestone badges']
+  ['v2-art-ui-shell','v2-art-items','hotbar slot frame'],
+  ['v2-art-ui-shell','v2-art-tylercoin','coin counter widget'],
+  ['v2-art-tylercoin','v2-art-meta-tree','Prize Counter sink'],
+  ['v2-art-minigames','v2-art-gazette','tape → 2-page Gazette'],
+  ['v2-art-boss-vessel','v2-art-boss-hud','stagger bar & QTE'],
+  ['v2-art-boss-vessel','v2-art-jumpscares','10-frame Boss JS'],
+  ['v2-art-gazette','v2-art-docs','shared Grail canon'],
+  ['v2-art-docs','v2-art-easter','hidden clues'],
+  ['v2-art-tylercoin','v2-art-infinity','Wave milestone badges']
 ];
 
 const STORE_KEY = 'tylerland_v2_art_done';
@@ -684,7 +784,6 @@ let showSpecs = true;
 let isListView = false;
 let verFilter = 'all';
 
-// Render Zones, Divider & V2 Headers
 const zoneEls = {};
 ZONES.forEach(z => {
   const d = document.createElement('div');
@@ -698,8 +797,8 @@ ZONES.forEach(z => {
 
 const dividerEl = document.createElement('div');
 dividerEl.className = 'divider-strip';
-dividerEl.style.left = '30px'; dividerEl.style.top = '825px'; dividerEl.style.width = '1850px';
-dividerEl.innerHTML = `<div class="divider-line"></div><span>▲ V1 SHIPPED 2D ART BASELINE (16) &nbsp;│&nbsp; V2 PLANNED 2D &amp; 3D HUB ART PLAN (18) ▼</span><div class="divider-line"></div>`;
+dividerEl.style.left = '30px'; dividerEl.style.top = '870px'; dividerEl.style.width = '1960px';
+dividerEl.innerHTML = `<div class="divider-line"></div><span>▲ V1 SHIPPED 2D ART BASELINE (16) &nbsp;│&nbsp; V2 PRODUCTION ART DELIVERABLES — 2D &amp; 3D HUBS (24) ▼</span><div class="divider-line"></div>`;
 world.appendChild(dividerEl);
 
 const v2HeaderEls = [];
@@ -712,11 +811,11 @@ V2_COL_HEADERS.forEach(ch => {
   v2HeaderEls.push(h);
 });
 
-// Create Nodes
 const nodeEls = {};
 nodes.forEach(n => {
   const isV1 = n.ver === 'v1';
   const isDone = isV1 ? true : doneSet.has(n.id);
+  const connCount = connections.filter(([f, t]) => f === n.id || t === n.id).length;
   const el = document.createElement('div');
   el.className = `node cat-${n.cat}` + (!isV1 && isDone ? ' done' : '');
   el.id = `node-${n.id}`;
@@ -733,10 +832,12 @@ nodes.forEach(n => {
     <div class="node-title">${n.title.replace(/\n/g, '<br>')}</div>
     <div class="node-desc">${n.desc}</div>
     <div class="node-specs">${n.specs.replace(/\n/g, '<br>')}</div>
-    <div class="node-tier">${n.tier}</div>
+    <div class="node-footer">
+      <span class="node-tier">${n.tier}</span>
+      <span class="node-conn-count">⇄ ${connCount} links</span>
+    </div>
   `;
-  el.style.left = n.x + 'px';
-  el.style.top  = n.y + 'px';
+  el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
   world.appendChild(el);
   nodeEls[n.id] = el;
 
@@ -858,6 +959,7 @@ function updateInspector(id) {
   document.getElementById('insTitle').textContent = n.title.replace(/\n/g, ' ');
   document.getElementById('insDesc').textContent = n.desc;
   document.getElementById('insSpecs').textContent = n.specs;
+  document.getElementById('insFiles').textContent = n.files;
   document.getElementById('insRules').textContent = n.rules;
 
   const peersEl = document.getElementById('insPeers');
@@ -887,7 +989,7 @@ function updateInspector(id) {
     btn.style.display = 'block';
     const isD = doneSet.has(id);
     btn.classList.toggle('is-done', isD);
-    btn.textContent = isD ? '↺ Mark V2 Art Incomplete' : '✓ Mark V2 Art Completed';
+    btn.textContent = isD ? '↺ Mark V2 Art Incomplete' : '✓ Mark V2 Art Deliverable Completed';
   }
 }
 
@@ -897,8 +999,8 @@ function focusNode(id) {
   if (verFilter !== 'all' && n.ver !== verFilter) setVersionFilter('all');
   selectNode(id);
   const vw = window.innerWidth, vh = window.innerHeight;
-  panX = vw / 2 - (n.x + 128) * scale;
-  panY = vh / 2 - (n.y + 85) * scale;
+  panX = vw / 2 - (n.x + 136) * scale;
+  panY = vh / 2 - (n.y + 95) * scale;
   applyTransform(); drawConnections();
 }
 
@@ -917,7 +1019,6 @@ function clearSelection() {
   drawConnections(); drawMinimap();
 }
 
-// Pan & Zoom
 canvasEl.addEventListener('mousedown', e => {
   if (e.target === canvasEl || e.target === world || e.target === svg) {
     isPanning = true; panStartX = e.clientX - panX; panStartY = e.clientY - panY;
@@ -933,7 +1034,7 @@ document.addEventListener('mouseup', () => { isPanning = false; canvasEl.classLi
 canvasEl.addEventListener('wheel', e => {
   e.preventDefault();
   const factor = e.deltaY > 0 ? 0.92 : 1.08;
-  const newScale = Math.max(0.16, Math.min(2.4, scale * factor));
+  const newScale = Math.max(0.14, Math.min(2.4, scale * factor));
   panX = e.clientX - (e.clientX - panX) * (newScale / scale);
   panY = e.clientY - (e.clientY - panY) * (newScale / scale);
   scale = newScale; applyTransform();
@@ -959,7 +1060,7 @@ canvasEl.addEventListener('touchmove', e => {
     const t1 = e.touches[0], t2 = e.touches[1];
     const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
     const midX = (t1.clientX + t2.clientX) / 2, midY = (t1.clientY + t2.clientY) / 2;
-    const newScale = Math.max(0.16, Math.min(2.4, initialPinchScale * (dist / initialPinchDist)));
+    const newScale = Math.max(0.14, Math.min(2.4, initialPinchScale * (dist / initialPinchDist)));
     panX = midX - (midX - panX) * (newScale / scale);
     panY = midY - (midY - panY) * (newScale / scale);
     scale = newScale; applyTransform();
@@ -980,7 +1081,6 @@ function applyTransform() {
   drawMinimap();
 }
 
-// Bezier Connections
 function drawConnections() {
   if (!showConns) { svg.innerHTML = ''; return; }
   let html = '<defs>';
@@ -996,11 +1096,11 @@ function drawConnections() {
 
     const isCross = nf.ver !== nt.ver;
     const hl = selectedNode && (from === selectedNode || to === selectedNode);
-    let opacity = selectedNode ? (hl ? 0.96 : 0.05) : (isCross ? 0.42 : 0.24);
+    let opacity = selectedNode ? (hl ? 0.96 : 0.05) : (isCross ? 0.4 : 0.22);
     if (verFilter !== 'all' && (nf.ver !== verFilter || nt.ver !== verFilter)) opacity = hl ? 0.5 : 0.08;
 
     const stroke = isCross ? '#f59e0b' : (hl ? '#fb7185' : '#94a3b8');
-    const sw     = hl ? 2.6 : (isCross ? 1.7 : 1.2);
+    const sw     = hl ? 2.6 : (isCross ? 1.65 : 1.15);
     const dash   = isCross ? ' stroke-dasharray="7 5"' : '';
     const marker = isCross ? 'url(#arr-gold)' : (hl ? 'url(#arr-hl)' : 'url(#arr)');
 
@@ -1044,7 +1144,6 @@ function drawConnections() {
   svg.innerHTML = html;
 }
 
-// Minimap
 const mmCanvas = document.getElementById('minimapCanvas');
 const mctx = mmCanvas.getContext('2d');
 function drawMinimap() {
@@ -1054,21 +1153,21 @@ function drawMinimap() {
   mctx.scale(dpr, dpr);
   mctx.clearRect(0, 0, 210, 136);
 
-  const minX = 0, minY = 0, maxX = 1910, maxY = 1800;
+  const minX = 0, minY = 0, maxX = 2020, maxY = 2170;
   const sw = maxX - minX, sh = maxY - minY;
   const ms = Math.min(200 / sw, 126 / sh);
   const ox = 5 + (200 - sw * ms) / 2, oy = 5 + (126 - sh * ms) / 2;
 
   mctx.strokeStyle = 'rgba(245,158,11,0.7)'; mctx.lineWidth = 1;
   mctx.beginPath();
-  mctx.moveTo(ox, oy + (841 - minY) * ms);
-  mctx.lineTo(ox + sw * ms, oy + (841 - minY) * ms);
+  mctx.moveTo(ox, oy + (886 - minY) * ms);
+  mctx.lineTo(ox + sw * ms, oy + (886 - minY) * ms);
   mctx.stroke();
 
   nodes.forEach(n => {
     mctx.fillStyle = n.ver === 'v1' ? '#64748b' : (doneSet.has(n.id) ? '#10b981' : '#f43f5e');
     mctx.globalAlpha = n.id === selectedNode ? 1 : (verFilter !== 'all' && n.ver !== verFilter ? 0.15 : 0.78);
-    mctx.fillRect(ox + (n.x - minX) * ms, oy + (n.y - minY) * ms, Math.max(7, 250 * ms), Math.max(4, 165 * ms));
+    mctx.fillRect(ox + (n.x - minX) * ms, oy + (n.y - minY) * ms, Math.max(7, 265 * ms), Math.max(4, 195 * ms));
   });
   mctx.globalAlpha = 1;
   mctx.strokeStyle = 'rgba(244,63,94,0.9)'; mctx.lineWidth = 1.5;
@@ -1084,8 +1183,8 @@ function fitVisible() {
   list.forEach(n => {
     const el = nodeEls[n.id];
     minX = Math.min(minX, n.x); minY = Math.min(minY, n.y - 70);
-    maxX = Math.max(maxX, n.x + (el.offsetWidth || 256));
-    maxY = Math.max(maxY, n.y + (el.offsetHeight || 175));
+    maxX = Math.max(maxX, n.x + (el.offsetWidth || 272));
+    maxY = Math.max(maxY, n.y + (el.offsetHeight || 200));
   });
   const pad = window.innerWidth <= 768 ? 35 : 65;
   const w = maxX - minX + pad * 2, h = maxY - minY + pad * 2;
@@ -1120,12 +1219,13 @@ function renderListView() {
   const q = (document.getElementById('artSearch').value || '').toLowerCase();
   const matches = n =>
     n.title.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q) ||
-    n.specs.toLowerCase().includes(q) || n.rules.toLowerCase().includes(q) || n.ver.includes(q);
+    n.specs.toLowerCase().includes(q) || n.files.toLowerCase().includes(q) ||
+    n.rules.toLowerCase().includes(q) || n.ver.includes(q);
 
   const c = document.getElementById('lvContainer');
   c.innerHTML = '';
   const groups = [
-    { cls: 'lv-ver-v2', title: 'V2 · Planned 2D & 3D HUB Art Packs', items: nodes.filter(n => n.ver === 'v2' && matches(n)) },
+    { cls: 'lv-ver-v2', title: 'V2 · Production Art Deliverables (2D & 3D HUBs)', items: nodes.filter(n => n.ver === 'v2' && matches(n)) },
     { cls: 'lv-ver-v1', title: 'V1 · Shipped 2D Art Baseline', items: nodes.filter(n => n.ver === 'v1' && matches(n)) }
   ];
   groups.forEach(g => {
@@ -1145,6 +1245,7 @@ function renderListView() {
         <h4>${isV2 ? (isD ? '☑ ' : '☐ ') : '✓ '}${n.title.replace(/\n/g, ' ')}${n.is3d ? ' [3D]' : ''}${n.tbd ? ' [TBD]' : ''}</h4>
         <p>${n.desc}</p>
         <div class="specs">${n.specs}</div>
+        <div class="files">${n.files}</div>
       `;
       card.onclick = () => {
         if (isV2) {
