@@ -1,17 +1,21 @@
-# TYLERLAND: ANIMAL KINGDOM — v2.0 Expansion Roadmap
+# TYLERLAND: ANIMAL KINGDOM — V1 → V2 Roguelite Revamp & Concept Draft V2 Roadmap
 
-**Scope:** Next major milestone covering all 19 planned systems, content expansions, audio upgrades, lore realignment, and endless replayability.  
-**Rule:** Code, architecture, and systems planning only — **no additional art generated** (art/audio assets will be plugged into data-driven slots as your team produces them).
+**Scope:** Unifies the **Concept Draft V2** vision (Elliot Mercer protagonist, Dream & Reality layers, Explorable 3D HUBs) with all **19 planned V2 expansion features** (**24 total V2 tasks**), clearly divided from the **16 shipped V1 baseline systems**.  
+**Rule:** Code, architecture, and systems planning only — **no additional art generated**.
 
 ---
 
-## High-Level Dependency Flow
+## V1 → V2 Evolution Flow
 
 ```mermaid
-flowchart LR
-    P1["Phase 1: Foundation<br/>New Map + UI Overhaul"] --> P2["Phase 2: Roster & AI<br/>Animatronic Pool + Doggy Dog + Balance"]
+flowchart TD
+    V1["V1 · Shipped Unity 6 Baseline<br/>16 Core Systems (Underground Office, 4 Mascots, 4 Weapons, Mara/Soul Shops, 4 VHS, Vessel)"]
+    V1 -.->|"Elliot Protagonist & Dual Layers"| C2["Concept Draft V2<br/>Elliot Mercer · Dream Phase (Lower Floor) · Dream HUB (3D Bar) · Reality Phase (Upper Floor TBD) · Reality HUB (3D Office)"]
+    V1 -.->|"Data-Driven Refactor"| P1["Phase 1: Foundation<br/>New Map (Lower & Upper Floors) + UI Overhaul"]
+    C2 --> P1
+    P1 --> P2["Phase 2: Roster & AI<br/>Animatronic Pool + Doggy Dog + Balance"]
     P2 --> P3["Phase 3: Roguelike Core<br/>Roguelike Mechanics + Items + Tyler Coin + Meta-Upgrades"]
-    P2 --> P4["Phase 4: Content & Climax<br/>New Minigames + THE BOSS"]
+    P2 --> P4["Phase 4: Content & Climax<br/>New Minigames + THE BOSS (Vessel Awakening + Finale)"]
     P3 --> P5["Phase 5: Endgame & Feel<br/>Infinity Mode + Jumpscares + Audio/SFX + Soundtrack + Voices"]
     P4 --> P5
     P4 --> P6["Phase 6: Narrative & Secrets<br/>Lore Adjustment + Lore Drops + Easter Eggs + Final Balance"]
@@ -20,173 +24,97 @@ flowchart LR
 
 ---
 
+## Concept Draft V2 — Dual-Layer Architecture & Explorable 3D HUBs
+
+### 0.1 General Concept — Elliot Mercer Protagonist
+- **Narrative Core:** Reframes **Elliot Mercer** (co-founder of Grail Robotics) as the potential protagonist. His guilt following **Percy Summers' death**, attachment to the past, and obsession with preserving his friend's legacy form the emotional foundation across two interconnected layers:
+  - **Dream Phase — Lower Floor** (Chapter 1)
+  - **Reality Phase — Upper Floor** (Chapter 2)
+
+### 0.2 Dream Phase — Lower Floor
+- Takes place inside Elliot's dreams in an underground security office, expanding V1 gameplay with deeper roguelite mechanics:
+  - Camera & flashlight systems, door durability & mask mechanics, 4 defensive stations, animatronic-specific weapons, Normal / Shattered / Nightmare forms, night progression, and roguelite death/restart cycles.
+  - **Environmental Distortion:** Player decisions and damage inflicted on animatronics gradually distort the office environment to reflect Elliot's fears and memories.
+  - **Awakening Climax:** Transforming all four animatronics into their Nightmare forms within a single run unlocks **The Vessel** encounter, triggering Elliot's awakening and transition into the **Reality Phase**.
+
+### 0.3 Reality Phase — Upper Floor *(Gameplay Mechanics — TBD)*
+- After awakening, Elliot returns to the real Tylerland, starting Chapter 2 and uncovering the link between his nightmares and actual events.
+- Retains the **camera system** while considering additional animatronic variants and an expanded character roster.
+- **TBD:** Core gameplay loop, defensive systems, animatronic behaviors, and progression mechanics are still to be determined.
+
+### 0.4 Explorable 3D HUB System (Between Nights)
+Two compact, freely explorable 3D environments support preparation, upgrades, environmental storytelling, and character interactions:
+
+1. **Dream HUB — The Bar (3D Explorable):**
+   - Surreal bar environment between Dream nights with **free 3D movement**, **two distinct shopkeepers**, interactive objects & shops, hidden narrative elements, progressive unsettling changes across runs, psychological horror elements, and **subtle foreshadowing of The Vessel**.
+2. **Reality HUB — Security Office (3D Explorable):**
+   - Free 3D exploration of the security office before each Reality shift to physically apply upgrades:
+     - Reinforcing doors with a hammer
+     - Installing additional batteries
+     - Repairing damaged equipment
+     - Placing defensive tools
+     - Examining documents and objects connected to the past
+
+---
+
 ## Phase 1 — Core Foundation (New Map & UI Overhaul)
-*Build the flexible spatial and visual shell first so every new animatronic, item, currency, and mode plugs in without rewrites.*
+- **1.1 A New Map (Lower & Upper Floors):** Data-driven `MapDefinition` ScriptableObject supporting both Lower Floor (Dream) and Upper Floor (Reality) rooms, corridors, cameras, and doorway mounts beyond hardcoded `0..3` indices.
+- **1.2 Change the UI:** Modular UI overhaul across HUD, Main Menu, Rear Panels, 3D HUB interaction prompts, Shops, Paycheck, Codex, Active Items, Tyler Coin, Meta-Upgrades, and Infinity Mode.
 
-### 1.1 New Map Architecture
-- **Goal:** Replace hardcoded 4-direction (`0..3`) station assumptions with a data-driven `MapDefinition` ScriptableObject supporting new rooms, corridors, camera nodes, and doorway mounts.
-- **Unity Integration:**
-  - Refactor `OfficeArtManager`, `PlayerViewController`, `DoorSystemManager`, and `CameraMonitorSystem` to read station count, camera feeds, and adjacency from `MapDefinition`.
-  - Support dynamic camera routing, dark-room depth anchors, and station-specific environmental hooks (for Doggy Dog, Boss phases, and Easter Eggs).
-- **Done When:** A new map layout loads cleanly in `SampleScene` and supports arbitrary station/camera bindings with zero hardcoded `doorIndex < 4` crashes.
-
-### 1.2 UI Overhaul
-- **Goal:** Redesign HUD, Main Menu, Status/Camera rear panels, Shop interfaces, Paycheck summary, and Pause/Codex screens into a cohesive, scalable UI system ready for Items, Tyler Coin, Meta-Upgrades, and Infinity Mode.
-- **Unity Integration:**
-  - Modularize `OfficeHUD`, `MainMenuController`, and `BetweenNightsUI` into clean prefab/theme-driven widgets.
-  - Add dedicated HUD slots for **Active Items**, **Tyler Coin**, **Infinity Mode threat meter / wave counter**, and clean non-intrusive status indicators.
-  - Ensure all screens lock inputs cleanly during transitions and scale cleanly across 16:9 / ultrawide resolutions.
-- **Done When:** All core screens use the new UI shell with clean currency, item, and mode visibility.
-
----
-
-## Phase 2 — Roster Architecture, Doggy Dog & Initial Balance
-*Decouple the cast from fixed slots so runs can draft varied threats and welcome Doggy Dog.*
-
-### 2.1 Pool of Animatronics
-- **Goal:** Introduce `AnimatronicPoolConfig` so each run (or night) drafts an active subset of mascots from a growing pool instead of always running the same fixed 4.
-- **Unity Integration:**
-  - Extend `AnimatronicManager` + `AnimatronicConfig` with pool tags (e.g., *Starter*, *Mid-Run*, *Late Threat*, *Special*), station-compatibility rules, and run-roster selection.
-  - Ensure `RunManager` (`tylerland_active_run.json`) persists the drafted roster and each mascot's `Normal / Shattered / Nightmare` form across Continue saves.
-  - Make `ShopCatalog` dynamically roll Mara's Shop & Soul Shop tabs based on the active/unlocked pool rather than 4 hardcoded IDs.
-- **Done When:** A run can swap any pooled animatronic into a map station, track its camera/door/form state, and surface its shop upgrades automatically.
-
-### 2.2 Implementation of Doggy Dog
-- **Goal:** Fully implement **Doggy Dog** as a first-class animatronic in the new pool with distinct identity, Normal & Nightmare behaviors, counter-weapon, voiceline bank, and lore tie-in.
-- **Unity Integration:**
-  - Create `DoggyDog.asset` (`AnimatronicConfig`), register a unique `BreachDefenseKind` (Normal + Nightmare rule) in `AttackResolver`, and add Doggy Dog's camera behavior in `AnimatronicUnit`.
-  - Wire Doggy Dog's counter-weapon into `SpecialWeaponSystem`, Mara's Shop / Soul Shop pool entries into `ShopCatalog`, and voice slots into `AnimatronicVoicelineBank`.
-  - Hook Doggy Dog into the **New Minigames** pipeline (Phase 4) and **Easter Eggs / Lore Drops** (Phase 6).
-- **Done When:** Doggy Dog can be drafted into a run, tracked on the new map, countered in Normal/Shattered/Nightmare forms, and damaged with its signature weapon.
-
-### 2.3 Animatronic Balance (Pass 1 — Core Roster & Pool Parity)
-- **Goal:** Eliminate passive/unfair edge cases across all existing and new pool animatronics.
-- **Unity Integration:**
-  - Standardize tick curves, retreat cooldowns, reaction windows, simultaneous-breach fairness caps (`AttackResolver`), and door-wear budgets per threat tier.
-  - Add a data-driven difficulty curve asset so balancing edits require zero C# recompiles.
-- **Done When:** Every animatronic in the pool applies fair, readable pressure on Nights 1–5 without dead nights or unavoidable double-kills.
-
----
+## Phase 2 — Roster Architecture, Doggy Dog & Balance
+- **2.1 Pool of Animatronics:** `AnimatronicPoolConfig` for run-time roster drafting across Dream & Reality floors, station/camera binding, Continue save persistence, and pool-aware shops.
+- **2.2 Implementation of Doggy Dog:** `DoggyDog.asset` + `DoggyDogController`, unique Normal & Nightmare counters, camera AI, signature weapon, shop entries, VHS tape, and voicelines.
+- **2.3 Balance of the Animatronics:** Data-driven difficulty curves, tick pacing, retreat cooldowns, simultaneous-breach caps, and door-wear parity across the full pool and Infinity Mode.
 
 ## Phase 3 — Roguelike Depth, Items, Tyler Coin & Meta-Upgrades
-*Transform the between-night layer into a deep, high-replayability roguelite loop.*
-
-### 3.1 General Roguelike Mechanics
-- **Goal:** Expand run-to-run variance beyond fixed night order and simple stat buffs.
-- **Systems:**
-  - **Run Modifiers / Night Events:** Random positive/negative shift mutators (e.g., *Power Fluctuation*, *Double Pay*, *Aggressive Patrol*, *Foggy Optics*) with clear risk–reward tradeoffs.
-  - **Shop Rerolls & Build Synergies:** Synergy tags (Door, Optics, Stealth, Aggression) that reward focused builds; optional reroll mechanic powered by Salary or Tyler Coin.
-  - **Drafting & Choice Variety:** Expand the 6:00 AM intermission with meaningful branching events alongside Mara's Shop and VHS/Soul Shop.
-
-### 3.2 Items System
-- **Goal:** Add tangible active/passive **Items** (consumables, gadgets, charms, and deployables) usable during shifts or held in an inventory bar.
-- **Unity Integration:**
-  - Create `ItemDefinition` ScriptableObject + `PlayerInventoryManager` integrated with `RunManager` (run-scoped vs. permanent unlock flag).
-  - Support hotkeys/UI triggers (e.g., battery cell, emergency jammer, decoy lure, quick-patch kit, sensor ping) cleanly alongside existing `Q`/`R` tools.
-- **Done When:** Players can acquire, inspect, carry, and trigger Items inside shifts with proper save/reset lifecycle.
-
-### 3.3 TYLER COIN Economy
-- **Goal:** Introduce **Tyler Coin** as a distinct signature currency with clear earning loops and exclusive sinks.
-- **Design Role:**
-  - Keep **Salary (`$`)** for standard run-scoped Mara's Shop survival gear and **Soul Coins (`✦`)** for cursed/damage-driven Soul Relics.
-  - Position **Tyler Coin** as a reward for high-skill play, clean nights, Infinity Mode milestones, Easter Eggs, and Doggy Dog / special challenges—spent on **Meta-Upgrades**, **Item unlocks**, **Pool unlocks**, shop rerolls, or special arcade/prize-counter perks.
-- **Unity Integration:** Add `tylerCoins` to `MetaProgressionManager` (`tylerland_meta.json`), add UI counters in the new UI shell, and emit `GameEvents.OnTylerCoinsChanged`.
-
-### 3.4 Meta-Upgrades
-- **Goal:** Build a structured permanent **Meta-Upgrade Tree / Prize Counter** between runs (beyond the 24 Soul Shop relics).
-- **Systems:**
-  - Tiered permanent upgrades purchased with **Tyler Coins** & **Soul Coins**: starting loadout perks, extra item slots, flashlight battery efficiency, reroll tokens, pool roster unlocks, and Infinity Mode head-starts.
-  - Clean `tylerland_meta.json` v2 migration preserving all existing player saves.
-
----
+- **3.1 General Rogue-like Mechanics:** Shift mutators, build synergies (Door / Optics / Stealth), shop rerolls, branching intermission events, and run-history tracking.
+- **3.2 Items System:** `ItemDefinition` + `PlayerInventoryManager` for active consumables and passive gadgets usable during shifts and physically placed in the Reality HUB.
+- **3.3 TYLER COIN:** Dedicated meta/skill currency separate from Salary (`$`) and Soul Coins, awarded for clean nights, Infinity milestones, challenges, and secrets.
+- **3.4 Meta-Upgrades:** Tiered permanent upgrade tree / prize counter persisted in `tylerland_meta.json` v2.
 
 ## Phase 4 — New Minigames & THE BOSS
-*Deliver memorable narrative sequences for every new mascot and a showstopping final confrontation.*
+- **4.1 New Minigames for New Animatronics:** Modular `MinigameDefinition` VHS tape registry for Doggy Dog and every new pool mascot (unskippable tape → 2-page Gazette → weapon unlock → Codex archive).
+- **4.2 THE BOSS (Vessel Awakening + Finale):** Multi-phase boss centerpiece where **The Vessel** bridges Dream Phase → Elliot's Awakening into Reality Phase, plus expanded final boss mechanics using New Map, Items, and Pool callbacks.
 
-### 4.1 New Minigames for the New Animatronics
-- **Goal:** Upgrade `RetroMinigamePlayer` into a modular, registry-driven VHS tape system so **Doggy Dog** and every newly added pool animatronic gets its own unskippable retro narrative minigame.
-- **Unity Integration:**
-  - Define `MinigameDefinition` assets linking each mascot → VHS scene/script → 2-page *Dallas County Gazette* newspaper clipping → permanent counter-weapon unlock.
-  - Ensure all new minigames archive cleanly into the Gothic Codex upon completion.
+## Phase 5 — Infinity Mode, Jumpscares & Full Audio/Voice Stack
+- **5.1 Infinity Mode (Rising Aggressiveness):** Endless shift loop where AI (>20), tick speed, multi-threat overlap, and pool rotations escalate indefinitely with wave drafts, boss waves, high scores, and Tyler Coin milestones.
+- **5.2 Jumpscares:** Multi-frame/procedural jumpscare pipeline covering the full pool, Doggy Dog, and THE BOSS (Normal & Nightmare kill variants).
+- **5.3 Sound Effects & Audio System:** Unified `AudioSystem` with `AudioMixer` buses, 3D spatial panning across New Map & 3D HUBs, tactile hammer/repair SFX, and priority ducking.
+- **5.4 Soundtrack:** Adaptive `MusicDirector` covering Dream vs. Reality chapters, surreal Bar HUB ambience, shift tension layers, VHS tapes, Infinity heat, and THE BOSS.
+- **5.5 Voices for Voicelines:** Recorded cast across Elliot, original 4, Doggy Dog, new pool mascots, 2 Bar shopkeepers, and THE BOSS with subtitle sync and priority queueing.
 
-### 4.2 THE BOSS
-- **Goal:** Design and implement the flagship **THE BOSS** encounter (building upon or elevating the Night 6 Vessel / Night 7 True Vessel climax into a cohesive multi-phase centerpiece on the new map).
-- **Systems:**
-  - Distinct multi-phase arena mechanics leveraging the **New Map**, **Items**, **Animatronic Pool** callbacks, and bespoke boss telegraphs/weakpoints.
-  - Dedicated boss health/stagger/phase HUD, unique attack & defensive QTEs, custom defeat sequence, and major Tyler Coin + True Ending Codex unlocks.
-
----
-
-## Phase 5 — Infinity Mode, Jumpscares & Full Audio/Voice Polish
-*Maximize endless replayability and elevate horror impact through presentation and sound.*
-
-### 5.1 Infinity Mode (Escalating Aggressiveness)
-- **Goal:** Add a dedicated **Infinity Mode** unlocked from the Main Menu / Extras where shifts loop endlessly and **aggressiveness climbs higher and higher** with every hour/night cleared.
-- **Systems:**
-  - Continuous escalation formula: AI levels scale beyond 20, tick intervals tighten, multi-animatronic overlap increases, pool rotations shuffle in new threats (including Doggy Dog & Nightmare variants), and periodic **Boss / Mini-Boss waves** appear.
-  - Between-wave roguelike draft (Items, temporary upgrades, emergency repairs) + high-score persistence (best night/hour, longest streak) + scaling **Tyler Coin** rewards.
-
-### 5.2 Jumpscares System Upgrade
-- **Goal:** Overhaul `JumpscareManager` to support richer, distinct jumpscares for the entire animatronic pool, Doggy Dog, and THE BOSS.
-- **Systems:**
-  - Support multi-frame sprite animation sequences, custom camera-shake/zoom curves, Normal vs. Nightmare kill variations, and cleanly timed pre-jumpscare voice stings without breaking UI cleanup or run reset.
-
-### 5.3 Sound Effects & Audio System Overhaul
-- **Goal:** Upgrade procedural/one-shot playback into a structured `AudioSystem` with Unity `AudioMixer` buses (`Master`, `SFX`, `Music`, `Voice`, `Ambience`).
-- **Systems:**
-  - Station-aware 3D/stereo panning (Left/Center/Right/Rear + new map rooms) so players can locate threats purely by sound.
-  - Priority ducking (voicelines & warnings gently duck ambient drones), footsteps/metal scrapes, door/flashlight/item/Tyler Coin SFX banks.
-
-### 5.4 Soundtrack
-- **Goal:** Implement a multi-track **Soundtrack** controller (`MusicDirector`) covering Main Menu, Shift Ambience (with subtle tension layering as hour or Infinity aggressiveness rises), Mara's Shop, Soul Shop, VHS Minigames, **THE BOSS**, and Victory/Credits.
-
-### 5.5 Voices for Voicelines
-- **Goal:** Integrate recorded voice acting across the entire cast (Elliot Mercer, Tyler, Orville, Sandy, Erle, **Doggy Dog**, new pool animatronics, Mara, and **THE BOSS**).
-- **Unity Integration:**
-  - Expand `AnimatronicVoicelineBank` with subtitle timing metadata, priority queueing (preventing two characters from talking over each other), and per-character voice filter presets.
+## Phase 6 — Lore Adjustment, Lore Drops & Easter Eggs
+- **6.1 Lore Adjustment:** Full canon reconciliation uniting Elliot Mercer as protagonist, Percy Summers, Dream & Reality layers, Doggy Dog, the animatronic pool, Tyler Coins, and THE BOSS.
+- **6.2 Lore Drops:** New 2-page *Dallas County Gazette* articles, Reality Office interactive documents, Bar HUB memories, and expanded Gothic Codex tabs.
+- **6.3 Easter Eggs:** Rare camera/poster hallucinations, Bar HUB psychological shifts, Reality Office secrets, Tyler Coin secrets, and hidden Doggy Dog moments.
 
 ---
 
-## Phase 6 — Lore Adjustment, Lore Drops, Easter Eggs & Final Balance
-*Tie every new character, currency, and secret into a unified narrative and tune the finished game.*
+## Master Tracking Checklist (24 V2 Tasks)
 
-### 6.1 Lore Adjustment
-- **Goal:** Reconcile all new additions—**New Map**, **Animatronic Pool**, **Doggy Dog**, **Tyler Coin**, **Items**, and **THE BOSS**—with existing Grail Robotics / Percival Summers / Elliot Mercer canon so phone calls, newspapers, and endings remain 100% consistent.
-
-### 6.2 Lore Drops
-- **Goal:** Add structured **Lore Drops** across runs: new 2-page *Dallas County Gazette* articles for Doggy Dog & new mascots, hidden maintenance logs, rare radio/phone intercepts, and expanded **Gothic Codex** categories (Mascots, Incidents, Grail Files, Bosses, Relics).
-
-### 6.3 Easter Eggs
-- **Goal:** Seed memorable, discoverable **Easter Eggs** across the game:
-  - Rare camera/poster hallucinations and low-probability corridor appearances.
-  - Secret desk/Mara Tip Jar/Tyler Coin interactions and Main Menu diorama secrets.
-  - Hidden audio cues, rare Doggy Dog moments, and secret Codex entries.
-
-### 6.4 Final Animatronic & Economy Balance Pass
-- **Goal:** Full end-to-end tuning across Nights 1–7, **THE BOSS**, **Infinity Mode** escalation curves, **Tyler Coin** earn/spend rates, **Item** synergies, and **Meta-Upgrade** caps before release.
-
----
-
-## Master Tracking Checklist (19 / 19 Requested Features)
-
-| # | Requested Feature | Phase | Primary Unity Systems |
+| # | Version / Phase | Feature | Primary Unity Systems |
 |---|---|---|---|
-| 1 | Change the UI | Phase 1 | `OfficeHUD`, `MainMenuController`, `BetweenNightsUI` |
-| 2 | A new map | Phase 1 | `MapDefinition`, `OfficeArtManager`, `PlayerViewController`, `CameraMonitorSystem` |
-| 3 | Pool of animatronics | Phase 2 | `AnimatronicPoolConfig`, `AnimatronicManager`, `RunManager` |
-| 4 | Implementation of Doggy Dog | Phase 2 | `DoggyDog.asset`, `AnimatronicUnit`, `AttackResolver`, `SpecialWeaponSystem` |
-| 5 | Balance of the animatronics | Phase 2 & 6 | `AnimatronicConfig`, `NightConfig`, `AttackResolver` |
-| 6 | General Rogue-like mechanics | Phase 3 | `RunModifierSystem`, `RunManager`, `BetweenNightsUI` |
-| 7 | Items | Phase 3 | `ItemDefinition`, `PlayerInventoryManager`, `OfficeHUD` |
-| 8 | TYLER COIN | Phase 3 | `MetaProgressionManager`, `EconomyConfig`, `GameEvents` |
-| 9 | Meta-upgrades | Phase 3 | `MetaUpgradeCatalog`, `MetaProgressionManager`, `tylerland_meta.json` |
-| 10 | New minigames for new animatronics | Phase 4 | `RetroMinigamePlayer`, `MinigameDefinition`, `BetweenNightsUI` |
-| 11 | THE BOSS | Phase 4 | `BossController`, `QteSystem`, `MapDefinition` |
-| 12 | Infinity Mode (rising aggressiveness) | Phase 5 | `InfinityModeController`, `NightClock`, `AnimatronicManager` |
-| 13 | Jumpscares | Phase 5 | `JumpscareManager`, `AnimatronicConfig` |
-| 14 | Sound effects & audio system | Phase 5 | `AudioSystem`, `ProceduralAudioFactory`, `AudioMixer` |
-| 15 | Soundtrack | Phase 5 | `MusicDirector`, `MenuMusicManager` |
-| 16 | Voices for voicelines | Phase 5 | `AnimatronicVoicelineBank`, `AnimatronicVoicelinePlayer`, `PhoneSystem` |
-| 17 | Lore adjustment | Phase 6 | Phone transcripts, Newspapers, GDD canon alignment |
-| 18 | Lore Drops | Phase 6 | `CodexCatalog`, `BetweenNightsUI` (2-page Gazette & Gothic Codex) |
-| 19 | Easter Eggs | Phase 6 | `EasterEggDirector`, `CameraMonitorSystem`, `MainMenuOfficeDiorama` |
+| 1 | Concept Draft V2 | Elliot Mercer Protagonist (Dual-Layer) | Dual-Layer Arc, Canon Transcripts & Newspapers |
+| 2 | Concept Draft V2 | Dream Phase — Lower Floor | `DreamPhaseDistortionController`, `OfficeArtManager`, `RunManager` |
+| 3 | Concept Draft V2 | Dream HUB — The Bar (3D Explorable) | `DreamHubBarController`, `FirstPersonHubMover`, `BarShopkeeperNPC` |
+| 4 | Concept Draft V2 | Reality Phase — Upper Floor *(TBD)* | `RealityPhaseDirector`, `UpperFloorMap` *(TBD)* |
+| 5 | Concept Draft V2 | Reality HUB — Security Office (3D) | `RealityHubOfficeController`, `InteractiveUpgradeProp` |
+| 6 | Phase 1 | A New Map (Lower & Upper Floors) | `MapDefinition`, `OfficeArtManager`, `PlayerViewController`, `CameraMonitorSystem` |
+| 7 | Phase 1 | Change the UI | `OfficeHUD`, `MainMenuController`, `BetweenNightsUI`, `HubInteractionHUD` |
+| 8 | Phase 2 | Pool of Animatronics | `AnimatronicPoolConfig`, `AnimatronicManager`, `RunManager` |
+| 9 | Phase 2 | Implementation of Doggy Dog | `DoggyDog.asset`, `DoggyDogController`, `AttackResolver`, `SpecialWeaponSystem` |
+| 10 | Phase 2 & 6 | Balance of the Animatronics | `AnimatronicConfig`, `NightConfig`, `AttackResolver`, `DifficultyCurveAsset` |
+| 11 | Phase 3 | General Rogue-like Mechanics | `RunModifierSystem`, `RunManager`, `BetweenNightsUI` |
+| 12 | Phase 3 | Items System | `ItemDefinition`, `PlayerInventoryManager`, `InteractiveUpgradeProp` |
+| 13 | Phase 3 | TYLER COIN | `TylerCoinEconomy`, `MetaProgressionManager`, `GameEvents` |
+| 14 | Phase 3 | Meta-Upgrades | `MetaUpgradeCatalog`, `MetaProgressionManager`, `tylerland_meta.json` |
+| 15 | Phase 4 | New Minigames (New Animatronics) | `RetroMinigamePlayer`, `MinigameDefinition`, `BetweenNightsUI` |
+| 16 | Phase 4 | THE BOSS (Vessel Awakening + Finale) | `BossController`, `QteSystem`, `MapDefinition`, `RealityPhaseDirector` |
+| 17 | Phase 5 | Infinity Mode (Rising Aggressiveness) | `InfinityModeController`, `NightClock`, `AnimatronicManager` |
+| 18 | Phase 5 | Jumpscares | `JumpscareManager`, `AnimatronicConfig` |
+| 19 | Phase 5 | Sound Effects & Audio System | `AudioSystem`, `AudioMixer`, `ProceduralAudioFactory` |
+| 20 | Phase 5 | Soundtrack | `MusicDirector`, `MenuMusicManager` |
+| 21 | Phase 5 | Voices for Voicelines | `AnimatronicVoicelineBank`, `AnimatronicVoicelinePlayer`, `PhoneSystem` |
+| 22 | Phase 6 | Lore Adjustment | Phone Transcripts, Newspapers, GDD Canon |
+| 23 | Phase 6 | Lore Drops | `CodexCatalog`, `RealityHubOfficeController`, `DreamHubBarController` |
+| 24 | Phase 6 | Easter Eggs | `EasterEggDirector`, `DreamHubBarController`, `CameraMonitorSystem` |

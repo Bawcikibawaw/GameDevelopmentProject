@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tylerland: Animal Kingdom — v2.0 Expansion Roadmap</title>
+  <title>Tylerland: Animal Kingdom — V1 / V2 Roguelite Revamp Checklist</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -16,27 +19,27 @@
 
     header {
       position: sticky; top: 0; z-index: 50;
-      background: rgba(11, 14, 22, 0.94);
+      background: rgba(11, 14, 22, 0.95);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid rgba(255,255,255,0.09);
-      padding: 16px 28px;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: 0.02em; color: #f7f2e8; }
-    .brand p { font-size: 12px; color: #9ca3af; margin-top: 2px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .brand h1 { font-size: 17px; font-weight: 800; letter-spacing: 0.02em; color: #f7f2e8; }
+    .brand p { font-size: 11.5px; color: #9ca3af; margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .pill-btn {
       background: #161b28; color: #d1d5db;
       border: 1px solid rgba(255,255,255,0.12);
-      padding: 6px 12px; border-radius: 999px;
-      font-size: 12px; font-weight: 600; cursor: pointer;
-      transition: all 0.15s ease;
+      padding: 5px 11px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
     }
     .pill-btn:hover { border-color: #e2a447; color: #fff; }
     .pill-btn.active { background: #9b2d22; border-color: #e2a447; color: #fff; }
 
     .progress-wrap {
-      max-width: 1280px; margin: 22px auto 0; padding: 0 24px;
+      max-width: 1280px; margin: 20px auto 0; padding: 0 24px;
       display: flex; align-items: center; gap: 14px;
     }
     .progress-bar {
@@ -49,57 +52,88 @@
       background: linear-gradient(90deg, #9b2d22, #e2a447);
       transition: width 0.25s ease;
     }
-    .progress-label { font-size: 12.5px; font-weight: 700; color: #e2a447; min-width: 120px; text-align: right; }
+    .progress-label { font-size: 12.5px; font-weight: 700; color: #e2a447; min-width: 135px; text-align: right; }
 
-    main { max-width: 1280px; margin: 20px auto 60px; padding: 0 24px; display: flex; flex-direction: column; gap: 26px; }
+    main { max-width: 1280px; margin: 18px auto 60px; padding: 0 24px; display: flex; flex-direction: column; gap: 22px; }
+
+    .ver-divider {
+      display: flex; align-items: center; gap: 14px; margin: 6px 0;
+    }
+    .ver-divider .line {
+      flex: 1; height: 2px;
+      background: repeating-linear-gradient(90deg, rgba(245,158,11,0.55) 0 10px, transparent 10px 18px);
+    }
+    .ver-divider span {
+      font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+      color: #fcd34d; background: #1e150c; border: 1px solid rgba(245,158,11,0.45);
+      padding: 4px 14px; border-radius: 999px;
+    }
 
     .phase {
       background: #111622;
       border: 1px solid rgba(255,255,255,0.08);
       border-radius: 14px;
-      padding: 20px 22px;
+      padding: 18px 20px;
+    }
+    .phase.v1-sec {
+      background: #0f1420;
+      border-color: rgba(148,163,184,0.22);
     }
     .phase.hidden { display: none; }
     .phase-head {
       display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
-      gap: 10px; margin-bottom: 16px; padding-bottom: 10px;
+      gap: 10px; margin-bottom: 14px; padding-bottom: 10px;
       border-bottom: 1px solid rgba(255,255,255,0.08);
     }
     .phase-tag {
-      font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
       padding: 3px 9px; border-radius: 999px; margin-right: 10px;
     }
+    .p0 .phase-tag { background: rgba(219,39,119,0.22); color: #fbcfe8; border: 1px solid rgba(219,39,119,0.45); }
     .p1 .phase-tag { background: rgba(59,130,246,0.18); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
     .p2 .phase-tag { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid rgba(244,63,94,0.35); }
     .p3 .phase-tag { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
     .p4 .phase-tag { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
     .p5 .phase-tag { background: rgba(168,85,247,0.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.35); }
     .p6 .phase-tag { background: rgba(226,164,71,0.18); color: #f4c97a; border: 1px solid rgba(226,164,71,0.35); }
+    .v1 .phase-tag { background: rgba(148,163,184,0.18); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.35); }
 
-    .phase-title { font-size: 17px; font-weight: 700; color: #f7f2e8; }
-    .phase-goal { font-size: 12.5px; color: #9ca3af; }
+    .phase-title { font-size: 16.5px; font-weight: 700; color: #f7f2e8; }
+    .phase-goal { font-size: 12px; color: #9ca3af; }
 
     .cards {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 14px;
+      gap: 13px;
     }
     .card {
       background: #171d2c;
       border: 1px solid rgba(255,255,255,0.09);
       border-left: 3px solid #e2a447;
       border-radius: 10px;
-      padding: 14px 16px;
-      display: flex; flex-direction: column; gap: 8px;
+      padding: 13px 15px;
+      display: flex; flex-direction: column; gap: 7px;
       cursor: pointer;
       transition: transform 0.12s ease, border-color 0.15s ease, opacity 0.15s ease;
     }
     .card:hover { transform: translateY(-1px); border-color: rgba(226,164,71,0.55); }
     .card.done { opacity: 0.62; border-left-color: #10b981; }
     .card.done .card-title { text-decoration: line-through; color: #9ca3af; }
+    .card.v1-card { border-left-color: #64748b; cursor: default; opacity: 0.9; }
+    .card.v1-card:hover { transform: none; border-color: rgba(148,163,184,0.35); }
 
     .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-    .card-title { font-size: 14.5px; font-weight: 700; color: #f7f2e8; }
+    .card-title { font-size: 14px; font-weight: 700; color: #f7f2e8; }
+    .tbd-pill {
+      display: inline-block; font-size: 9px; font-weight: 800; letter-spacing: 0.08em;
+      background: rgba(244,63,94,0.22); color: #fda4af; border: 1px solid rgba(244,63,94,0.45);
+      padding: 1px 6px; border-radius: 4px; margin-left: 6px; vertical-align: middle;
+    }
+    .v1-pill {
+      font-size: 10px; font-weight: 800; color: #86efac;
+      background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.35);
+      padding: 1px 7px; border-radius: 5px; white-space: nowrap;
+    }
     .chk {
       width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0;
       border: 1.5px solid rgba(255,255,255,0.3);
@@ -107,100 +141,134 @@
       font-size: 12px; color: #064e3b; background: transparent;
     }
     .card.done .chk { background: #10b981; border-color: #10b981; color: #fff; }
-    .card-desc { font-size: 12.5px; color: #cbd5e1; }
+    .card-desc { font-size: 12px; color: #cbd5e1; }
     .card-hooks {
       font-family: 'Cascadia Code', Consolas, monospace;
-      font-size: 11px; color: #f4c97a;
+      font-size: 10.5px; color: #f4c97a;
       background: rgba(226,164,71,0.08);
       border: 1px solid rgba(226,164,71,0.18);
       padding: 5px 8px; border-radius: 6px;
     }
+    .card.v1-card .card-hooks { color: #cbd5e1; background: rgba(148,163,184,0.08); border-color: rgba(148,163,184,0.2); }
     .deps { font-size: 11px; color: #94a3b8; }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <h1>TYLERLAND: ANIMAL KINGDOM — v2.0 Expansion Roadmap</h1>
-      <p>19 Planned Systems &amp; Features • 6 Dependency Phases • Click any card to toggle progress (saved locally)</p>
+      <h1>TYLERLAND: ANIMAL KINGDOM — V1 / V2 Roguelite Revamp Checklist</h1>
+      <p>24 Planned V2 Systems (Concept Draft V2 + Expansion) + 16 Shipped V1 Baseline Systems • Synced with Node Graph</p>
     </div>
     <div class="controls" id="filters">
-      <a href="index.html" class="pill-btn" style="text-decoration:none;">🏠 Portal</a>
-      <a href="tylerland-roadmap.html?v=5" class="pill-btn" style="text-decoration:none;border-color:#6366f1;color:#c7d2fe;">🕸 Node Graph</a>
-      <button class="pill-btn active" data-phase="all">All Phases (19)</button>
-      <button class="pill-btn" data-phase="p1">P1 Foundation</button>
-      <button class="pill-btn" data-phase="p2">P2 Roster &amp; Doggy Dog</button>
-      <button class="pill-btn" data-phase="p3">P3 Roguelike &amp; Economy</button>
-      <button class="pill-btn" data-phase="p4">P4 Minigames &amp; Boss</button>
+      <a href="index.html" class="pill-btn">🏠 Portal</a>
+      <a href="tylerland-roadmap.html?v=6" class="pill-btn" style="border-color:#6366f1;color:#c7d2fe;">🕸 Systems Graph (V1/V2)</a>
+      <a href="tylerland-scripts-roadmap.html?v=6" class="pill-btn" style="border-color:#818cf8;color:#c7d2fe;">🧩 Scripts (V1/V2)</a>
+      <button class="pill-btn active" data-phase="all">All (V1+V2)</button>
+      <button class="pill-btn" data-phase="p0">Concept V2 &amp; 3D HUBs</button>
+      <button class="pill-btn" data-phase="p1">P1 Map &amp; UI</button>
+      <button class="pill-btn" data-phase="p2">P2 Pool &amp; Doggy Dog</button>
+      <button class="pill-btn" data-phase="p3">P3 Roguelike &amp; Coins</button>
+      <button class="pill-btn" data-phase="p4">P4 VHS &amp; Boss</button>
       <button class="pill-btn" data-phase="p5">P5 Infinity &amp; Audio</button>
       <button class="pill-btn" data-phase="p6">P6 Lore &amp; Secrets</button>
+      <button class="pill-btn" data-phase="v1">V1 Shipped (16)</button>
     </div>
   </header>
 
   <div class="progress-wrap">
     <div class="progress-bar"><div class="progress-fill" id="pfill"></div></div>
-    <div class="progress-label" id="plabel">0 / 19 Completed</div>
+    <div class="progress-label" id="plabel">V2: 0 / 24 Completed</div>
   </div>
 
   <main id="roadmap"></main>
 
   <script>
-    const PHASES = [
+    const V2_PHASES = [
+      {
+        id: "p0", tag: "Concept Draft V2", title: "Dual-Layer Narrative, Dream/Reality Phases & Explorable 3D HUBs",
+        goal: "Reframe the experience around Elliot Mercer across Lower Floor (Dream) & Upper Floor (Reality) with tactile 3D HUB preparation.",
+        items: [
+          { id: "v2-narrative", title: "Elliot Mercer Protagonist (Dual-Layer Narrative)", desc: "Explores Elliot Mercer (Grail Robotics co-founder) as protagonist — guilt over Percy Summers' death, attachment to the past, and obsession with preserving his friend's legacy across Dream & Reality layers.", hooks: "Dual-Layer Story Arc • Grail Robotics Canon • Awakening Transition", deps: "Connects from V1 Phone Calls → Drives Dream Phase, Reality Phase & Lore Adjustment" },
+          { id: "v2-dream-phase", title: "Dream Phase — Lower Floor", desc: "Underground security office inside Elliot's dreams expanding V1 mechanics (cameras, flashlight, doors, mask, 4 stations, weapons, Normal/Shattered/Nightmare). Environment distorts with guilt & animatronic damage; 4 Nightmares unlock The Vessel → Awakening.", hooks: "DreamPhaseDistortionController • OfficeArtManager • RunManager", deps: "Evolves V1 Underground Office → Links to Dream HUB & The Vessel" },
+          { id: "v2-dream-hub", title: "Dream HUB — The Bar (3D Explorable)", desc: "Freely explorable 3D surreal bar between Dream nights: 2 distinct shopkeepers, interactive shops/objects, hidden lore, progressive unsettling changes across runs & subtle Vessel foreshadowing.", hooks: "DreamHubBarController • FirstPersonHubMover • BarShopkeeperNPC", deps: "Evolves V1 6 AM Shops → Connects to Dream Phase, Roguelike & Voices" },
+          { id: "v2-reality-phase", title: "Reality Phase — Upper Floor", tbd: true, desc: "Chapter 2 after Elliot awakens and returns to the real Tylerland. Retains the camera system and considers expanded animatronic variants & character roster. Core gameplay loop, defenses & progression TBD.", hooks: "RealityPhaseDirector • UpperFloorMap • ExpandedRosterConfig (TBD)", deps: "Unlocked by The Vessel Awakening • Retains V1 Cameras → Links to Reality HUB & Pool" },
+          { id: "v2-reality-hub", title: "Reality HUB — Security Office (3D Explorable)", desc: "Freely explorable 3D security office before each Reality shift with tactile physical prep: reinforcing doors with a hammer, installing batteries, repairing damaged gear, placing defensive tools & examining past documents.", hooks: "RealityHubOfficeController • InteractiveUpgradeProp • TactilePrepManager", deps: "Evolves V1 Doors → Connects to Reality Phase, Items, Lore Drops & SFX" }
+        ]
+      },
       {
         id: "p1", tag: "Phase 1", title: "Core Foundation — New Map & UI Overhaul",
-        goal: "Decouple map geometry & UI shell before expanding the roster, currencies, and game modes.",
+        goal: "Decouple map geometry & UI shell before expanding floors, HUB prompts, roster, currencies, and game modes.",
         items: [
-          { id: "new-map", title: "A New Map", desc: "Data-driven MapDefinition supporting new rooms, corridors, camera nodes, and doorway mounts beyond hardcoded 0–3 door indices.", hooks: "MapDefinition • OfficeArtManager • PlayerViewController • CameraMonitorSystem", deps: "Blocks: Animatronic Pool, Doggy Dog, THE BOSS" },
-          { id: "ui-change", title: "Change the UI", desc: "Modular UI overhaul across HUD, Main Menu, Rear Panels, Shops, Paycheck, and Codex with clean slots for Items, Tyler Coin, and Infinity Mode.", hooks: "OfficeHUD • MainMenuController • BetweenNightsUI", deps: "Blocks: Items, Tyler Coin, Meta-Upgrades, Infinity Mode" }
+          { id: "v2-new-map", title: "A New Map (Lower & Upper Floors)", desc: "Data-driven MapDefinition supporting both Lower Floor (Dream) and Upper Floor (Reality) rooms, corridors, camera nodes, and doorway mounts beyond hardcoded 0–3 door indices.", hooks: "MapDefinition • OfficeArtManager • PlayerViewController • CameraMonitorSystem", deps: "Blocks: Dream/Reality Layouts, Animatronic Pool, Doggy Dog, THE BOSS" },
+          { id: "v2-ui", title: "Change the UI", desc: "Modular UI overhaul across HUD, Main Menu, Rear Panels, 3D HUB interaction prompts, Shops, Paycheck, Codex, Active Items, Tyler Coin, Meta-Upgrades, and Infinity Mode.", hooks: "OfficeHUD • MainMenuController • BetweenNightsUI • HubInteractionHUD", deps: "Blocks: Items, Tyler Coin, Meta-Upgrades, Infinity Mode" }
         ]
       },
       {
         id: "p2", tag: "Phase 2", title: "Animatronic Pool, Doggy Dog & Roster Balance",
-        goal: "Make threats dynamically draftable per run and integrate Doggy Dog end-to-end.",
+        goal: "Make threats dynamically draftable per run across both layers and integrate Doggy Dog end-to-end.",
         items: [
-          { id: "anim-pool", title: "Pool of Animatronics", desc: "AnimatronicPoolConfig for run-time roster drafting, dynamic station/camera assignment, Continue persistence, and pool-aware shop tabs.", hooks: "AnimatronicPoolConfig • AnimatronicManager • RunManager • ShopCatalog", deps: "Requires: New Map" },
-          { id: "doggy-dog", title: "Implementation of Doggy Dog", desc: "Full new mascot in the pool: DoggyDog.asset, unique Normal & Nightmare counter rules, camera AI, counter-weapon, shop entries, and voiceline hooks.", hooks: "DoggyDog.asset • AttackResolver • AnimatronicUnit • SpecialWeaponSystem", deps: "Requires: Pool of Animatronics" },
-          { id: "anim-balance", title: "Balance of the Animatronics", desc: "Data-driven difficulty curves, tick pacing, retreat cooldowns, simultaneous-breach caps, and door-wear parity across the full pool.", hooks: "AnimatronicConfig • NightConfig • AttackResolver", deps: "Iterative across Phase 2 & Phase 6" }
+          { id: "v2-anim-pool", title: "Pool of Animatronics", desc: "AnimatronicPoolConfig for run-time roster drafting, Reality variants, dynamic station/camera assignment, Continue persistence, and pool-aware shop tabs.", hooks: "AnimatronicPoolConfig • AnimatronicManager • RunManager • ShopCatalog", deps: "Requires: New Map • Feeds Reality Phase, Doggy Dog & Infinity" },
+          { id: "v2-doggy-dog", title: "Implementation of Doggy Dog", desc: "Full new mascot in the pool: DoggyDog.asset, unique Normal & Nightmare counter rules, camera AI, counter-weapon, shop entries, VHS tape, and voiceline hooks.", hooks: "DoggyDog.asset • DoggyDogController • AttackResolver • SpecialWeaponSystem", deps: "Requires: Pool of Animatronics" },
+          { id: "v2-balance", title: "Balance of the Animatronics", desc: "Data-driven difficulty curves, tick pacing, retreat cooldowns, simultaneous-breach caps, and door-wear parity across the full pool and Infinity Mode.", hooks: "AnimatronicConfig • NightConfig • AttackResolver • DifficultyCurveAsset", deps: "Iterative across Phase 2 & Phase 6" }
         ]
       },
       {
         id: "p3", tag: "Phase 3", title: "Roguelike Depth, Items, Tyler Coin & Meta-Upgrades",
         goal: "Expand replayability with active items, run modifiers, a dedicated Tyler Coin economy, and permanent meta-trees.",
         items: [
-          { id: "roguelike", title: "General Rogue-like Mechanics", desc: "Shift mutators/modifiers, synergy tags (Door/Optics/Stealth), shop rerolls, branching 6 AM events, and run-history tracking.", hooks: "RunModifierSystem • RunManager • BetweenNightsUI", deps: "Requires: UI Overhaul, Pool" },
-          { id: "items", title: "Items", desc: "Active consumables & passive gadgets (battery cells, jammers, lures, quick-patch kits) with inventory UI and run/meta lifecycles.", hooks: "ItemDefinition • PlayerInventoryManager • OfficeHUD", deps: "Requires: UI Overhaul" },
-          { id: "tyler-coin", title: "TYLER COIN", desc: "Signature meta/skill currency earned from clean nights, Infinity milestones, challenges, and secrets — separate from Salary ($) and Soul Coins.", hooks: "MetaProgressionManager • EconomyConfig • GameEvents", deps: "Requires: UI Overhaul" },
-          { id: "meta-upgrades", title: "Meta-Upgrades", desc: "Tiered permanent upgrade tree / prize counter (loadouts, item slots, rerolls, battery efficiency, pool unlocks) in tylerland_meta.json v2.", hooks: "MetaUpgradeCatalog • MetaProgressionManager", deps: "Requires: TYLER COIN" }
+          { id: "v2-roguelike", title: "General Rogue-like Mechanics", desc: "Shift mutators/modifiers, synergy tags (Door/Optics/Stealth), shop rerolls, branching intermission events, and run-over-run progression.", hooks: "RunModifierSystem • RunManager • BetweenNightsUI", deps: "Requires: UI Overhaul, Dream HUB, Pool" },
+          { id: "v2-items", title: "Items System", desc: "Active consumables & passive gadgets (battery cells, hammer patches, jammers, lures) usable during shifts & physically placed in Reality HUB.", hooks: "ItemDefinition • PlayerInventoryManager • InteractiveUpgradeProp", deps: "Requires: UI Overhaul • Integrates with Reality HUB & THE BOSS" },
+          { id: "v2-tyler-coin", title: "TYLER COIN", desc: "Signature meta/skill currency earned from clean nights, Infinity milestones, challenges, and secrets — separate from Salary ($) and Soul Coins.", hooks: "TylerCoinEconomy • MetaProgressionManager • GameEvents.OnTylerCoinsChanged", deps: "Requires: UI Overhaul • Powers Meta-Upgrades" },
+          { id: "v2-meta-upgrades", title: "Meta-Upgrades", desc: "Tiered permanent upgrade tree / prize counter (loadouts, item slots, rerolls, battery efficiency, pool unlocks) persisted in tylerland_meta.json v2.", hooks: "MetaUpgradeCatalog • MetaProgressionManager • tylerland_meta.json", deps: "Requires: TYLER COIN" }
         ]
       },
       {
         id: "p4", tag: "Phase 4", title: "New Minigames & THE BOSS",
-        goal: "Deliver narrative VHS sequences for new mascots and a showstopping multi-phase boss climax.",
+        goal: "Deliver narrative VHS sequences for new mascots and a showstopping multi-phase boss climax bridging Dream → Reality.",
         items: [
-          { id: "new-minigames", title: "New Minigames for New Animatronics", desc: "Modular VHS tape registry so Doggy Dog and every new pool mascot gets an unskippable retro minigame, 2-page newspaper, and permanent weapon unlock.", hooks: "RetroMinigamePlayer • MinigameDefinition • BetweenNightsUI", deps: "Requires: Doggy Dog, Animatronic Pool" },
-          { id: "the-boss", title: "THE BOSS", desc: "Signature multi-phase boss architecture utilizing the New Map, Items, Pool callbacks, stagger/phase HUD, unique QTEs, and True Ending rewards.", hooks: "BossController • QteSystem • MapDefinition", deps: "Requires: New Map, Pool, Items" }
+          { id: "v2-minigames", title: "New Minigames for New Animatronics", desc: "Modular VHS tape registry so Doggy Dog and every new pool mascot gets an unskippable retro minigame, 2-page newspaper, and permanent weapon unlock.", hooks: "RetroMinigamePlayer • MinigameDefinition • BetweenNightsUI", deps: "Requires: Doggy Dog, Animatronic Pool" },
+          { id: "v2-the-boss", title: "THE BOSS (Vessel Awakening + Finale)", desc: "Signature multi-phase boss architecture: The Vessel (unlocked by 4 Nightmares) triggers Elliot's Awakening into Reality Phase, plus expanded boss mechanics using New Map, Items & Pool.", hooks: "BossController • QteSystem • MapDefinition • RealityPhaseDirector", deps: "Requires: Dream Phase, New Map, Pool, Items → Unlocks Reality Phase" }
         ]
       },
       {
         id: "p5", tag: "Phase 5", title: "Infinity Mode, Jumpscares & Full Audio/Voice Stack",
-        goal: "Add endless escalating gameplay and upgrade horror impact across visuals, SFX, music, and voice acting.",
+        goal: "Add endless escalating gameplay and upgrade horror impact across scares, 3D HUB/tactile SFX, music, and voice acting.",
         items: [
-          { id: "infinity", title: "Infinity Mode (Rising Aggressiveness)", desc: "Endless shift loop where AI aggressiveness, tick speed, multi-threat overlap, and pool rotations climb indefinitely, awarding Tyler Coins & high scores.", hooks: "InfinityModeController • NightClock • AnimatronicManager", deps: "Requires: Pool, Items, Balance, THE BOSS" },
-          { id: "jumpscares", title: "Jumpscares", desc: "Upgraded multi-frame/procedural jumpscare pipeline covering the entire pool, Doggy Dog, and THE BOSS with Normal/Nightmare kill variants.", hooks: "JumpscareManager • AnimatronicConfig", deps: "Requires: Pool, Doggy Dog, THE BOSS" },
-          { id: "sfx-system", title: "Sound Effects & Audio System", desc: "Centralized AudioSystem with AudioMixer buses (Master/SFX/Music/Voice/Ambience), station-based 3D stereo panning, and priority ducking.", hooks: "AudioSystem • AudioMixer • ProceduralAudioFactory", deps: "Independent — feeds Voices & Soundtrack" },
-          { id: "soundtrack", title: "Soundtrack", desc: "Adaptive MusicDirector with menu, tension-layered shift ambience, shop themes, VHS tracks, boss themes, and Infinity heat crossfades.", hooks: "MusicDirector • MenuMusicManager", deps: "Requires: Audio System" },
-          { id: "voices", title: "Voices for Voicelines", desc: "Full cast voice-acting integration (Elliot, original 4, Doggy Dog, new pool, Mara, THE BOSS) with subtitle sync and anti-overlap queueing.", hooks: "AnimatronicVoicelineBank • AnimatronicVoicelinePlayer • PhoneSystem", deps: "Requires: Audio System, Doggy Dog, THE BOSS" }
+          { id: "v2-infinity", title: "Infinity Mode (Rising Aggressiveness)", desc: "Endless shift loop where AI aggressiveness, tick speed, multi-threat overlap, and pool rotations climb indefinitely, awarding Tyler Coins & high scores.", hooks: "InfinityModeController • NightClock • AnimatronicManager", deps: "Requires: Pool, Items, Balance, THE BOSS" },
+          { id: "v2-jumpscares", title: "Jumpscares", desc: "Upgraded multi-frame/procedural jumpscare pipeline covering the entire pool, Doggy Dog, and THE BOSS with Normal/Nightmare kill variants.", hooks: "JumpscareManager • AnimatronicConfig", deps: "Requires: Pool, Doggy Dog, THE BOSS" },
+          { id: "v2-sfx", title: "Sound Effects & Audio System", desc: "Centralized AudioSystem with AudioMixer buses, 3D spatial panning across New Map & 3D HUBs, hammer/battery repair SFX, and priority ducking.", hooks: "AudioSystem • AudioMixer • ProceduralAudioFactory", deps: "Feeds Soundtrack, Voices & Reality HUB tactile prep" },
+          { id: "v2-soundtrack", title: "Soundtrack", desc: "Adaptive MusicDirector with menu, Dream vs. Reality ambience, surreal Bar HUB tracks, tension-layered shifts, VHS tracks, boss themes, and Infinity heat crossfades.", hooks: "MusicDirector • MenuMusicManager", deps: "Requires: Audio System" },
+          { id: "v2-voices", title: "Voices for Voicelines", desc: "Full cast voice-acting integration (Elliot, original 4, Doggy Dog, new pool, 2 Bar shopkeepers, THE BOSS) with subtitle sync and anti-overlap queueing.", hooks: "AnimatronicVoicelineBank • AnimatronicVoicelinePlayer • PhoneSystem", deps: "Requires: Audio System, Dream HUB, Doggy Dog, THE BOSS" }
         ]
       },
       {
         id: "p6", tag: "Phase 6", title: "Lore Adjustment, Lore Drops & Easter Eggs",
-        goal: "Unify the expanded cast and currencies into canon and seed discoverable secrets.",
+        goal: "Unify Elliot Mercer's dual-layer arc, expanded cast, and currencies into canon and seed discoverable secrets.",
         items: [
-          { id: "lore-adj", title: "Lore Adjustment", desc: "Canon pass aligning Grail Robotics, Percival Summers, Elliot Mercer, Doggy Dog, the animatronic pool, Tyler Coins, and THE BOSS.", hooks: "Phone Transcripts • Newspapers • GDD Canon", deps: "Requires: Doggy Dog, New Minigames, THE BOSS" },
-          { id: "lore-drops", title: "Lore Drops", desc: "New 2-page Dallas County Gazette clippings, secret maintenance logs, rare phone intercepts, and categorized Gothic Codex archives.", hooks: "CodexCatalog • BetweenNightsUI", deps: "Requires: Lore Adjustment, UI Overhaul" },
-          { id: "easter-eggs", title: "Easter Eggs", desc: "Rare camera/poster hallucinations, secret desk/Mara/Tyler Coin interactions, Main Menu diorama events, and hidden Doggy Dog secrets.", hooks: "EasterEggDirector • CameraMonitorSystem • MainMenuOfficeDiorama", deps: "Requires: New Map, Lore Adjustment, Audio System" }
+          { id: "v2-lore-adj", title: "Lore Adjustment", desc: "Canon pass aligning Elliot Mercer's protagonist perspective, Percival Summers, Grail Robotics, Dream/Reality layers, Doggy Dog, the animatronic pool, Tyler Coins, and THE BOSS.", hooks: "Phone Transcripts • Newspapers • GDD Canon", deps: "Requires: Concept Draft V2, Doggy Dog, New Minigames, THE BOSS" },
+          { id: "v2-lore-drops", title: "Lore Drops", desc: "New 2-page Dallas County Gazette clippings, Reality Office interactive documents, Bar HUB hidden memories, and categorized Gothic Codex archives.", hooks: "CodexCatalog • RealityHubOfficeController • DreamHubBarController", deps: "Requires: Lore Adjustment, 3D HUBs, UI Overhaul" },
+          { id: "v2-easter-eggs", title: "Easter Eggs", desc: "Rare camera/poster hallucinations, Bar HUB psychological shifts, Reality Office secrets, Tyler Coin interactions, and hidden Doggy Dog moments.", hooks: "EasterEggDirector • DreamHubBarController • CameraMonitorSystem", deps: "Requires: New Map, 3D HUBs, Lore Adjustment, Audio System" }
         ]
       }
+    ];
+
+    const V1_BASELINE = [
+      { title: "Game Flow FSM & Transitions", desc: "Boot→Menu→12 AM Card→NightActive→6 AM Digit Roll→Clipboard→Shop/Minigame→Dead/Victory with input locks.", hooks: "GameFlowManager • GameState • ScreenFader" },
+      { title: "Night Clock & 7-Night Schedule", desc: "12 AM–6 AM shift timer (45–60s/hr across Nights 1–7), late-night AI ramp & Westminster 6 AM chime.", hooks: "NightClock • Night_1..7.asset" },
+      { title: "RunManager & Dual JSON Persistence", desc: "Active-run Continue save (tylerland_active_run.json) + permanent meta save (tylerland_meta.json).", hooks: "RunManager • MetaProgressionManager" },
+      { title: "Central Desk & 4 Dark Rooms", desc: "4-direction desk rotation (A/D) + physical Dark Intermediate Rooms (W/S) across Left/Center/Right/Rear.", hooks: "PlayerViewController • OfficeArtManager" },
+      { title: "Local Rear-Panel CCTV Monitor", desc: "Right-side sliding rear-panel tablet [SPACE] inside Dark Rooms showing only the adjacent corridor.", hooks: "CameraMonitorSystem" },
+      { title: "Iron Doors & 2-Layer Defenses", desc: "Independent 100-durability Iron Doors (0.65/s wear + slam-break penalty), 100s Flashlight & Desk Mask.", hooks: "DoorController • DoorSystemManager • AttackResolver" },
+      { title: "4-Mascot AI & 3 Form States", desc: "Sandy, Orville, Erle & Tyler with Normal → Shattered → Nightmare lifecycle and 8 distinct counters.", hooks: "AnimatronicManager • AnimatronicUnit • SnakeCameraManipulator" },
+      { title: "4 Special Weapons & Soul Breaker", desc: "Spiked Mace, Harpoon, Electric Gun, Shotgun (1/run, permanent unlock) + Night 7 Soul Breaker.", hooks: "SpecialWeaponSystem • QteSystem" },
+      { title: "CREATE, Vessel (N6) & True Vessel (N7)", desc: "4-Nightmare True Route unlock → CREATE sequence → Night 6 mimic Vessel → Night 7 True Vessel.", hooks: "BossController • RetroMinigamePlayer" },
+      { title: "6 AM Fork: Mara (80) & Soul Shop (24)", desc: "Itemized Paycheck clipboard → exclusive choice between Mara's 4-tab shop (+Tip Jar) or VHS + 3-slot Soul Shop.", hooks: "ShopCatalog • BetweenNightsUI • EconomyConfig" },
+      { title: "4 VHS Minigames & 2-Page Gazette", desc: "Unskippable retro pixel-art VHS flashbacks followed by clickable 2-page Dallas County Gazette counter files.", hooks: "RetroMinigamePlayer • BetweenNightsUI" },
+      { title: "Elliot Mercer Voiced Phone Calls", desc: "Nights 1–5 real voice recordings with synced subtitles introducing mascots and Grail Robotics backstory.", hooks: "PhoneSystem • PhoneCall_Night1..5" },
+      { title: "Doorway Jumpscares & Pre-Kill Voices", desc: "Chest-up Normal/Nightmare doorway jumpscares preceded by non-blocking Orville/Sandy voice stings.", hooks: "JumpscareManager • ProceduralAudioFactory" },
+      { title: "Dual Music, SFX & 66-Clip Voicelines", desc: "Menu vs. shift soundtrack, door/flashlight/tip SFX, Nightmare Sandy hisses & shuffle-bag voiceline banks.", hooks: "AnimatronicVoicelineBank • AnimatronicVoicelinePlayer" },
+      { title: "KNYuanmo UI, 3D Menu & Gothic Codex", desc: "45° rotating 3D office Main Menu, sliding Status panel [Z], Gothic Codex archive & Settings panel.", hooks: "MainMenuController • MainMenuOfficeDiorama • OfficeHUD" },
+      { title: "Debug Overlay & Editor Setup Tools", desc: "Editor-only hotkeys (N/K/M/C/B/T/Y/J/G/F5–F10) and automated asset/scene builders.", hooks: "CoreDebugOverlay • TylerlandSetupMenu" }
     ];
 
     const STORE_KEY = "tylerland_v2_roadmap_done";
@@ -212,16 +280,25 @@
     }
 
     function updateProgress() {
-      const total = PHASES.reduce((s, p) => s + p.items.length, 0);
-      const pct = Math.round((done.size / total) * 100);
+      const allV2Ids = V2_PHASES.flatMap(p => p.items.map(i => i.id));
+      const completed = allV2Ids.filter(id => done.has(id)).length;
+      const pct = Math.round((completed / allV2Ids.length) * 100);
       document.getElementById("pfill").style.width = pct + "%";
-      document.getElementById("plabel").textContent = `${done.size} / ${total} Completed`;
+      document.getElementById("plabel").textContent = `V2: ${completed} / ${allV2Ids.length} Completed`;
     }
 
     function render() {
       const main = document.getElementById("roadmap");
       main.innerHTML = "";
-      PHASES.forEach(p => {
+
+      // V2 Header Divider
+      const divV2 = document.createElement("div");
+      divV2.className = "ver-divider";
+      divV2.dataset.ver = "v2";
+      divV2.innerHTML = `<div class="line"></div><span>V2 · Roguelite Revamp &amp; Concept Draft V2 (24 Planned Tasks)</span><div class="line"></div>`;
+      main.appendChild(divV2);
+
+      V2_PHASES.forEach(p => {
         const sec = document.createElement("section");
         sec.className = `phase ${p.id}`;
         sec.dataset.phase = p.id;
@@ -237,9 +314,10 @@
           const isDone = done.has(item.id);
           const card = document.createElement("div");
           card.className = "card" + (isDone ? " done" : "");
+          const tbd = item.tbd ? `<span class="tbd-pill">TBD</span>` : "";
           card.innerHTML = `
             <div class="card-top">
-              <div class="card-title">${item.title}</div>
+              <div class="card-title">${item.title}${tbd}</div>
               <span class="chk">${isDone ? "✓" : ""}</span>
             </div>
             <div class="card-desc">${item.desc}</div>
@@ -256,17 +334,56 @@
         });
         main.appendChild(sec);
       });
+
+      // V1 Baseline Divider + Section
+      const divV1 = document.createElement("div");
+      divV1.className = "ver-divider";
+      divV1.dataset.ver = "v1";
+      divV1.innerHTML = `<div class="line"></div><span>V1 · Shipped Unity 6 Baseline (16 Completed Core Systems)</span><div class="line"></div>`;
+      main.appendChild(divV1);
+
+      const v1Sec = document.createElement("section");
+      v1Sec.className = "phase v1 v1-sec";
+      v1Sec.dataset.phase = "v1";
+      v1Sec.innerHTML = `
+        <div class="phase-head">
+          <div><span class="phase-tag">V1 Shipped</span><span class="phase-title">Current Underground Office Foundation (16 Systems)</span></div>
+          <div class="phase-goal">Shipped baseline that V2 evolves into Dream Phase, 3D HUBs, Animatronic Pool, Tyler Coin &amp; Infinity Mode.</div>
+        </div>
+        <div class="cards"></div>
+      `;
+      const v1Grid = v1Sec.querySelector(".cards");
+      V1_BASELINE.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "card v1-card";
+        card.innerHTML = `
+          <div class="card-top">
+            <div class="card-title">${item.title}</div>
+            <span class="v1-pill">✓ V1 BUILT</span>
+          </div>
+          <div class="card-desc">${item.desc}</div>
+          <div class="card-hooks">${item.hooks}</div>
+        `;
+        v1Grid.appendChild(card);
+      });
+      main.appendChild(v1Sec);
+
       updateProgress();
     }
 
     document.getElementById("filters").addEventListener("click", e => {
-      const btn = e.target.closest(".pill-btn");
+      const btn = e.target.closest("button.pill-btn");
       if (!btn) return;
-      document.querySelectorAll(".pill-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll("button.pill-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       const target = btn.dataset.phase;
       document.querySelectorAll(".phase").forEach(sec => {
         sec.classList.toggle("hidden", target !== "all" && sec.dataset.phase !== target);
+      });
+      document.querySelectorAll(".ver-divider").forEach(div => {
+        if (target === "all") div.style.display = "flex";
+        else if (target === "v1") div.style.display = div.dataset.ver === "v1" ? "flex" : "none";
+        else div.style.display = div.dataset.ver === "v2" ? "flex" : "none";
       });
     });
 
