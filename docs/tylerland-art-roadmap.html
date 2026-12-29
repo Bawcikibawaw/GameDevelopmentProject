@@ -6,700 +6,672 @@
   <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
-  <title>Tylerland — 100% 2D Hand-Drawn Art Asset Roadmap</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>Tylerland — Art Asset Roadmap (V1 ↔ V2)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #0c1221; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; touch-action: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0c1221;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #e2e8f0;
+      touch-action: none;
+    }
 
     #canvas {
-      width: 100vw;
-      height: 100vh;
-      position: relative;
-      overflow: hidden;
-      cursor: grab;
-      touch-action: none;
+      width: 100vw; height: 100vh; position: relative;
+      overflow: hidden; cursor: grab; touch-action: none;
     }
     #canvas.dragging { cursor: grabbing; }
 
     #world {
-      position: absolute;
-      top: 0; left: 0;
-      transform-origin: 0 0;
-      touch-action: none;
+      position: absolute; top: 0; left: 0;
+      transform-origin: 0 0; touch-action: none;
     }
 
+    /* V1 / V2 Zone Frames */
+    .zone-box {
+      position: absolute; border-radius: 18px; pointer-events: none; z-index: 0;
+      transition: opacity 0.2s ease;
+    }
+    .zone-v1 {
+      background: rgba(30, 41, 59, 0.28);
+      border: 1.5px solid rgba(148, 163, 184, 0.25);
+    }
+    .zone-v2 {
+      background: rgba(46, 20, 30, 0.28);
+      border: 1.5px solid rgba(244, 63, 94, 0.38);
+    }
+    .zone-banner {
+      position: absolute; top: 14px; left: 20px; right: 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .zb-title {
+      font-size: 13px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .zone-v1 .zb-title { color: #cbd5e1; }
+    .zone-v2 .zb-title { color: #fda4af; }
+    .zb-sub { font-size: 11px; color: #94a3b8; }
+
+    .divider-strip {
+      position: absolute; height: 32px; display: flex; align-items: center; gap: 14px;
+      pointer-events: none; z-index: 1; transition: opacity 0.2s ease;
+    }
+    .divider-line {
+      flex: 1; height: 2px;
+      background: repeating-linear-gradient(90deg, rgba(245,158,11,0.65) 0 10px, transparent 10px 18px);
+    }
+    .divider-strip span {
+      font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+      color: #fbbf24; background: #1e150c; border: 1px solid rgba(245,158,11,0.48);
+      padding: 4px 14px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .col-header {
+      position: absolute; width: 256px; pointer-events: none; z-index: 1;
+      padding: 5px 10px; border-left: 3px solid rgba(244,63,94,0.65);
+      background: rgba(15,23,42,0.55); border-radius: 0 8px 8px 0;
+      transition: opacity 0.2s ease;
+    }
+    .col-header .ch-num { font-size: 9.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #fda4af; }
+    .col-header .ch-name { font-size: 12px; font-weight: 700; color: #f8fafc; margin-top: 1px; }
+
+    /* Nodes */
     .node {
-      position: absolute;
-      border-radius: 12px;
-      padding: 10px 14px;
-      width: 270px;
-      cursor: move;
-      user-select: none;
-      -webkit-user-select: none;
-      transition: box-shadow 0.15s ease, border-color 0.15s ease;
-      border: 2px solid transparent;
-      z-index: 2;
-      touch-action: none;
+      position: absolute; border-radius: 12px; padding: 10px 13px; width: 256px;
+      cursor: move; user-select: none; -webkit-user-select: none;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.18s ease;
+      border: 2px solid transparent; z-index: 2; touch-action: none;
     }
-    .node:hover {
-      box-shadow: 0 8px 26px rgba(0,0,0,0.4);
-      z-index: 10;
-    }
+    .node:hover { box-shadow: 0 10px 26px rgba(0,0,0,0.45); z-index: 10; }
     .node.selected {
-      border-color: #6366f1 !important;
-      box-shadow: 0 0 0 3px rgba(99,102,241,0.4), 0 8px 24px rgba(0,0,0,0.4);
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 0 3px rgba(245,158,11,0.38), 0 10px 28px rgba(0,0,0,0.5);
       z-index: 15;
     }
     .node.connected-peer {
-      border-color: rgba(165,180,252,0.75) !important;
-      box-shadow: 0 0 0 2px rgba(99,102,241,0.25);
+      border-color: rgba(165,180,252,0.85) !important;
+      box-shadow: 0 0 0 2px rgba(99,102,241,0.28);
     }
-    .node-title { font-weight: 800; font-size: 13px; line-height: 1.25; margin-bottom: 2px; font-family: 'Consolas', 'SF Mono', monospace; }
-    .node-section { font-size: 10px; opacity: 0.7; margin-bottom: 2px; font-weight: 700; letter-spacing: 0.3px; }
-    .node-desc { font-size: 10.5px; opacity: 0.85; line-height: 1.32; margin-bottom: 5px; }
+    .node.done { opacity: 0.62; }
+    .node.done .node-title { text-decoration: line-through; opacity: 0.8; }
+    .node.dimmed { opacity: 0.13; pointer-events: none; }
+
+    .node-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;
+    }
+    .ver-pill {
+      font-size: 8.5px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 2px 6px; border-radius: 4px; display: inline-block;
+    }
+    .ver-v1 { background: rgba(148,163,184,0.2); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.4); }
+    .ver-v2 { background: rgba(244,63,94,0.22); color: #fecdd3; border: 1px solid rgba(244,63,94,0.55); }
+    .ver-3d { background: rgba(219,39,119,0.28); color: #fbcfe8; border: 1px solid rgba(219,39,119,0.55); margin-left: 4px; }
+    .ver-tbd { background: rgba(245,158,11,0.24); color: #fde68a; border: 1px solid rgba(245,158,11,0.55); margin-left: 4px; }
+
+    .node-check {
+      width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.38);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; cursor: pointer; background: rgba(0,0,0,0.22);
+    }
+    .node.done .node-check { background: #10b981; border-color: #10b981; color: #fff; }
+
+    .node-title { font-weight: 800; font-size: 12.5px; line-height: 1.25; margin-bottom: 4px; color: #fff; }
+    .node-desc { font-size: 10.5px; opacity: 0.88; line-height: 1.34; margin-bottom: 6px; }
     .node-specs {
-      background: rgba(0,0,0,0.32);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 6px;
-      padding: 5px 7px;
-      font-family: 'Consolas', 'SF Mono', monospace;
-      font-size: 9.5px;
-      line-height: 1.35;
-      color: #f8fafc;
-      opacity: 0.95;
-      max-height: 80px;
-      overflow: hidden;
+      background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 6px; padding: 5px 7px; margin-bottom: 6px;
+      font-family: 'Consolas', 'SF Mono', monospace; font-size: 9.5px; line-height: 1.32;
+      color: #f8fafc; opacity: 0.92;
     }
     body.hide-specs .node-specs { display: none; }
-    .node-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 6px;
-    }
     .node-tier {
-      display: inline-block; font-size: 9px; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.6px;
-      padding: 2px 6px; border-radius: 4px;
-    }
-    .node-conn-count {
-      font-size: 9.5px;
-      opacity: 0.65;
-      font-weight: 600;
+      display: inline-block; font-size: 8.5px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.6px; padding: 2px 6px; border-radius: 4px;
     }
 
-    /* Category colors */
-    .cat-office { background: #1e3a5f; color: #bfdbfe; border-color: #2563eb; }
-    .cat-office .node-tier { background: #2563eb; color: #fff; }
-    .cat-cameras { background: #1e293b; color: #cbd5e1; border-color: #475569; }
-    .cat-cameras .node-tier { background: #475569; color: #fff; }
-    .cat-animatronic { background: #3b1a2e; color: #fda4af; border-color: #e11d48; }
-    .cat-animatronic .node-tier { background: #e11d48; color: #fff; }
-    .cat-jumpscares { background: #451a03; color: #fed7aa; border-color: #ea580c; }
-    .cat-jumpscares .node-tier { background: #ea580c; color: #fff; }
-    .cat-economy { background: #1a3326; color: #a7f3d0; border-color: #10b981; }
-    .cat-economy .node-tier { background: #10b981; color: #064e3b; }
-    .cat-ui { background: #2d1f47; color: #d8b4fe; border-color: #8b5cf6; }
-    .cat-ui .node-tier { background: #8b5cf6; color: #fff; }
+    /* V1 Shipped Art Categories */
+    .cat-v1-env   { background: #192d47; color: #bfdbfe; border-color: #3b82f6; }
+    .cat-v1-env .node-tier { background: #2563eb; color: #fff; }
+    .cat-v1-cam   { background: #1e293b; color: #cbd5e1; border-color: #64748b; }
+    .cat-v1-cam .node-tier { background: #475569; color: #fff; }
+    .cat-v1-cast  { background: #361928; color: #fda4af; border-color: #be123c; }
+    .cat-v1-cast .node-tier { background: #be123c; color: #fff; }
+    .cat-v1-econ  { background: #173026; color: #a7f3d0; border-color: #059669; }
+    .cat-v1-econ .node-tier { background: #059669; color: #fff; }
+    .cat-v1-ui    { background: #281d40; color: #ddd6fe; border-color: #7c3aed; }
+    .cat-v1-ui .node-tier { background: #7c3aed; color: #fff; }
 
-    /* SVG connections */
-    svg#connections {
-      position: absolute;
-      top: 0; left: 0;
-      overflow: visible;
-      pointer-events: none;
-      z-index: 1;
-    }
+    /* V2 Planned Art Categories */
+    .cat-v2-env   { background: #1c3558; color: #bfdbfe; border-color: #3b82f6; }
+    .cat-v2-env .node-tier { background: #3b82f6; color: #fff; }
+    .cat-v2-hub   { background: #3c1633; color: #fbcfe8; border-color: #db2777; }
+    .cat-v2-hub .node-tier { background: #db2777; color: #fff; }
+    .cat-v2-cast  { background: #3d1826; color: #fecdd3; border-color: #e11d48; }
+    .cat-v2-cast .node-tier { background: #e11d48; color: #fff; }
+    .cat-v2-ui    { background: #153429; color: #a7f3d0; border-color: #10b981; }
+    .cat-v2-ui .node-tier { background: #10b981; color: #052e16; }
+    .cat-v2-boss  { background: #451c0c; color: #fed7aa; border-color: #ea580c; }
+    .cat-v2-boss .node-tier { background: #ea580c; color: #fff; }
+    .cat-v2-lore  { background: #3b2a14; color: #fde68a; border-color: #f59e0b; }
+    .cat-v2-lore .node-tier { background: #f59e0b; color: #422006; }
 
-    /* Fixed UI overlays */
+    svg#connections { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; z-index: 1; }
+
+    /* Fixed Overlays */
     #title-bar {
       position: fixed; top: 12px; left: 12px;
       background: rgba(15,23,42,0.94); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
-      padding: 10px 16px; z-index: 100; color: #e2e8f0;
-      max-width: calc(100vw - 24px);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      padding: 10px 15px; z-index: 100; max-width: calc(100vw - 24px);
     }
-    #title-bar h1 { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; }
-    #title-bar p  { font-size: 10.5px; opacity: 0.65; margin-top: 2px; }
+    #title-bar h1 { font-size: 14px; font-weight: 800; color: #f8fafc; }
+    #title-bar p { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+    .progress-pill {
+      display: inline-block; margin-left: 8px;
+      background: rgba(244,63,94,0.18); border: 1px solid rgba(244,63,94,0.45);
+      color: #fda4af; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    }
 
     #toolbar {
       position: fixed; top: 12px; right: 12px;
-      display: flex; gap: 6px; z-index: 100;
-      flex-wrap: wrap; justify-content: flex-end;
+      display: flex; gap: 5px; z-index: 100; flex-wrap: wrap; justify-content: flex-end; max-width: 56vw;
     }
     .tool-btn {
-      background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.12); color: #e2e8f0;
-      padding: 6px 12px; border-radius: 8px; cursor: pointer;
-      font-size: 12px; font-weight: 600; transition: all 0.15s;
-      display: inline-flex; align-items: center; gap: 5px;
-      text-decoration: none;
+      background: rgba(15,23,42,0.94); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.13); color: #e2e8f0;
+      padding: 6px 10px; border-radius: 8px; cursor: pointer;
+      font-size: 11.5px; font-weight: 600; transition: all 0.15s;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
     }
-    .tool-btn:hover, .tool-btn:active { background: rgba(30,41,59,0.98); border-color: #6366f1; }
-    .tool-btn.highlight { background: #4338ca; color: #fff; border-color: #818cf8; }
+    .tool-btn:hover { background: rgba(30,41,59,0.98); border-color: #f43f5e; color: #fff; }
+    .tool-btn.active { background: #e11d48; border-color: #fb7185; color: #fff; }
+    .tool-btn.amber { background: #b45309; border-color: #f59e0b; color: #fff; }
 
     #legend {
       position: fixed; bottom: 12px; left: 12px;
-      background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
-      padding: 10px 14px; z-index: 100; color: #e2e8f0;
-      max-width: 260px;
+      background: rgba(15,23,42,0.94); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      padding: 10px 14px; z-index: 100; max-width: 270px;
     }
-    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 3px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 10.5px; margin-bottom: 3px; color: #cbd5e1; }
     .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .legend-line { width: 18px; height: 0; flex-shrink: 0; }
 
     #minimap {
       position: fixed; bottom: 12px; right: 12px;
-      width: 210px; height: 140px;
-      background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      width: 210px; height: 136px;
+      background: rgba(15,23,42,0.94); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
       z-index: 100; overflow: hidden;
     }
     #minimap canvas { width: 100%; height: 100%; }
 
-    /* Inspector panel (Desktop right / Mobile bottom sheet) */
+    /* Inspector Drawer */
     #inspector {
-      position: fixed; top: 68px; right: 12px;
-      width: 360px; max-height: calc(100vh - 160px);
-      background: rgba(15,23,42,0.96); backdrop-filter: blur(16px);
-      border: 1px solid rgba(99,102,241,0.5); border-radius: 12px;
-      padding: 14px; z-index: 110; color: #e2e8f0;
-      overflow-y: auto; display: none;
-      box-shadow: 0 16px 36px rgba(0,0,0,0.55);
+      position: fixed; top: 70px; right: 12px; width: 360px; max-height: calc(100vh - 220px);
+      background: rgba(15,23,42,0.97); backdrop-filter: blur(14px);
+      border: 1px solid rgba(244,63,94,0.55); border-radius: 14px;
+      padding: 15px; z-index: 120; display: none; overflow-y: auto;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.55);
     }
     #inspector.visible { display: block; }
-    #inspector h2 { font-family: 'Consolas', monospace; font-size: 14.5px; font-weight: 800; color: #a5b4fc; margin-bottom: 2px; }
-    #inspector .insp-sub { font-size: 10.5px; opacity: 0.65; margin-bottom: 8px; }
-    #inspector .insp-sec-title { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; margin: 8px 0 4px; }
-    #inspector .insp-box {
-      background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 8px; padding: 7px 9px; font-size: 11px; line-height: 1.4;
+    #inspector h3 { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .ins-meta { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #fda4af; margin-bottom: 6px; }
+    .ins-desc { font-size: 12px; color: #cbd5e1; line-height: 1.45; margin-bottom: 10px; }
+    .ins-box {
+      background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 8px 10px; margin-bottom: 10px;
     }
-    #inspector .insp-code {
-      font-family: 'Consolas', 'SF Mono', monospace; font-size: 10.5px; color: #e2e8f0;
-      white-space: pre-wrap;
+    .ins-label { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; margin-bottom: 4px; }
+    .ins-code { font-family: 'Cascadia Code', Consolas, monospace; font-size: 10.5px; color: #fde68a; line-height: 1.4; white-space: pre-wrap; }
+    .ins-rules { font-size: 11px; color: #e2e8f0; line-height: 1.42; white-space: pre-wrap; }
+    .peer-chip {
+      display: inline-block; margin: 2px 4px 2px 0; padding: 3px 8px; border-radius: 6px;
+      background: rgba(99,102,241,0.18); border: 1px solid rgba(99,102,241,0.45);
+      color: #c7d2fe; font-size: 10.5px; font-weight: 600; cursor: pointer;
     }
-    .conn-pill {
-      display: inline-block; background: rgba(99,102,241,0.2); border: 1px solid rgba(99,102,241,0.45);
-      color: #c7d2fe; border-radius: 6px; padding: 2px 7px; font-size: 10px; margin: 2px 3px 2px 0;
-      cursor: pointer; font-family: 'Consolas', monospace;
+    .peer-chip.cross { background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.55); color: #fde68a; }
+    .peer-chip:hover { background: rgba(99,102,241,0.38); }
+    .done-btn {
+      width: 100%; padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-size: 12px; font-weight: 700; background: #10b981; color: #052e16;
     }
-    .conn-pill:hover, .conn-pill:active { background: rgba(99,102,241,0.4); }
+    .done-btn.is-done { background: #334155; color: #e2e8f0; }
 
-    /* Modal for Phone QR Connection */
+    /* Searchable List View */
+    #listView {
+      position: fixed; inset: 0; z-index: 150;
+      background: #0c1221; display: none; flex-direction: column; padding-top: 62px;
+    }
+    #listView.visible { display: flex; }
+    .lv-bar {
+      padding: 10px 18px; background: #0f172a; border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex; gap: 8px; align-items: center;
+    }
+    .lv-scroll { flex: 1; overflow-y: auto; padding: 16px 18px 80px; touch-action: pan-y; }
+    .lv-inner { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .lv-ver-banner {
+      padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 800;
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .lv-ver-v1 { background: #1e293b; color: #cbd5e1; border-left: 4px solid #64748b; }
+    .lv-ver-v2 { background: #2c141d; color: #fda4af; border-left: 4px solid #f43f5e; }
+    .lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+    .lv-card {
+      background: #151e30; border: 1px solid rgba(255,255,255,0.08);
+      border-left: 3px solid #64748b; border-radius: 10px; padding: 12px; cursor: pointer;
+    }
+    .lv-card.v2 { border-left-color: #f43f5e; }
+    .lv-card.done { opacity: 0.6; border-left-color: #10b981; }
+    .lv-card h4 { font-size: 13.5px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+    .lv-card p { font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
+    .lv-card .specs { font-family: monospace; font-size: 10.5px; color: #fde68a; white-space: pre-wrap; }
+
     #phoneModal {
       position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px);
-      z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px;
+      z-index: 220; display: none; align-items: center; justify-content: center; padding: 16px;
     }
     #phoneModal.visible { display: flex; }
     .modal-box {
-      background: #0f172a; border: 1px solid rgba(99,102,241,0.4); border-radius: 16px;
+      background: #0f172a; border: 1px solid rgba(244,63,94,0.45); border-radius: 16px;
       padding: 24px; max-width: 420px; width: 100%; color: #e2e8f0; text-align: center;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
     }
 
-    /* Mobile Dedicated Searchable List / Table View */
-    #listViewOverlay {
-      position: fixed; inset: 0; background: #0c1221; z-index: 90;
-      display: none; flex-direction: column; overflow: hidden; padding-top: 56px;
-    }
-    #listViewOverlay.visible { display: flex; }
-    .list-container {
-      flex: 1; overflow-y: auto; padding: 12px; touch-action: pan-y;
-      -webkit-overflow-scrolling: touch;
-    }
-    .list-card {
-      border-radius: 10px; padding: 12px; margin-bottom: 10px;
-      border: 1px solid transparent;
-    }
-
-    /* Mobile Responsive */
     @media (max-width: 768px) {
-      #title-bar { top: 8px; left: 8px; right: 8px; padding: 8px 12px; border-radius: 10px; }
-      #title-bar h1 { font-size: 13px; }
+      #title-bar { top: 8px; left: 8px; right: 8px; padding: 8px 12px; }
+      #title-bar h1 { font-size: 12.5px; }
       #title-bar p { display: none; }
       #toolbar {
-        top: auto; bottom: 8px; left: 8px; right: 8px;
+        top: auto; bottom: 8px; left: 8px; right: 8px; max-width: none;
         justify-content: center; gap: 4px;
-        background: rgba(15,23,42,0.95); backdrop-filter: blur(12px);
-        padding: 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);
+        background: rgba(15,23,42,0.96); padding: 6px; border-radius: 12px;
+        border: 1px solid rgba(255,255,255,0.1);
       }
-      .tool-btn { padding: 6px 10px; font-size: 11px; flex: 1; justify-content: center; }
-      #minimap { display: none; }
-      #legend { display: none; }
-      #inspector {
-        top: auto; bottom: 62px; left: 8px; right: 8px;
-        width: auto; max-height: 60vh;
-        border-radius: 16px 16px 12px 12px;
-        padding: 16px;
-        box-shadow: 0 -10px 30px rgba(0,0,0,0.6);
-      }
-      .sheet-handle {
-        width: 36px; height: 4px; background: rgba(255,255,255,0.3);
-        border-radius: 2px; margin: 0 auto 12px auto;
-      }
+      .tool-btn { padding: 5px 7px; font-size: 10px; }
+      #minimap, #legend { display: none; }
+      #inspector { top: auto; bottom: 64px; left: 8px; right: 8px; width: auto; max-height: 48vh; }
     }
   </style>
 </head>
 <body>
 
-  <!-- Top Title Bar -->
   <div id="title-bar">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
       <div>
-        <h1>🎨 Tylerland — 100% 2D Hand-Drawn Art Asset Roadmap</h1>
-        <p>100 PPU · Transparent PNGs · Drag nodes · Scroll to zoom · Tap node to inspect artist specs</p>
+        <h1>🎨 Tylerland — Art Asset Roadmap (V1 ↔ V2) <span class="progress-pill" id="progPill">V2 Art: 0 / 18 Done</span></h1>
+        <p>Top: V1 Shipped 2D Art Packs (16) · Bottom: V2 Planned 2D &amp; 3D HUB Art Packs (18) · Gold Dashed = V1→V2 Evolution</p>
       </div>
-      <button class="tool-btn highlight" onclick="togglePhoneModal()" style="margin-left:8px;">
-        📱 Phone
-      </button>
+      <button class="tool-btn active" onclick="togglePhoneModal()">📱 QR</button>
     </div>
   </div>
 
-  <!-- Top / Bottom Toolbar -->
   <div id="toolbar">
-    <a href="tylerland-scripts-roadmap.html" class="tool-btn highlight">🧩 30 Scripts Map</a>
-    <button class="tool-btn" id="viewModeBtn" onclick="toggleViewMode()">📋 List View</button>
-    <button class="tool-btn" onclick="fitAll()">⊡ Fit All</button>
-    <button class="tool-btn" onclick="resetView()">⊞ Reset</button>
+    <a href="index.html" class="tool-btn">🏠 Portal</a>
+    <a href="tylerland-roadmap.html?v=7" class="tool-btn">🎮 Systems</a>
+    <a href="tylerland-scripts-roadmap.html?v=7" class="tool-btn">🧩 Scripts</a>
+    <button class="tool-btn active" id="f-all" onclick="setVersionFilter('all')">All (V1+V2)</button>
+    <button class="tool-btn" id="f-v1" onclick="setVersionFilter('v1')">V1 (16)</button>
+    <button class="tool-btn" id="f-v2" onclick="setVersionFilter('v2')">V2 (18)</button>
+    <button class="tool-btn amber" id="viewModeBtn" onclick="toggleListView()">📋 List</button>
+    <button class="tool-btn" onclick="fitVisible()">⊡ Fit</button>
     <button class="tool-btn" id="toggleSpecsBtn" onclick="toggleSpecs()">⊟ Specs</button>
     <button class="tool-btn" id="toggleConns" onclick="toggleConnections()">⊘ Lines</button>
   </div>
 
-  <!-- Interactive Canvas -->
   <div id="canvas">
     <div id="world">
       <svg id="connections" width="1" height="1"></svg>
     </div>
   </div>
 
-  <!-- Inspector Drawer / Bottom Sheet -->
   <div id="inspector">
-    <div class="sheet-handle"></div>
-    <div style="display:flex;justify-content:space-between;align-items:start;">
+    <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
       <div>
-        <h2 id="insp-title">Asset Name</h2>
-        <div class="insp-sub" id="insp-meta">Roadmap Section · Category</div>
+        <div class="ins-meta" id="insMeta">V2 · ART PACK</div>
+        <h3 id="insTitle">Asset Name</h3>
       </div>
-      <button onclick="clearSelection()" style="background:rgba(255,255,255,0.1);border:none;color:#e2e8f0;cursor:pointer;width:28px;height:28px;border-radius:50%;font-size:14px;">✕</button>
+      <button onclick="clearSelection()" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">✕</button>
     </div>
-    <div class="insp-sec-title">Asset Description & Art Role</div>
-    <div class="insp-box" id="insp-desc"></div>
-    <div class="insp-sec-title">Technical Specifications & Dimensions</div>
-    <div class="insp-box insp-code" id="insp-specs"></div>
-    <div class="insp-sec-title">Artist Instructions & Critical Rules</div>
-    <div class="insp-box insp-code" id="insp-rules"></div>
-    <div class="insp-sec-title">Connected Systems & Assets (Tap to Focus)</div>
-    <div class="insp-box" id="insp-conns"></div>
+    <p class="ins-desc" id="insDesc"></p>
+    <div class="ins-box">
+      <div class="ins-label">Technical Specifications &amp; Dimensions</div>
+      <div class="ins-code" id="insSpecs"></div>
+    </div>
+    <div class="ins-box">
+      <div class="ins-label">Artist Guidelines &amp; Pipeline Rules</div>
+      <div class="ins-rules" id="insRules"></div>
+    </div>
+    <div class="ins-box">
+      <div class="ins-label">Connected Art Assets (Tap to Jump)</div>
+      <div id="insPeers"></div>
+    </div>
+    <button class="done-btn" id="insDoneBtn" onclick="toggleSelectedDone()">✓ Mark V2 Art Pack Completed</button>
   </div>
 
-  <!-- Legend -->
+  <div id="listView">
+    <div class="lv-bar">
+      <input type="text" id="artSearch" placeholder="🔍 Search all 34 V1 & V2 art packs, dimensions, 3D HUB props..."
+             oninput="renderListView()"
+             style="flex:1; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:#fff; font-size:13px; outline:none;">
+      <button class="tool-btn active" onclick="toggleListView()">📊 Graph</button>
+    </div>
+    <div class="lv-scroll">
+      <div class="lv-inner" id="lvContainer"></div>
+    </div>
+  </div>
+
   <div id="legend">
-    <div style="font-weight:700;font-size:12px;margin-bottom:6px;">Art Categories (34 Nodes)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#2563eb;"></div> Office & Corridors (9)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#475569;"></div> Surveillance & Rooms (7)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div> Animatronics & Blindspots (5)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#ea580c;"></div> 2D Jumpscares & Weapons (6)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> Economy, Shops & Minigames (4)</div>
-    <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6;"></div> UI, Lore & Core Screens (3)</div>
+    <div style="font-weight:800;font-size:11.5px;margin-bottom:5px;">V1 vs. V2 Art Legend</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#475569;"></div> V1 Shipped 2D Art Packs (Top · 16)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3b82f6;"></div> V2 Dual-Layer Maps &amp; Distortion</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#db2777;"></div> V2 Explorable 3D HUBs (Bar &amp; Office)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div> V2 Doggy Dog, Pool &amp; Shattered Cast</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div> V2 UI Overhaul, Items &amp; Tyler Coin</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ea580c;"></div> V2 VHS Minigames, Boss &amp; Jumpscares</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;"></div> V2 Gazette Docs, Secrets &amp; Infinity</div>
+    <div class="legend-item" style="margin-top:5px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.1);">
+      <div class="legend-line" style="border-top:2px dashed #f59e0b;"></div> V1 → V2 Art Evolution Link
+    </div>
   </div>
 
-  <!-- Minimap -->
   <div id="minimap"><canvas id="minimapCanvas"></canvas></div>
 
-  <!-- Searchable List View Overlay -->
-  <div id="listViewOverlay">
-    <div style="padding: 10px 14px; background:#0f172a; border-bottom:1px solid rgba(255,255,255,0.1); display:flex; gap:8px; align-items:center;">
-      <input type="text" id="assetSearch" placeholder="🔍 Search 34 art assets, dimensions, rules..." 
-             oninput="renderListView()" 
-             style="flex:1; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:#fff; font-size:13px; outline:none;">
-      <button class="tool-btn active" onclick="toggleViewMode()">📊 Graph</button>
-    </div>
-    <div class="list-container" id="listContent"></div>
-  </div>
-
-  <!-- Phone Modal -->
   <div id="phoneModal" onclick="if(event.target===this) togglePhoneModal()">
     <div class="modal-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="font-weight:800; font-size:16px; color:#a5b4fc;">📱 Open on Your Phone</h3>
-        <button onclick="togglePhoneModal()" style="color:#94a3b8; font-size:18px;">✕</button>
+        <h3 style="font-weight:800; font-size:16px; color:#fda4af;">📱 Open on Your Phone</h3>
+        <button onclick="togglePhoneModal()" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">✕</button>
       </div>
-      <p style="font-size:12px; color:#94a3b8; margin-bottom:16px;">
-        Connect your phone to the same Wi-Fi and scan this QR code with your camera:
-      </p>
-      <div style="background:#fff; padding:12px; border-radius:12px; display:inline-block; margin-bottom:14px;">
-        <img id="qrCodeImg" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=http://192.168.1.30:8080/tylerland-art-roadmap.html" alt="QR Code" width="180" height="180" style="display:block;">
+      <div style="background:#fff; padding:12px; border-radius:12px; display:inline-block; margin-bottom:12px;">
+        <img id="qrCodeImg" src="" alt="QR Code" width="180" height="180" style="display:block;">
       </div>
-      <div id="phoneUrlText" style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; font-family:monospace; font-size:12px; color:#c7d2fe; word-break:break-all; margin-bottom:14px;">
-        http://192.168.1.30:8080/tylerland-art-roadmap.html
-      </div>
-      <p style="font-size:11px; color:#64748b;">
-        Full touch drag, pinch zoom & mobile list view enabled for artists!
-      </p>
+      <div id="phoneUrlText" style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; font-family:monospace; font-size:11.5px; color:#fecdd3; word-break:break-all;"></div>
     </div>
   </div>
 
 <script>
-// ─── DATA FOR ALL 34 ART ASSET NODES ─────────────────────────────────
+// ─── ZONES & HEADERS ────────────────────────────────────────────────
+const ZONES = [
+  { cls: 'zone-v1', title: 'V1 · Shipped 2D Art Baseline (16 Asset Packs)', sub: 'Current Unity 6 2D Pipeline — Office, Dark Rooms, Cameras, 4 Mascots, VHS, Gazette & UI', x: 30, y: 20, w: 1850, h: 785 },
+  { cls: 'zone-v2', title: 'V2 · Roguelite Revamp & Concept Draft V2 Art Plan (18 Asset Packs)', sub: 'Lower/Upper Floors, Explorable 3D Bar & Office HUBs, Doggy Dog, Pool, Shattered Forms, Items, Tyler Coin & Boss', x: 30, y: 878, w: 1850, h: 895 }
+];
+
+const V2_COL_HEADERS = [
+  { num: 'V2 · Col 1', name: 'New Map & Floor Layers',    x: 60,   y: 942 },
+  { num: 'V2 · Col 2', name: 'Explorable 3D HUBs',        x: 370,  y: 942 },
+  { num: 'V2 · Col 3', name: 'Doggy Dog & Pool Cast',     x: 680,  y: 942 },
+  { num: 'V2 · Col 4', name: 'UI, Items & Tyler Coin',    x: 990,  y: 942 },
+  { num: 'V2 · Col 5', name: 'VHS, Boss & Jumpscares',    x: 1300, y: 942 },
+  { num: 'V2 · Col 6', name: 'Lore, Secrets & Infinity',  x: 1610, y: 942 },
+];
+
+// ─── ART ASSET NODES (16 V1 SHIPPED + 18 V2 PLANNED) ────────────────
 const nodes = [
-  // COL 1: Office Environment & Corridors (x: 80)
-  {
-    id: 'wall_center', cat: 'office', tier: 'Environment', sec: '§4.1',
-    title: 'Wall: Center (Tyler Side)',
-    desc: 'Main stage crimson wall facing Center. Contains central transparent doorway opening.',
-    specs: 'Canvas: 1920×700 px (10m×3.5m)\nPPU: 100 | Format: PNG 32-bit\nDoorway Cutout: ~400×560 px\nFile: spr_wall_center.png',
-    rules: 'Doorway in the middle must be 100% transparent alpha so the hallway & animatronic show through.\nRed pizzeria wallpaper with checkered baseboards.',
-    x: 80, y: 70
-  },
-  {
-    id: 'wall_left', cat: 'office', tier: 'Environment', sec: '§4.1',
-    title: 'Wall: Left (Erle Side)',
-    desc: 'Western security office wall facing Left (Sheriff Erle). Central transparent doorway.',
-    specs: 'Canvas: 1920×700 px (10m×3.5m)\nPPU: 100 | Format: PNG 32-bit\nDoorway Cutout: ~400×560 px\nFile: spr_wall_left.png',
-    rules: 'Gold/amber wood paneling, wanted posters, sheriff star logo.\nDoorway in center must be transparent alpha.',
-    x: 80, y: 280
-  },
-  {
-    id: 'wall_right', cat: 'office', tier: 'Environment', sec: '§4.1',
-    title: 'Wall: Right (Orville Side)',
-    desc: 'Medical veterinary aqua wall facing Right (Orville the Orca). Central doorway cutout.',
-    specs: 'Canvas: 1920×700 px (10m×3.5m)\nPPU: 100 | Format: PNG 32-bit\nDoorway Cutout: ~400×560 px\nFile: spr_wall_right.png',
-    rules: 'Stained cyan/blue ceramic hospital tiles, water damage stains.\nDoorway in center must be transparent alpha.',
-    x: 80, y: 490
-  },
-  {
-    id: 'wall_rear', cat: 'office', tier: 'Environment', sec: '§4.1',
-    title: 'Wall: Rear (Sandy Side)',
-    desc: 'Grungy maintenance utility wall facing Rear (Sandy the Snake). Central doorway cutout.',
-    specs: 'Canvas: 1920×700 px (10m×3.5m)\nPPU: 100 | Format: PNG 32-bit\nDoorway Cutout: ~400×560 px\nFile: spr_wall_rear.png',
-    rules: 'Rusted corrugated tin, junction boxes, warning hazard tape.\nDoorway in center must be transparent alpha.',
-    x: 80, y: 700
-  },
-  {
-    id: 'desk_computer', cat: 'office', tier: 'Interactive Prop', sec: '§4.1',
-    title: 'Security Desk & Computer',
-    desc: 'Fixed CRT Terminal sitting on table. MUST BE ON LOWER-RIGHT OF TYLER WALL!',
-    specs: 'Canvas: 600×380 px\nFormat: PNG 32-bit Alpha\nPosition: Lower-Right (X=1.75m)\nFile: spr_desk_computer.png',
-    rules: 'CRITICAL RULE: Must be positioned on the lower-right side of the Tyler wall view so that the center doorway (X=0) is 100% visible and unobstructed!\nPlayer clicks this screen to open cameras.',
-    x: 80, y: 910
-  },
-  {
-    id: 'wall_buttons', cat: 'office', tier: 'Interactive Prop', sec: '§4.1',
-    title: 'Near-Door Physical Button Panels',
-    desc: 'Physical 2D/3D in-world interactive objects mounted directly to the right of each doorway (NOT screen UI).',
-    specs: 'Mounting: Directly to the right of all 4 doors (+1.35m offset)\nWHITE Button for LIGHT (Top): Off-White / Glowing Warm White\nRED Button for DOOR (Bottom): Dark Crimson / Vivid Alarm Red\nFiles: spr_door_button_backplate.png, spr_button_light_on/off.png, spr_button_door_open/closed.png',
-    rules: 'No screen UI buttons! Player looks around with keyboard and clicks physical buttons with mouse.\nWhite button toggles hallway blindspot light; Red button toggles security door shutter.',
-    x: 80, y: 1120
-  },
-  {
-    id: 'floor_ceiling', cat: 'office', tier: 'Environment', sec: '§4.1',
-    title: 'Office Floor & Ceiling',
-    desc: 'Seamless checkered linoleum floor tile and stained acoustic ceiling with fluorescent light.',
-    specs: 'Canvas: 1024×1024 px Seamless\nPPU: 12.8 (10m×10m)\nFile: spr_floor_tiles.png / spr_ceiling.png',
-    rules: 'Floor: Classic dirty black/white checkered pizzeria tiles.\nCeiling: Stained acoustic tiles, exposed conduit, hanging flickering tube.',
-    x: 80, y: 1330
-  },
-  {
-    id: 'door_shutters', cat: 'office', tier: 'Defense Shutter', sec: '§4.3',
-    title: '4 Heavy Door Shutters',
-    desc: 'Moving security roller shutters that slam down vertically to block animatronic attacks.',
-    specs: 'Canvas: 400×600 px (each)\nStates: Closed, Jammed/Broken, Sparks\nFormat: PNG 32-bit\nFile: spr_door_shutter_01..04.png',
-    rules: 'Corrugated steel shutter with hazard stripes at bottom.\nDented/jammed version with smoke and spark overlays for durability breaks.',
-    x: 80, y: 1540
-  },
-  {
-    id: 'corridors', cat: 'office', tier: 'Corridors', sec: '§4.3',
-    title: '4 Corridor Backdrops',
-    desc: '1-point perspective dark hallways behind door cutouts. Dark Unlit vs Flashlight Lit.',
-    specs: 'Canvas: 800×1200 px (each)\n2 Versions per door = 8 total\nDark (Silhouette) & Lit (Harsh Light)\nFile: spr_corridor_0..3_dark/lit.png',
-    rules: 'Sits right behind the transparent doorway cutouts.\nLit versions reveal detailed dirty walls and cast sharp shadows when animatronics are present.',
-    x: 80, y: 1750
-  },
+  // ==================== V1 SHIPPED 2D ART BASELINE (16) ====================
+  // Col 1: Office & Dark Rooms (x: 60)
+  { id: 'v1-art-walls', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · Office Walls',
+    title: '4 Office Walls, Floor\n& Ceiling',
+    desc: 'Center (Tyler), Left (Erle), Right (Orville) & Rear (Sandy) walls with transparent doorway cutouts + checkered floor & ceiling.',
+    specs: 'Walls: 1920×700 PNG (4) · 100 PPU\nFloor/Ceiling: 1024×1024 Seamless\nAssets/Sprites/Duvarlar/',
+    rules: 'Doorway cutouts must remain 100% transparent alpha so Dark Rooms & doorways render behind them cleanly.', x: 60, y: 90 },
+  { id: 'v1-art-darkrooms', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · Dark Rooms',
+    title: 'Dark Rooms & Hallway\nCorridor Backdrops',
+    desc: '3-perspective depth intermediate rooms (wall1/wall2/floor/ceiling) and lit/unlit hallway corridor sprites.',
+    specs: 'darkroom.wall1/wall2/floor/ceiling\nCorridors: 800×1200 Lit & Dark\nAssets/Sprites/darkroom/',
+    rules: 'Hallway backdrop fills the full doorway opening and reacts smoothly to dynamic cone flashlight & red ambient contrast.', x: 60, y: 330 },
+  { id: 'v1-art-doors', ver: 'v1', cat: 'v1-env', tier: 'V1 Shipped · 2D', sec: 'V1 · Defenses',
+    title: 'Iron Door Shutters &\nDark Room Buttons',
+    desc: '4 vertical steel roller shutters sorted behind walls + physical in-world Door button panel reacting to light/dark.',
+    specs: 'Shutters: 400×600 PNG (Closed/Broken)\nButton Backplate + Red Door Switch\nBehind-Wall Sorting Layer',
+    rules: 'Shutters slide strictly behind the wall layer (no Z-fighting); buttons dim in dark red light and brighten under flashlight beam.', x: 60, y: 568 },
 
-  // COL 2: Surveillance & Camera Rooms (x: 430)
-  {
-    id: 'cam_erle', cat: 'cameras', tier: 'Surveillance Feed', sec: '§4.2',
-    title: 'CAM 01: Sheriff Station (Erle)',
-    desc: 'Left room. Fixed position per phase (no creeping to lens). When damaged, form & location change!',
-    specs: 'Canvas: 1920×1080 px\nFixed Anchor Spots per Phase\n3 Camera Room Spots (Pos 1: Desk, Pos 2: Cell, Pos 3: Archway)\nNormal: 3 PNGs | Nightmare: 3 PNGs',
-    rules: 'RULE: NO ZOOMING TOWARDS CAMERA! Sprites remain in fixed anchor positions in every phase (e.g. Spot 1: desk perch, Spot 2: doorway arch, Empty: gone to door).\nWhen damaged, form changes AND location changes (relocates)!',
-    x: 430, y: 70
-  },
-  {
-    id: 'cam_tyler', cat: 'cameras', tier: 'Surveillance Feed', sec: '§4.2',
-    title: 'CAM 02: Main Stage (Tyler)',
-    desc: 'Center room. Fixed position per phase. Animatronics do NOT advance by getting closer to camera.',
-    specs: 'Canvas: 1920×1080 px\nFixed Anchor Spots per Phase\n3 Camera Room Spots (Pos 1: Mic, Pos 2: Curtain, Pos 3: Arch)\nNormal: 3 PNGs | Nightmare: 3 PNGs',
-    rules: 'RULE: NO ZOOMING TOWARDS CAMERA! Tyler is in fixed positions per phase (Spot 1: stage left, Spot 2: backstage door, Empty: gone).\nWhen damaged by shotgun, form transforms to Nightmare AND location relocates!',
-    x: 430, y: 280
-  },
-  {
-    id: 'cam_tyler_smashed', cat: 'cameras', tier: 'Broken Feed', sec: '§4.2',
-    title: 'CAM 02: Smashed Lens Feed',
-    desc: 'Nightmare Tyler destroys this camera when shot by the shotgun! Audio-only for rest of run.',
-    specs: 'Canvas: 1920×1080 px\nFormat: PNG 32-bit\nFile: spr_cam02_destroyed.png',
-    rules: 'Shattered spiderweb glass cracks, dangling wires, heavy distorted black static.\nPlayer must rely strictly on spatial audio roars & footsteps afterwards!',
-    x: 430, y: 490
-  },
-  {
-    id: 'cam_orville', cat: 'cameras', tier: 'Surveillance Feed', sec: '§4.2',
-    title: 'CAM 03: Medical Bay (Orville)',
-    desc: 'Right room. Fixed position in tank per phase. Watching CAM 03 advances location between fixed spots.',
-    specs: 'Canvas: 1920×1080 px\nFixed Anchor Spots per Phase\n3 Camera Room Spots (Pos 1: Tank, Pos 2: Monitors, Pos 3: Window)\nNormal: 3 PNGs | Nightmare: 3 PNGs',
-    rules: 'RULE: NO ZOOMING TOWARDS CAMERA! Orville stays in designated fixed tank spots (Spot 1: submerged center, Spot 2: pool deck, Empty: gone to right door).\nWhen damaged by harpoon, form changes to Nightmare AND location relocates!',
-    x: 430, y: 700
-  },
-  {
-    id: 'cam_sandy', cat: 'cameras', tier: 'Surveillance Feed', sec: '§4.2',
-    title: 'CAM 04: Ball Pit (Sandy)',
-    desc: 'Rear room. Fixed positions per phase (pipes, pit). When damaged, form & location change.',
-    specs: 'Canvas: 1920×1080 px\nFixed Anchor Spots per Phase\n3 Camera Room Spots (Pos 1: Pipe, Pos 2: Breaker, Pos 3: Tunnel)\nNormal: 3 PNGs | Nightmare: 3 PNGs',
-    rules: 'RULE: NO ZOOMING TOWARDS CAMERA! Sandy occupies fixed spots (Spot 1: ceiling pipes, Spot 2: ball pit corner, Empty: gone).\nWhen damaged by mace, form changes to Nightmare AND location relocates!',
-    x: 430, y: 910
-  },
-  {
-    id: 'sandy_decoy', cat: 'cameras', tier: 'Deception Prop', sec: '§4.2',
-    title: 'Nightmare Sandy Shed Decoy',
-    desc: 'Empty hollow shed skin left in CAM 04 ball pit while real Nightmare Sandy stalks you!',
-    specs: 'Canvas: 600×500 px Alpha\nFormat: PNG 32-bit Transparent\nFile: spr_sandy_decoy_shell.png',
-    rules: 'Hollow, lifeless rubber husk coiled in ball pit.\nHollow dead eye sockets — tricks player into thinking Sandy is still in the room while she attacks your door!',
-    x: 430, y: 1120
-  },
-  {
-    id: 'crt_overlay', cat: 'cameras', tier: 'Overlay UI', sec: '§4.2',
-    title: 'CRT Tablet Overlays',
-    desc: 'Security tablet monitor overlay: scanlines, animated static noise sheet, and radar map.',
-    specs: 'Canvas: 1920×1080 px\nAnimated Static: 4-frame sprite sheet\nFile: spr_crt_scanlines.png / spr_static_sheet.png',
-    rules: 'Curved glass reflection vignette, horizontal phosphor scanlines, blinking red REC dot, 4-room tablet minimap radar.',
-    x: 430, y: 1330
-  },
+  // Col 2: Surveillance & Cameras (x: 370)
+  { id: 'v1-art-cams', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · Cameras',
+    title: '4 Camera Rooms &\nFixed Stage Anchors',
+    desc: 'CAM 01 Sheriff Station, CAM 02 Main Stage, CAM 03 Medical Bay, CAM 04 Ball Pit — 3 Normal + 3 Nightmare fixed poses each.',
+    specs: '1920×1080 PNG · Assets/Sprites/cameras2/\n4 Rooms × (Room + 3 Norm + 3 NM)\nFixed Stage Anchors (No Lens Zoom)',
+    rules: 'Animatronics move strictly between fixed room anchor spots per phase rather than zooming toward the camera lens.', x: 370, y: 90 },
+  { id: 'v1-art-camfx', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · Cam States',
+    title: 'Smashed CAM 02 &\nSandy Decoy Shell',
+    desc: 'Broken camera feed after Nightmare Tyler\'s first attack + hollow shed snake husk left in CAM 04 ball pit.',
+    specs: 'camera.tyler.broken.png (1920×1080)\nspr_sandy_decoy_shell.png (600×500)\nTransparent Alpha PNG',
+    rules: 'Smashed feed shows spiderweb cracks & heavy static; Sandy\'s decoy shell has dead hollow eye sockets to deceive the player.', x: 370, y: 330 },
+  { id: 'v1-art-crt', ver: 'v1', cat: 'v1-cam', tier: 'V1 Shipped · 2D', sec: 'V1 · Monitor UI',
+    title: 'Rear-Panel CCTV &\nCRT Static Overlays',
+    desc: 'Right-side sliding rear-panel monitor tablet inside Dark Rooms with scanlines, animated static sheet & REC badge.',
+    specs: '1920×1080 Scanlines & Vignette\n4-Frame Static Spritesheet\nAdjacent Room Feed Only',
+    rules: 'No stage numbers displayed on camera feeds; clean sliding rear-panel frame consistent with Status tab.', x: 370, y: 568 },
 
-  // COL 3: Animatronics & Blindspots (x: 780)
-  {
-    id: 'tyler_blindspot', cat: 'animatronic', tier: 'Doorway Threat', sec: '§5.2',
-    title: 'Tyler: Doorway Blindspot',
-    desc: 'Fixed doorway position. When damaged, form changes to Nightmare AND location relocates!',
-    specs: 'Canvas: 700×1000 px (Position 4: Doorway corridor)\nTotal for Tyler: 4 Normal + 4 Nightmare = 8 Illustrations\nFile: spr_door_tyler_pos4_norm / nm.png',
-    rules: 'Fixed anchor spot in doorway.\nWhen hit by Shotgun: Form changes (head casing shattered, red eyes) AND location immediately changes (relocates back to room Stage 0)!',
-    x: 780, y: 70
-  },
-  {
-    id: 'orville_blindspot', cat: 'animatronic', tier: 'Doorway Threat', sec: '§5.2',
-    title: 'Orville: Doorway Blindspot',
-    desc: 'Fixed doorway position. When damaged, form changes to Nightmare AND location relocates!',
-    specs: 'Canvas: 700×1000 px (Position 4: Doorway corridor)\nTotal for Orville: 4 Normal + 4 Nightmare = 8 Illustrations\nFile: spr_door_orville_pos4_norm / nm.png',
-    rules: 'Fixed anchor spot outside Right door.\nWhen hit by Harpoon: Form changes (needle teeth, bioluminescent veins) AND location immediately changes (relocates back to pool Stage 0)!',
-    x: 780, y: 280
-  },
-  {
-    id: 'sandy_blindspot', cat: 'animatronic', tier: 'Doorway Threat', sec: '§5.3',
-    title: 'Sandy: Doorway Blindspot',
-    desc: 'Fixed doorway position. When damaged, form changes to Nightmare AND location relocates!',
-    specs: 'Canvas: 700×1000 px (Position 4: Doorway corridor)\nTotal for Sandy: 4 Normal + 4 Nightmare = 8 Illustrations\nFile: spr_door_sandy_pos4_norm / nm.png',
-    rules: 'Fixed anchor spot outside Rear door.\nWhen hit by Spiked Mace: Form changes (split cobra jaw, fangs) AND location immediately changes (relocates back to Stage 0)!',
-    x: 780, y: 490
-  },
-  {
-    id: 'erle_blindspot', cat: 'animatronic', tier: 'Doorway Threat', sec: '§5.2',
-    title: 'Erle: Doorway Blindspot',
-    desc: 'Fixed doorway position. When damaged, form changes to Nightmare AND location relocates!',
-    specs: 'Canvas: 700×1000 px (Position 4: Doorway corridor)\nTotal for Erle: 4 Normal + 4 Nightmare = 8 Illustrations\nFile: spr_door_erle_pos4_norm / nm.png',
-    rules: 'Fixed anchor spot outside Left door.\nWhen hit by Electric Gun: Form changes (skeletal wings, razor talons) AND location immediately changes (relocates back to Stage 0)!',
-    x: 780, y: 700
-  },
-  {
-    id: 'boss_blindspot', cat: 'animatronic', tier: 'Final Boss', sec: '§5.7',
-    title: 'True Final Boss (Night 6)',
-    desc: 'Chimera Amalgamation of all 4 Nightmare animatronics. Multi-door stalker.',
-    specs: 'Canvas: 800×1100 px\n3 Combat Phase Sprites\nPPU: 100 | File: spr_boss_phase1..3.png',
-    rules: 'Eldritch fusion: Lion mane, Orca jaw, Eagle talons, and Snake coils entwined into one terrifying robotic monstrosity.\nAttacks all 4 doors unpredictably.',
-    x: 780, y: 910
-  },
+  // Col 3: Cast, Doorways & Jumpscares (x: 680)
+  { id: 'v1-art-doorway', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · Cast',
+    title: '4 Mascots: Doorway\nSprites (Norm & NM)',
+    desc: 'Close-framed hallway/doorway sprites for Tyler, Orville, Sandy & Erle in Normal, Shattered (shadow pass) & Nightmare forms.',
+    specs: '700×1000 PNG Alpha (8 Files)\nAssets/Sprites/doorway/\ndoorway.<name>.normal/nightmare.png',
+    rules: 'Framed close to player view inside the doorway; Shattered state currently uses runtime shadow/tint pass over Normal sprites.', x: 680, y: 90 },
+  { id: 'v1-art-jumpscares', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · Horror',
+    title: 'Doorway Jumpscare\nVisuals (4 Mascots)',
+    desc: 'Chest-up close-framed Normal & Nightmare jumpscare lunges with screen shake, zoom & red flash impact.',
+    specs: 'High-Res Chest-Up Framing\nNormal & Nightmare Kill Variants\nPaired w/ Pre-Kill Voice Stings',
+    rules: 'Framed closer to player camera for maximum impact without stretching aspect ratio.', x: 680, y: 330 },
+  { id: 'v1-art-vessel', ver: 'v1', cat: 'v1-cast', tier: 'V1 Shipped · 2D', sec: 'V1 · Boss',
+    title: 'The Vessel & True\nVessel Boss Sprites',
+    desc: 'Night 6 Mimic Vessel & Night 7 True Vessel chimera sprites (amalgamation of all 4 Nightmares) + boss kill visual.',
+    specs: '800×1100 PNG · 3 Phase Visuals\nMulti-Door Stalker Silhouette\nCREATE Sequence Visuals',
+    rules: 'Combines Tyler, Orville, Sandy & Erle visual motifs into a single eldritch Grail Robotics vessel.', x: 680, y: 568 },
 
-  // COL 4: 2D Jumpscares & Special Weapons (x: 1130)
-  {
-    id: 'jumpscare_tyler', cat: 'jumpscares', tier: 'Full-Screen Horror', sec: '§5.4',
-    title: 'Tyler 2D Jumpscare Sequence',
-    desc: 'Full-screen 6-8 frame animation of Tyler lunging into camera lens with snapping jaws.',
-    specs: 'Canvas: 1920×1080 px (each frame)\n6 – 8 Frames PNG Alpha\nFile: spr_jumpscare_tyler_01..08.png',
-    rules: 'Frame 1-2: Lunging out of dark doorway.\nFrame 3-5: Giant robotic lion face fills screen, jaw snaps open.\nFrame 6-8: Jaws clamp on camera, red static screen flash.',
-    x: 1130, y: 70
-  },
-  {
-    id: 'jumpscare_orville', cat: 'jumpscares', tier: 'Full-Screen Horror', sec: '§5.4',
-    title: 'Orville 2D Jumpscare Sequence',
-    desc: 'Full-screen 6-8 frame animation of massive orca jaw rising to swallow camera lens.',
-    specs: 'Canvas: 1920×1080 px (each frame)\n6 – 8 Frames PNG Alpha\nFile: spr_jumpscare_orville_01..08.png',
-    rules: 'Frame 1-3: Colossal dark silhouette rises from bottom screen with water spray.\nFrame 4-6: Triple-toothed jaw snaps shut around screen borders.',
-    x: 1130, y: 280
-  },
-  {
-    id: 'jumpscare_sandy', cat: 'jumpscares', tier: 'Full-Screen Horror', sec: '§5.4',
-    title: 'Sandy 2D Jumpscare Sequence',
-    desc: 'Full-screen 6-8 frame animation: lightning serpentine strike biting directly into viewer.',
-    specs: 'Canvas: 1920×1080 px (each frame)\n6 – 8 Frames PNG Alpha\nFile: spr_jumpscare_sandy_01..08.png',
-    rules: 'Frame 1-2: Cobra hood flares in background.\nFrame 3-5: Rapid strike blur directly into camera.\nFrame 6-8: Fangs embed in screen, green venom drips down.',
-    x: 1130, y: 490
-  },
-  {
-    id: 'jumpscare_erle', cat: 'jumpscares', tier: 'Full-Screen Horror', sec: '§5.4',
-    title: 'Erle 2D Jumpscare Sequence',
-    desc: 'Full-screen 6-8 frame animation: razor talons rake diagonally across the camera glass.',
-    specs: 'Canvas: 1920×1080 px (each frame)\n6 – 8 Frames PNG Alpha\nFile: spr_jumpscare_erle_01..08.png',
-    rules: 'Frame 1-2: Wings spread wide blocking entire corridor.\nFrame 3-5: Talons slash across screen causing diagonal glass crack overlays.\nFrame 6-8: Screeching beak bites down.',
-    x: 1130, y: 700
-  },
-  {
-    id: 'jumpscare_boss', cat: 'jumpscares', tier: 'Final Horror', sec: '§5.4',
-    title: 'Boss Amalgamation Jumpscare',
-    desc: 'Full-screen 8-10 frame animation of the Night 6 True Boss crushing the player into void.',
-    specs: 'Canvas: 1920×1080 px (each frame)\n8 – 10 Frames PNG Alpha\nFile: spr_jumpscare_boss_01..10.png',
-    rules: 'Horrific chaos: Orca jaws clamp from left, Eagle talons shred from right, Snake coils choke from above, Tyler skull roars into center.',
-    x: 1130, y: 910
-  },
-  {
-    id: 'weapons_art', cat: 'jumpscares', tier: 'Counter Arsenal', sec: '§5.5',
-    title: '4 Special Counter-Weapons',
-    desc: 'Shotgun, Stun Gun, Harpoon, and Spiked Mace. 512px icons + 800px in-hand firing sprites.',
-    specs: 'Icons: 512×512 px (4 total)\nIn-Hand Firing: 800×500 px (4 total)\nFile: spr_weapon_shotgun/gun/harpoon/mace.png',
-    rules: 'Shotgun: 12-gauge with orange muzzle blast (Tyler).\nElectric Gun: Taser prongs with blue lightning arcs (Erle).\nHarpoon: Steel cable spear launcher (Orville).\nSpiked Mace: Bloodstained iron flanges (Sandy).',
-    x: 1130, y: 1120
-  },
+  // Col 4: Weapons, Shops & VHS (x: 990)
+  { id: 'v1-art-weapons', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · 2D', sec: 'V1 · Arsenal',
+    title: '4 Counter-Weapons\n& Soul Breaker Art',
+    desc: 'Spiked Mace (Sandy), Harpoon (Orville), Electric Gun (Erle), Shotgun (Tyler) + Night 7 Soul Breaker icons & firing visuals.',
+    specs: 'Icons: 512×512 PNG Alpha\nFiring Visuals: 800×500 PNG\n1 Use/Run Permanent Unlocks',
+    rules: 'Distinct silhouette and muzzle/spark FX per mascot counter-weapon.', x: 990, y: 90 },
+  { id: 'v1-art-shops', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · 2D', sec: 'V1 · Economy',
+    title: 'Mara\'s Shop (v2) &\nSoul Shop (v2) UI Art',
+    desc: 'Updated shop.v2 & 3-slot soulshop.v2 backgrounds, mascot header icons, Soul Coin token, Paycheck clipboard & Mara Tip Jar.',
+    specs: '1920×1080 Shop Plates (shop.v2 / soulshop.v2)\n3-Slot Soul Shop Alignment\nSoul Coin Token + Clipboard',
+    rules: 'Soul Shop strictly displays 3 aligned relic slots per mascot tab matching reference layout.', x: 990, y: 330 },
+  { id: 'v1-art-vhs', ver: 'v1', cat: 'v1-econ', tier: 'V1 Shipped · Pixel', sec: 'V1 · Minigames',
+    title: '4 Pixel-Art VHS\nMinigame Sprite Packs',
+    desc: 'FNAF-style retro arcade pixel-art PNG sets for Sandy, Orville, Erle & Tyler flashbacks + CREATE Vessel sequence.',
+    specs: 'Assets/Sprites/minigames/*.png\nPoint-Filtered Pixel Art + VHS Scanlines\nWalk Cycles, Victims, Props & BGs',
+    rules: 'Crisp Point filter mode with VHS tracking distortion and chromatic aberration overlay.', x: 990, y: 568 },
 
-  // COL 5: Economy, Shops & Minigames (x: 1480)
-  {
-    id: 'salary_art', cat: 'economy', tier: 'Run Economy', sec: '§6.1',
-    title: 'Night End Salary Clipboard',
-    desc: 'Stained shift breakdown clipboard, bloodstained banknotes, and red repair deduction stamp.',
-    specs: 'Canvas: 1920×1080 px\nClipboard + Paper + Dollar Bills + Stamp\nFile: spr_salary_clipboard.png',
-    rules: 'Grungy clipboard on wooden desk.\nPrinted paycheck with line items: Base Salary, Clean Night Bonus, Door Repair Deductions.\nRed rubber stamp: "REPAIRS DEDUCTED".',
-    x: 1480, y: 70
-  },
-  {
-    id: 'shop_art', cat: 'economy', tier: 'Roguelite Shop', sec: '§6.2',
-    title: 'Normal Shop UI & 12 Icons',
-    desc: 'Vending kiosk interface, sold-out stickers, price tags, and 12 upgrade item icons.',
-    specs: 'Screen: 1920×1080 px\n12 Icons: 256×256 px each\nFile: spr_shop_ui.png / spr_icon_*.png',
-    rules: 'Icons needed: Reinforced Door Shutter, Solar Battery, Motion Sensor, Heavy Spring, Coffee Thermos, Repair Wrench, Faster Hand-Crank, Camera Filter, etc.',
-    x: 1480, y: 280
-  },
-  {
-    id: 'soul_shop_art', cat: 'economy', tier: 'Meta Progression', sec: '§6.3',
-    title: 'Soul Shop & Soul Coins',
-    desc: 'Occult arcane altar interface, glowing purple/gold Soul Coin token, and cursed unlock icons.',
-    specs: 'Screen: 1920×1080 px\nSoul Coin Token: 256×256 px\nFile: spr_soul_shop_ui.png / spr_soul_coin.png',
-    rules: 'Dark mystical purple/black aesthetic.\nCarved Soul Coin with animal skull insignia.\nPermanent meta-progression unlock cards with ancient wax seals.',
-    x: 1480, y: 490
-  },
-  {
-    id: 'minigames_art', cat: 'economy', tier: 'Minigames', sec: '§6.4',
-    title: '3 Maintenance Minigames',
-    desc: 'Wire Splicing junction box, Pressure Boiler levers, and Memory sequencing animal keypad.',
-    specs: 'Canvas: 1024×768 px (each minigame)\nComponents: Cut Wires, Brass Levers, Buttons\nFile: spr_minigame_wires/levers/memory.png',
-    rules: 'Wires: 4 severed colored wires (Red, Blue, Yellow, Green) + electrical sparks.\nLevers: Industrial boiler panel with 3 brass lever switches and analog needles.\nMemory: 4 flashing animal face buttons.',
-    x: 1480, y: 700
-  },
+  // Col 5 & 6: Gazette, Menu, Screens & HUD (x: 1300 & 1610)
+  { id: 'v1-art-gazette', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D', sec: 'V1 · Gazette',
+    title: '2-Page Dallas County\nGazette & Portraits',
+    desc: 'FNAF 2-style 2-page clickable Newspaper.png layout with zoomed transparent-BG mascot head portraits.',
+    specs: 'Assets/Sprites/Newspaper.png\nAspect-Preserved Zoomed Head Crops\nTransparent Alpha (No Gray BG)',
+    rules: 'Preserve aspect ratio on all mascot mugshots with deep zoom onto face/head and clean alpha cutout.', x: 1300, y: 195 },
+  { id: 'v1-art-menu', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D/3D', sec: 'V1 · Main Menu',
+    title: 'Main Menu Logo &\n3D Office Diorama',
+    desc: 'Official mainmenu.logo over a 45° top-down rotating 3D office diorama where doorway animatronics periodically appear.',
+    specs: 'mainmenu.logo PNG Alpha\n360° Slow-Rotating 45° Office Scene\nHallway Animatronic Silhouettes',
+    rules: 'No desk computer on menu; compact spacing under Continue when no active night progression exists.', x: 1300, y: 475 },
+  { id: 'v1-art-screens', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D', sec: 'V1 · Screens',
+    title: 'Win, Death & Night\nSummary Screens',
+    desc: 'Custom winscreen & deathscreen layered art, buttons2 summary controls, KNYuanmo typography & 6 AM transition.',
+    specs: 'Assets/Sprites/Win and Death screens/\nbuttons2 Spritesheet · kn_yuanmo Font\nClean Unobstructed 6 AM Screen',
+    rules: 'All HUD/mask/clock layers hide completely during 6 AM cutscene and Victory/Death screens.', x: 1610, y: 195 },
+  { id: 'v1-art-ui', ver: 'v1', cat: 'v1-ui', tier: 'V1 Shipped · 2D', sec: 'V1 · HUD & Codex',
+    title: 'HUD, Mask, Settings\n& Gothic Codex UI',
+    desc: 'Sliding Status rear panel [Z], Desk Mask overlay, Gothic Codex styled with Settings assets, custom sliders & toggles.',
+    specs: 'KNYuanmo Unified Font Family\nSettings-Styled Gothic Codex Frames\nDiegetic Gauges & Threat Indicators',
+    rules: 'No floating top-center animatronic arrival banners; crisp readable text with zero blur.', x: 1610, y: 475 },
 
-  // COL 6: UI, Atmosphere & Core Screens (x: 1830)
-  {
-    id: 'lore_posters', cat: 'ui', tier: 'Environmental Lore', sec: '§7.3',
-    title: 'Office Posters & Notes',
-    desc: 'Wall decor posters, OSHA safety signs, child crayon drawings, and bloodstained sticky notes.',
-    specs: 'Posters: 300×500 px (each, 4 total)\nSticky Notes: 200×200 px (each, 6 total)\nFile: spr_poster_tyler/safety/drawing.png',
-    rules: '1994 Tyler & Friends concert poster with fading colors.\nOSHA "Report All Animal Bites" sign.\nDisturbed child crayon drawing of animal mascots surrounding a frightened child.',
-    x: 1830, y: 70
-  },
-  {
-    id: 'hud_elements', cat: 'ui', tier: 'Diegetic HUD', sec: '§7.4',
-    title: 'Diegetic HUD Elements',
-    desc: 'Digital LED clock numbers, battery lightning gauge, door durability bars, warning arrows.',
-    specs: 'UI Spritesheet\nFormat: PNG 32-bit Transparent\nFile: spr_hud_gauges.png / spr_hud_arrows.png',
-    rules: 'LED 7-segment digital clock display (12 AM to 6 AM).\nBattery level cylinder with green/yellow/red segments.\nLarge pulsing directional threat arrows (Left, Up, Right, Down) with reaction countdown timer frames.',
-    x: 1830, y: 280
-  },
-  {
-    id: 'core_screens', cat: 'ui', tier: 'Core Flow', sec: '§3.1',
-    title: 'Core Run Flow Screens',
-    desc: 'Main Title Logo, 12 AM Night Intro, "YOU ARE DEAD" Newspaper, and 6 AM Victory Dawn.',
-    specs: 'Canvas: 1920×1080 px (each)\nTitle Logo: 1000×400 px Transparent\nFile: spr_menu_bg.png / spr_gameover.png',
-    rules: 'Main Menu: Distressed neon Tylerland logo over dark empty office.\n12 AM Splash: Grandfather clock chiming midnight.\nGame Over: Newspaper clipping: "Night Guard Missing After Shift".\n6 AM Victory: Morning golden dawn light breaking through office window with cheering bells.',
-    x: 1830, y: 490
-  }
+  // ==================== V2 PLANNED ART PACKAGES (18) ====================
+  // Col 1: New Map & Floor Layers (x: 60)
+  { id: 'v2-art-dream-distort', ver: 'v2', cat: 'v2-env', tier: 'V2 · Concept §2', sec: 'V2 · Dream Layer',
+    title: 'Dream Phase Distortion\nOverlays (Lower Floor)',
+    desc: 'Progressive visual corruption layers for the underground office reflecting Elliot\'s guilt, Percy memories & animatronic damage.',
+    specs: '3–4 Corruption Tiers (Subtle → Severe)\nWarped Posters, Grime, Flicker & Lighting\nAlpha Decal & Wall Variant Sheets',
+    rules: 'Must escalate smoothly as animatronics are damaged into Nightmare forms without obscuring doorway silhouettes.', x: 60, y: 1018 },
+  { id: 'v2-art-new-map', ver: 'v2', cat: 'v2-env', tier: 'V2 · Phase 1', sec: 'V2 · Map Kit',
+    title: 'New Map Architecture\n(Lower & Upper Rooms)',
+    desc: 'Modular room walls, corridors, doorway frames, and camera feed backdrops supporting data-driven MapDefinition layouts.',
+    specs: 'Modular Wall/Doorway/Corridor Kit\n1920×1080 New Camera Room BGs\n100 PPU Consistent Lighting Pass',
+    rules: 'Designed for arbitrary station counts and dynamic animatronic pool assignments beyond fixed 0–3 doors.', x: 60, y: 1266 },
+  { id: 'v2-art-reality-env', ver: 'v2', cat: 'v2-env', tier: 'V2 · Ch. 2 (TBD)', sec: 'V2 · Concept §3', tbd: true,
+    title: 'Reality Phase — Upper\nFloor Art (TBD)',
+    desc: 'Real-world Tylerland Upper Floor rooms, surveillance camera feeds & gritty grounded lighting after Elliot awakens.',
+    specs: 'Grounded Real-World Palette vs Dream\nUpper Floor Camera Feed Pack (TBD)\nFinal Room Count Pending Gameplay Spec',
+    rules: 'Visually distinct from the surreal Lower Floor dreamscape; camera system art remains core while mechanics are TBD.', x: 60, y: 1514 },
+
+  // Col 2: Explorable 3D HUBs — Concept Draft V2 (x: 370)
+  { id: 'v2-art-bar-hub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D HUB', sec: 'V2 · Concept §4.1', is3d: true,
+    title: 'Dream HUB — The Bar\n(3D Environment)',
+    desc: 'Freely explorable 3D surreal bar between Dream nights: warm refuge that turns increasingly unsettling across runs with Vessel clues.',
+    specs: 'Compact 3D Interior (Bar, Booths, Stage)\nProgressive Run-State Lighting & Props\nHidden Memory Objects & Vessel Motifs',
+    rules: 'Initial visits feel cozy/nostalgic; subsequent runs subtly distort geometry, reflections, and background details.', x: 370, y: 1018 },
+  { id: 'v2-art-shopkeepers', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D NPCs', sec: 'V2 · Concept §4.1', is3d: true,
+    title: '2 Bar Shopkeepers &\nInteractive Shop Props',
+    desc: 'Two distinct 3D/2.5D shopkeeper characters inside The Bar HUB with idle/dialogue poses, counters, shelves & unsettling variants.',
+    specs: '2 Character Models / Billboards + Portraits\nShop Counter, Bottles, Relics & Ledger\nRun-Progressive Expression Variants',
+    rules: 'Each shopkeeper needs an unmistakable silhouette and personality separating standard gear from cursed/meta offerings.', x: 370, y: 1266 },
+  { id: 'v2-art-office-hub', ver: 'v2', cat: 'v2-hub', tier: 'V2 · 3D HUB', sec: 'V2 · Concept §4.2', is3d: true,
+    title: 'Reality HUB — 3D Office\n& Tactile Prep Props',
+    desc: 'Explorable 3D Security Office before Reality shifts with physical upgrade props: hammer/door plates, batteries, repair gear & past docs.',
+    specs: '3D Office Interior + Interactive Workbenches\nHammer, Steel Plates, Battery Banks, Tools\nExaminable Grail Robotics Past Objects',
+    rules: 'Every applied upgrade (hammered plate, installed battery, placed defense) must visibly persist inside the office.', x: 370, y: 1514 },
+
+  // Col 3: Expanded Cast & Doggy Dog (x: 680)
+  { id: 'v2-art-doggydog', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Phase 2', sec: 'V2 · New Mascot',
+    title: 'Doggy Dog — Full\nMascot Art Suite',
+    desc: 'Complete art kit for Doggy Dog: camera fixed-stage poses (Normal/Shattered/Nightmare), doorway renders, signature weapon & shop icon.',
+    specs: 'Cameras: 3 Norm + 3 NM Fixed Poses\nDoorway: 700×1000 Norm/Shattered/NM\nCounter-Weapon Icon + Firing Sprite',
+    rules: 'Follows exact V1 fixed-anchor camera rule (no lens zooming) and chest-up close doorway framing.', x: 680, y: 1018 },
+  { id: 'v2-art-pool-cast', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Phase 2', sec: 'V2 · Pool Cast',
+    title: 'Animatronic Pool — New\nMascots & Reality Variants',
+    desc: 'Modular art pipeline for additional pooled animatronics and expanded Upper Floor Reality variants across Normal & Nightmare states.',
+    specs: 'Per Mascot: 6 Cam Poses + 2 Doorways\nShop Tab Portrait + Gazette Mugshot\nConsistent 100 PPU Silhouette Scale',
+    rules: 'Every new mascot ships with clean alpha head portrait for Gazette clippings and pool-draft selection cards.', x: 680, y: 1266 },
+  { id: 'v2-art-shattered', ver: 'v2', cat: 'v2-cast', tier: 'V2 · Visual Pass', sec: 'V2 · Mid-Form',
+    title: 'True Shattered Form\nSprite Overhaul',
+    desc: 'Dedicated cracked/damaged mid-state art (exposed endo wiring, dents, scorch marks) for Sandy, Orville, Erle, Tyler & Doggy Dog.',
+    specs: 'Dedicated Shattered Doorway & Cam Art\nReplaces V1 Shadow-Tint Placeholder\nVisual Bridge: Normal → Shattered → NM',
+    rules: 'Clearly communicates damage state at a glance before the full Nightmare transformation.', x: 680, y: 1514 },
+
+  // Col 4: UI Overhaul, Items & Economy (x: 990)
+  { id: 'v2-art-ui', ver: 'v2', cat: 'v2-ui', tier: 'V2 · Phase 1', sec: 'V2 · UI Overhaul',
+    title: 'V2 Modular UI &\n3D HUB Prompt Kit',
+    desc: 'Redesigned HUD, Main Menu, Rear Panels, world-space 3D HUB interaction prompts, shift mutator cards & Codex skin.',
+    specs: '9-Slice Modular Frames & Buttons\n3D Interaction Prompts ([E] Hammer/Inspect)\n16:9 & Ultrawide Crisp Scaling',
+    rules: 'Preserves KNYuanmo typography and horror aesthetic while adding clean slots for Items, Tyler Coin & Infinity HUD.', x: 990, y: 1018 },
+  { id: 'v2-art-items', ver: 'v2', cat: 'v2-ui', tier: 'V2 · Phase 3', sec: 'V2 · Items Pack',
+    title: 'Active Items & Deployable\nGadgets Art Pack',
+    desc: '256px inventory icons, cooldown frames & placeable 3D office models for consumables and defensive gadgets.',
+    specs: 'Icons: 256×256 PNG Alpha\nBattery Cell, Jammer, Lure, Patch Kit\n3D Reality Office Placement Props',
+    rules: 'Each item needs instant silhouette readability on the shift hotbar and matching physical prop in Reality HUB.', x: 990, y: 1266 },
+  { id: 'v2-art-tylercoin', ver: 'v2', cat: 'v2-ui', tier: 'V2 · Phase 3', sec: 'V2 · Economy Art',
+    title: 'TYLER COIN & Meta-\nUpgrade Prize Counter',
+    desc: 'Signature gold-lion Tyler Coin token art, pickup/spend FX, and tiered permanent Meta-Upgrade tree / prize counter screen.',
+    specs: 'Tyler Coin Token: 256×256 + Shine Sheet\nPrize Counter / Meta-Tree Screen BG\nTier Node Icons (Locked/Owned/Max)',
+    rules: 'Visually unmistakable from green Salary ($) and purple arcane Soul Coins.', x: 990, y: 1514 },
+
+  // Col 5: VHS Minigames, Boss & Jumpscares (x: 1300)
+  { id: 'v2-art-minigames', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Phase 4', sec: 'V2 · VHS Pixel',
+    title: 'New VHS Minigame\nArt (Doggy Dog + Pool)',
+    desc: 'Retro pixel-art spritesheets, room tilesets & animated horror beat frames for Doggy Dog and every new pool mascot.',
+    specs: 'Point-Filtered Pixel Art Spritesheets\nMatches V1 FNAF-Arcade Resolution\nModular MinigameDefinition Assets',
+    rules: 'Maintain identical pixel scale and dark VHS tape palette as V1 minigames.', x: 1300, y: 1018 },
+  { id: 'v2-art-boss', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Phase 4', sec: 'V2 · Climax Art',
+    title: 'THE BOSS — Vessel\nAwakening & Finale Art',
+    desc: 'Expanded multi-phase Vessel art, Elliot Awakening transition visuals (Dream → Reality), boss stagger HUD, QTE FX & True Ending.',
+    specs: 'Multi-Phase Boss & Weakpoint Sprites\nAwakening Cutscene Frames\nBoss Health/Stagger Bar & QTE Prompts',
+    rules: 'Elevates The Vessel into the dramatic bridge between Lower Floor Dream and Upper Floor Reality.', x: 1300, y: 1266 },
+  { id: 'v2-art-jumpscares', ver: 'v2', cat: 'v2-boss', tier: 'V2 · Phase 5', sec: 'V2 · Horror FX',
+    title: 'Upgraded Multi-Frame\nJumpscares (Pool + Boss)',
+    desc: '6–10 frame jumpscare animation sequences (Normal & Nightmare variants) for Doggy Dog, new pool cast & THE BOSS.',
+    specs: '1920×1080 Alpha Frames (6–10/Mascot)\nNormal vs Nightmare Kill Sequences\nCrack / Venom / Static Overlay FX',
+    rules: 'Matches chest-up close framing and high-impact timing paired with non-blocking pre-kill voice cues.', x: 1300, y: 1514 },
+
+  // Col 6: Lore, Secrets & Infinity (x: 1610)
+  { id: 'v2-art-gazette', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 6', sec: 'V2 · Lore Drops',
+    title: 'New Gazette Clippings\n& Reality Past Docs',
+    desc: '2-page Dallas County Gazette entries for Doggy Dog & new mascots, Grail Robotics memos & examinable Percy/Elliot memorabilia.',
+    specs: '2-Page Newspaper Variants + Head Crops\n3D Inspectable Files, Photos & Blueprints\nGothic Codex Category Badges',
+    rules: 'Every inspectable document in Reality HUB must be legible on 1080p displays with KNYuanmo/typewriter styling.', x: 1610, y: 1018 },
+  { id: 'v2-art-easter', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 6', sec: 'V2 · Secrets',
+    title: 'Hallucinations &\nEaster Egg Visuals',
+    desc: 'Rare camera/poster hallucinations, Bar HUB creeping anomalies, secret Tyler Coin visuals & hidden Doggy Dog cameos.',
+    specs: 'Swap Posters, Rare Cam Silhouettes\nSubtle Bar Mirror/Shadow Variants\nSecret Codex Unlock Art',
+    rules: 'Designed to feel eerie and discoverable rather than noisy or distracting during active threats.', x: 1610, y: 1266 },
+  { id: 'v2-art-infinity', ver: 'v2', cat: 'v2-lore', tier: 'V2 · Phase 5', sec: 'V2 · Endless FX',
+    title: 'Infinity Mode Heat\nOverlays & Badges',
+    desc: 'Escalating tension/heat screen overlays, wave counter badges, boss-wave alerts & high-score trophy icons for Infinity Mode.',
+    specs: 'Heat Vignette & Static Intensity Layers\nWave Milestone Emblems (10/25/50+)\nInfinity Leaderboard Card Art',
+    rules: 'Subtle peripheral cues that heighten adrenaline as AI climbs past 20 without blocking visibility.', x: 1610, y: 1514 }
 ];
 
-// ─── BEZIER CONNECTIONS BETWEEN RELATED ASSETS ───────────────────────
+// ─── CONNECTIONS (Intra-V1, Cross V1→V2, Intra-V2) ──────────────────
 const connections = [
-  // Office Walls & Desk
-  ['wall_center','desk_computer','Desk placed lower-right'],
-  ['wall_center','wall_buttons','Door & Light buttons'],
-  ['wall_left','wall_buttons','Left Door panel'],
-  ['wall_right','wall_buttons','Right Door panel'],
-  ['wall_rear','wall_buttons','Rear Door panel'],
-  ['wall_center','door_shutters','Center Shutter in cutout'],
-  ['wall_left','door_shutters','Left Shutter in cutout'],
-  ['wall_right','door_shutters','Right Shutter in cutout'],
-  ['wall_rear','door_shutters','Rear Shutter in cutout'],
-  ['door_shutters','corridors','Corridor behind shutter'],
-  ['floor_ceiling','wall_center','Office room bounds'],
+  // Intra-V1
+  ['v1-art-walls','v1-art-darkrooms','transparent cutouts'],
+  ['v1-art-darkrooms','v1-art-doors','behind-wall shutters'],
+  ['v1-art-doors','v1-art-doorway','hallway silhouettes'],
+  ['v1-art-cams','v1-art-camfx','broken CAM 02 & decoy'],
+  ['v1-art-cams','v1-art-crt','rear-panel display'],
+  ['v1-art-cams','v1-art-doorway','room → doorway'],
+  ['v1-art-doorway','v1-art-jumpscares','breach → jumpscare'],
+  ['v1-art-doorway','v1-art-vessel','4 NM → Vessel'],
+  ['v1-art-weapons','v1-art-camfx','shotgun breaks CAM 02'],
+  ['v1-art-weapons','v1-art-doorway','Norm → Shattered/NM'],
+  ['v1-art-shops','v1-art-vhs','6 AM fork'],
+  ['v1-art-vhs','v1-art-gazette','tape → 2-page Gazette'],
+  ['v1-art-vhs','v1-art-weapons','weapon unlock'],
+  ['v1-art-menu','v1-art-doorway','menu hallway cameos'],
+  ['v1-art-screens','v1-art-shops','6 AM → Paycheck/Shop'],
+  ['v1-art-ui','v1-art-crt','consistent rear panels'],
 
-  // Desk Computer & Surveillance Feeds
-  ['desk_computer','crt_overlay','Click screen to open feeds'],
-  ['crt_overlay','cam_tyler','Feeds: CAM 02 Show Stage'],
-  ['crt_overlay','cam_erle','Feeds: CAM 01 Sheriff Station'],
-  ['crt_overlay','cam_orville','Feeds: CAM 03 Medical Bay'],
-  ['crt_overlay','cam_sandy','Feeds: CAM 04 Ball Pit'],
-  ['cam_sandy','sandy_decoy','Decoy shell left in pit'],
+  // Cross-Version Evolution (V1 → V2, Gold Dashed)
+  ['v1-art-walls','v2-art-dream-distort','guilt corruption pass'],
+  ['v1-art-darkrooms','v2-art-new-map','modular room kit'],
+  ['v1-art-cams','v2-art-reality-env','Upper Floor cam feeds'],
+  ['v1-art-shops','v2-art-bar-hub','2D shops → 3D Bar HUB'],
+  ['v1-art-shops','v2-art-shopkeepers','2 Bar shopkeepers'],
+  ['v1-art-doors','v2-art-office-hub','hammer/battery prep'],
+  ['v1-art-doorway','v2-art-doggydog','new mascot suite'],
+  ['v1-art-cams','v2-art-pool-cast','fixed-anchor pipeline'],
+  ['v1-art-doorway','v2-art-shattered','replaces shadow tint'],
+  ['v1-art-ui','v2-art-ui','modular UI overhaul'],
+  ['v1-art-weapons','v2-art-items','active loadout & props'],
+  ['v1-art-shops','v2-art-tylercoin','new meta currency'],
+  ['v1-art-vhs','v2-art-minigames','modular VHS pixel packs'],
+  ['v1-art-vessel','v2-art-boss','Awakening & Finale'],
+  ['v1-art-jumpscares','v2-art-jumpscares','multi-frame upgrade'],
+  ['v1-art-gazette','v2-art-gazette','new cases & 3D docs'],
+  ['v1-art-camfx','v2-art-easter','hallucinations & secrets'],
+  ['v1-art-screens','v2-art-infinity','endless wave overlays'],
 
-  // Camera Feeds to Doorway Blindspots
-  ['cam_tyler','tyler_blindspot','Leaves stage -> Center Door'],
-  ['cam_orville','orville_blindspot','Leaves tank -> Right Door'],
-  ['cam_sandy','sandy_blindspot','Leaves pit -> Rear Door'],
-  ['sandy_decoy','sandy_blindspot','Shell in pit tricks guard!'],
-  ['cam_erle','erle_blindspot','Leaves desk -> Left Door'],
-
-  // Corridors to Blindspots
-  ['corridors','tyler_blindspot','Silhouette in doorway'],
-  ['corridors','orville_blindspot','Silhouette in doorway'],
-  ['corridors','sandy_blindspot','Silhouette in doorway'],
-  ['corridors','erle_blindspot','Silhouette in doorway'],
-
-  // Blindspots to Jumpscares
-  ['tyler_blindspot','jumpscare_tyler','Timer reaches 0s -> Jumpscare'],
-  ['orville_blindspot','jumpscare_orville','Timer reaches 0s -> Jumpscare'],
-  ['sandy_blindspot','jumpscare_sandy','Timer reaches 0s -> Jumpscare'],
-  ['erle_blindspot','jumpscare_erle','Timer reaches 0s -> Jumpscare'],
-
-  // Boss
-  ['tyler_blindspot','boss_blindspot','Amalgamation constituent'],
-  ['orville_blindspot','boss_blindspot','Amalgamation constituent'],
-  ['sandy_blindspot','boss_blindspot','Amalgamation constituent'],
-  ['erle_blindspot','boss_blindspot','Amalgamation constituent'],
-  ['boss_blindspot','jumpscare_boss','Night 6 Chimera kill'],
-
-  // Weapons
-  ['tyler_blindspot','weapons_art','Shotgun fires at Tyler'],
-  ['weapons_art','cam_tyler_smashed','Shotgun triggers CAM 02 smash!'],
-  ['erle_blindspot','weapons_art','Stun Gun zaps Erle'],
-  ['orville_blindspot','weapons_art','Harpoon impales Orville'],
-  ['sandy_blindspot','weapons_art','Mace smashes Sandy'],
-
-  // Economy & Progression
-  ['jumpscare_tyler','core_screens','Triggers Game Over screen'],
-  ['core_screens','salary_art','6 AM Victory -> Salary check'],
-  ['salary_art','shop_art','Spend salary at Shop'],
-  ['salary_art','minigames_art','Maintenance between nights'],
-  ['minigames_art','soul_shop_art','Rewards Soul Coins'],
-  ['soul_shop_art','weapons_art','Unlocks permanent weapons'],
-
-  // UI & Lore
-  ['wall_buttons','hud_elements','Button states reflect HUD'],
-  ['lore_posters','wall_center','Posters mounted on walls'],
-  ['hud_elements','core_screens','Clocks and victory bells']
+  // Intra-V2
+  ['v2-art-dream-distort','v2-art-bar-hub','unsettling run shifts'],
+  ['v2-art-new-map','v2-art-dream-distort','Lower Floor geometry'],
+  ['v2-art-new-map','v2-art-reality-env','Upper Floor geometry'],
+  ['v2-art-bar-hub','v2-art-shopkeepers','Bar counter & NPCs'],
+  ['v2-art-bar-hub','v2-art-boss','Vessel foreshadowing'],
+  ['v2-art-bar-hub','v2-art-easter','Bar anomalies'],
+  ['v2-art-boss','v2-art-reality-env','Awakening → Upper Floor'],
+  ['v2-art-reality-env','v2-art-office-hub','pre-night 3D Office'],
+  ['v2-art-office-hub','v2-art-items','placed defense props'],
+  ['v2-art-office-hub','v2-art-gazette','inspectable past docs'],
+  ['v2-art-doggydog','v2-art-pool-cast','pool registration'],
+  ['v2-art-doggydog','v2-art-minigames','Doggy Dog VHS'],
+  ['v2-art-doggydog','v2-art-jumpscares','Doggy Dog scare'],
+  ['v2-art-pool-cast','v2-art-shattered','3-form parity'],
+  ['v2-art-pool-cast','v2-art-minigames','per-mascot VHS'],
+  ['v2-art-ui','v2-art-items','item hotbar UI'],
+  ['v2-art-ui','v2-art-tylercoin','coin & prize UI'],
+  ['v2-art-ui','v2-art-infinity','Infinity heat HUD'],
+  ['v2-art-minigames','v2-art-gazette','2-page counter files'],
+  ['v2-art-boss','v2-art-jumpscares','boss kill frames'],
+  ['v2-art-gazette','v2-art-easter','hidden clues'],
+  ['v2-art-tylercoin','v2-art-infinity','milestone badges']
 ];
 
-// ─── STATE ──────────────────────────────────────────────────────────
+const STORE_KEY = 'tylerland_v2_art_done';
+let doneSet = new Set(JSON.parse(localStorage.getItem(STORE_KEY) || '[]'));
+
 const canvasEl = document.getElementById('canvas');
 const world    = document.getElementById('world');
 const svg      = document.getElementById('connections');
@@ -710,30 +682,75 @@ let selectedNode = null;
 let showConns = true;
 let showSpecs = true;
 let isListView = false;
+let verFilter = 'all';
 
-// ─── CREATE GRAPH NODES ─────────────────────────────────────────────
+// Render Zones, Divider & V2 Headers
+const zoneEls = {};
+ZONES.forEach(z => {
+  const d = document.createElement('div');
+  d.className = `zone-box ${z.cls}`;
+  d.style.left = z.x + 'px'; d.style.top = z.y + 'px';
+  d.style.width = z.w + 'px'; d.style.height = z.h + 'px';
+  d.innerHTML = `<div class="zone-banner"><span class="zb-title">${z.title}</span><span class="zb-sub">${z.sub}</span></div>`;
+  world.appendChild(d);
+  zoneEls[z.cls] = d;
+});
+
+const dividerEl = document.createElement('div');
+dividerEl.className = 'divider-strip';
+dividerEl.style.left = '30px'; dividerEl.style.top = '825px'; dividerEl.style.width = '1850px';
+dividerEl.innerHTML = `<div class="divider-line"></div><span>▲ V1 SHIPPED 2D ART BASELINE (16) &nbsp;│&nbsp; V2 PLANNED 2D &amp; 3D HUB ART PLAN (18) ▼</span><div class="divider-line"></div>`;
+world.appendChild(dividerEl);
+
+const v2HeaderEls = [];
+V2_COL_HEADERS.forEach(ch => {
+  const h = document.createElement('div');
+  h.className = 'col-header';
+  h.style.left = ch.x + 'px'; h.style.top = ch.y + 'px';
+  h.innerHTML = `<div class="ch-num">${ch.num}</div><div class="ch-name">${ch.name}</div>`;
+  world.appendChild(h);
+  v2HeaderEls.push(h);
+});
+
+// Create Nodes
 const nodeEls = {};
 nodes.forEach(n => {
-  const connCount = connections.filter(([f, t]) => f === n.id || t === n.id).length;
+  const isV1 = n.ver === 'v1';
+  const isDone = isV1 ? true : doneSet.has(n.id);
   const el = document.createElement('div');
-  el.className = `node cat-${n.cat}`;
+  el.className = `node cat-${n.cat}` + (!isV1 && isDone ? ' done' : '');
   el.id = `node-${n.id}`;
+  const badge3d = n.is3d ? `<span class="ver-pill ver-3d">3D</span>` : '';
+  const badgeTbd = n.tbd ? `<span class="ver-pill ver-tbd">TBD</span>` : '';
+  const rightCtrl = isV1
+    ? `<span style="font-size:10px;color:#86efac;font-weight:800;">✓ BUILT</span>`
+    : `<div class="node-check" title="Toggle Completed">${isDone ? '✓' : ''}</div>`;
   el.innerHTML = `
-    <div class="node-section">${n.sec} · ${n.tier}</div>
-    <div class="node-title">${n.title}</div>
+    <div class="node-top">
+      <div><span class="ver-pill ${isV1 ? 'ver-v1' : 'ver-v2'}">${isV1 ? 'V1' : 'V2'}</span>${badge3d}${badgeTbd}</div>
+      ${rightCtrl}
+    </div>
+    <div class="node-title">${n.title.replace(/\n/g, '<br>')}</div>
     <div class="node-desc">${n.desc}</div>
     <div class="node-specs">${n.specs.replace(/\n/g, '<br>')}</div>
-    <div class="node-footer">
-      <span class="node-tier">${n.cat.toUpperCase()}</span>
-      <span class="node-conn-count">⇄ ${connCount} links</span>
-    </div>
+    <div class="node-tier">${n.tier}</div>
   `;
   el.style.left = n.x + 'px';
   el.style.top  = n.y + 'px';
   world.appendChild(el);
   nodeEls[n.id] = el;
 
-  // Mouse Drag
+  const chk = el.querySelector('.node-check');
+  if (chk) {
+    chk.addEventListener('mousedown', e => e.stopPropagation());
+    chk.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    chk.addEventListener('click', e => {
+      e.stopPropagation();
+      if (doneSet.has(n.id)) doneSet.delete(n.id); else doneSet.add(n.id);
+      saveDone();
+    });
+  }
+
   let dragging = false, dx = 0, dy = 0;
   el.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
@@ -748,18 +765,14 @@ nodes.forEach(n => {
     if (!dragging) return;
     n.x = (e.clientX - panX) / scale - dx;
     n.y = (e.clientY - panY) / scale - dy;
-    el.style.left = n.x + 'px';
-    el.style.top  = n.y + 'px';
-    drawConnections();
-    drawMinimap();
+    el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+    drawConnections(); drawMinimap();
   });
   document.addEventListener('mouseup', () => {
     if (dragging) { dragging = false; el.style.zIndex = selectedNode === n.id ? 15 : 2; }
   });
 
-  // Touch Drag for Mobile
-  let touchStartPos = { x: 0, y: 0 };
-  let hasMovedNode = false;
+  let touchStartPos = { x: 0, y: 0 }, hasMovedNode = false;
   el.addEventListener('touchstart', e => {
     if (e.touches.length === 1) {
       e.stopPropagation();
@@ -767,34 +780,59 @@ nodes.forEach(n => {
       touchStartPos = { x: t.clientX, y: t.clientY };
       dx = (t.clientX - panX) / scale - n.x;
       dy = (t.clientY - panY) / scale - n.y;
-      el.style.zIndex = 50;
-      hasMovedNode = false;
+      el.style.zIndex = 50; hasMovedNode = false;
     }
   }, { passive: true });
-
   el.addEventListener('touchmove', e => {
     if (e.touches.length === 1) {
       const t = e.touches[0];
-      const dist = Math.hypot(t.clientX - touchStartPos.x, t.clientY - touchStartPos.y);
-      if (dist > 4) {
+      if (Math.hypot(t.clientX - touchStartPos.x, t.clientY - touchStartPos.y) > 5) {
         hasMovedNode = true;
         n.x = (t.clientX - panX) / scale - dx;
         n.y = (t.clientY - panY) / scale - dy;
-        el.style.left = n.x + 'px';
-        el.style.top  = n.y + 'px';
-        drawConnections();
-        drawMinimap();
+        el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+        drawConnections(); drawMinimap();
       }
     }
   }, { passive: true });
-
   el.addEventListener('touchend', () => {
     el.style.zIndex = selectedNode === n.id ? 15 : 2;
     if (!hasMovedNode) selectNode(n.id);
   });
 });
 
-// ─── SELECTION & INSPECTOR ──────────────────────────────────────────
+function saveDone() {
+  localStorage.setItem(STORE_KEY, JSON.stringify([...doneSet]));
+  updateProgressUI();
+}
+
+function updateProgressUI() {
+  const v2Nodes = nodes.filter(n => n.ver === 'v2');
+  const count = v2Nodes.filter(n => doneSet.has(n.id)).length;
+  document.getElementById('progPill').textContent = `V2 Art: ${count} / ${v2Nodes.length} Done`;
+  v2Nodes.forEach(n => {
+    const el = nodeEls[n.id];
+    const isD = doneSet.has(n.id);
+    el.classList.toggle('done', isD);
+    const chk = el.querySelector('.node-check');
+    if (chk) chk.textContent = isD ? '✓' : '';
+  });
+  if (selectedNode) updateInspector(selectedNode);
+  if (isListView) renderListView();
+}
+
+function setVersionFilter(mode) {
+  verFilter = mode;
+  ['all','v1','v2'].forEach(m => document.getElementById('f-' + m).classList.toggle('active', m === mode));
+  nodes.forEach(n => nodeEls[n.id].classList.toggle('dimmed', mode !== 'all' && n.ver !== mode));
+  zoneEls['zone-v1'].style.opacity = mode === 'v2' ? '0.18' : '1';
+  zoneEls['zone-v2'].style.opacity = mode === 'v1' ? '0.18' : '1';
+  dividerEl.style.opacity = mode === 'all' ? '1' : '0.25';
+  v2HeaderEls.forEach(h => h.style.opacity = mode === 'v1' ? '0.15' : '1');
+  drawConnections();
+  fitVisible();
+}
+
 function selectNode(id) {
   selectedNode = id;
   const peerIds = new Set();
@@ -802,177 +840,173 @@ function selectNode(id) {
     if (f === id) peerIds.add(t);
     if (t === id) peerIds.add(f);
   });
-
   nodes.forEach(n => {
     const el = nodeEls[n.id];
     el.classList.toggle('selected', n.id === id);
     el.classList.toggle('connected-peer', peerIds.has(n.id));
   });
-
   updateInspector(id);
-  drawConnections();
-  drawMinimap();
-}
-
-function clearSelection() {
-  selectedNode = null;
-  nodes.forEach(n => {
-    const el = nodeEls[n.id];
-    el.classList.remove('selected', 'connected-peer');
-  });
-  document.getElementById('inspector').classList.remove('visible');
   drawConnections();
   drawMinimap();
 }
 
 function updateInspector(id) {
   const n = nodes.find(x => x.id === id);
-  const insp = document.getElementById('inspector');
-  if (!n) { insp.classList.remove('visible'); return; }
+  if (!n) return;
+  document.getElementById('inspector').classList.add('visible');
+  document.getElementById('insMeta').textContent = `${n.ver.toUpperCase()} · ${n.tier} · ${n.sec}`;
+  document.getElementById('insTitle').textContent = n.title.replace(/\n/g, ' ');
+  document.getElementById('insDesc').textContent = n.desc;
+  document.getElementById('insSpecs').textContent = n.specs;
+  document.getElementById('insRules').textContent = n.rules;
 
-  document.getElementById('insp-title').textContent = n.title;
-  document.getElementById('insp-meta').textContent = `${n.sec} · ${n.tier} · ${n.cat.toUpperCase()}`;
-  document.getElementById('insp-desc').textContent = n.desc;
-  document.getElementById('insp-specs').textContent = n.specs;
-  document.getElementById('insp-rules').textContent = n.rules;
+  const peersEl = document.getElementById('insPeers');
+  peersEl.innerHTML = '';
+  const rel = connections.filter(([f, t]) => f === id || t === id);
+  if (!rel.length) {
+    peersEl.innerHTML = '<span style="font-size:11px;color:#64748b;">No linked art packs</span>';
+  } else {
+    rel.forEach(([f, t, lbl]) => {
+      const otherId = f === id ? t : f;
+      const other = nodes.find(x => x.id === otherId);
+      if (!other) return;
+      const isCross = other.ver !== n.ver;
+      const chip = document.createElement('span');
+      chip.className = 'peer-chip' + (isCross ? ' cross' : '');
+      chip.textContent = `${f === id ? '→' : '←'} [${other.ver.toUpperCase()}] ${other.title.replace(/\n/g, ' ')}`;
+      chip.title = lbl || '';
+      chip.onclick = () => focusNode(otherId);
+      peersEl.appendChild(chip);
+    });
+  }
 
-  const related = connections.filter(([f, t]) => f === id || t === id);
-  const connsEl = document.getElementById('insp-conns');
-  connsEl.innerHTML = related.map(([f, t, lbl]) => {
-    const otherId = f === id ? t : f;
-    const dir = f === id ? '→' : '←';
-    const other = nodes.find(x => x.id === otherId);
-    const labelStr = lbl ? ` (${lbl})` : '';
-    return `<span class="conn-pill" onclick="focusNode('${otherId}')">${dir} ${other ? other.title : otherId}${labelStr}</span>`;
-  }).join('');
-
-  insp.classList.add('visible');
+  const btn = document.getElementById('insDoneBtn');
+  if (n.ver === 'v1') {
+    btn.style.display = 'none';
+  } else {
+    btn.style.display = 'block';
+    const isD = doneSet.has(id);
+    btn.classList.toggle('is-done', isD);
+    btn.textContent = isD ? '↺ Mark V2 Art Incomplete' : '✓ Mark V2 Art Completed';
+  }
 }
 
 function focusNode(id) {
   const n = nodes.find(x => x.id === id);
   if (!n) return;
+  if (verFilter !== 'all' && n.ver !== verFilter) setVersionFilter('all');
   selectNode(id);
   const vw = window.innerWidth, vh = window.innerHeight;
-  panX = vw / 2 - (n.x + 135) * scale;
-  panY = (vh < 768 ? vh * 0.35 : vh / 2) - (n.y + 80) * scale;
-  applyTransform();
-  drawConnections();
+  panX = vw / 2 - (n.x + 128) * scale;
+  panY = vh / 2 - (n.y + 85) * scale;
+  applyTransform(); drawConnections();
 }
 
-// ─── MOUSE PAN & WHEEL ZOOM ─────────────────────────────────────────
+function toggleSelectedDone() {
+  if (!selectedNode) return;
+  const n = nodes.find(x => x.id === selectedNode);
+  if (!n || n.ver === 'v1') return;
+  if (doneSet.has(selectedNode)) doneSet.delete(selectedNode); else doneSet.add(selectedNode);
+  saveDone();
+}
+
+function clearSelection() {
+  selectedNode = null;
+  document.getElementById('inspector').classList.remove('visible');
+  nodes.forEach(n => nodeEls[n.id].classList.remove('selected', 'connected-peer'));
+  drawConnections(); drawMinimap();
+}
+
+// Pan & Zoom
 canvasEl.addEventListener('mousedown', e => {
   if (e.target === canvasEl || e.target === world || e.target === svg) {
-    isPanning = true;
-    panStartX = e.clientX - panX;
-    panStartY = e.clientY - panY;
+    isPanning = true; panStartX = e.clientX - panX; panStartY = e.clientY - panY;
     canvasEl.classList.add('dragging');
     if (selectedNode) clearSelection();
   }
 });
 document.addEventListener('mousemove', e => {
   if (!isPanning) return;
-  panX = e.clientX - panStartX;
-  panY = e.clientY - panStartY;
-  applyTransform();
+  panX = e.clientX - panStartX; panY = e.clientY - panStartY; applyTransform();
 });
-document.addEventListener('mouseup', () => {
-  isPanning = false;
-  canvasEl.classList.remove('dragging');
-});
-
+document.addEventListener('mouseup', () => { isPanning = false; canvasEl.classList.remove('dragging'); });
 canvasEl.addEventListener('wheel', e => {
   e.preventDefault();
   const factor = e.deltaY > 0 ? 0.92 : 1.08;
-  const newScale = Math.max(0.15, Math.min(3.5, scale * factor));
+  const newScale = Math.max(0.16, Math.min(2.4, scale * factor));
   panX = e.clientX - (e.clientX - panX) * (newScale / scale);
   panY = e.clientY - (e.clientY - panY) * (newScale / scale);
-  scale = newScale;
-  applyTransform();
+  scale = newScale; applyTransform();
 }, { passive: false });
 
-// ─── TOUCH PAN & PINCH ZOOM ─────────────────────────────────────────
-let initialPinchDist = 0, initialPinchScale = 1;
-let touchPanStartX = 0, touchPanStartY = 0;
-let canvasTouchMoved = false;
-
+let initialPinchDist = 0, initialPinchScale = 1, touchPanStartX = 0, touchPanStartY = 0, canvasTouchMoved = false;
 canvasEl.addEventListener('touchstart', e => {
   if (e.target !== canvasEl && e.target !== world && e.target !== svg) return;
   if (e.touches.length === 1) {
-    isPanning = true;
-    canvasTouchMoved = false;
-    touchPanStartX = e.touches[0].clientX - panX;
-    touchPanStartY = e.touches[0].clientY - panY;
+    isPanning = true; canvasTouchMoved = false;
+    touchPanStartX = e.touches[0].clientX - panX; touchPanStartY = e.touches[0].clientY - panY;
   } else if (e.touches.length === 2) {
     isPanning = false;
-    const t1 = e.touches[0], t2 = e.touches[1];
-    initialPinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    initialPinchDist = Math.hypot(e.touches[1].clientX - e.touches[0].clientX, e.touches[1].clientY - e.touches[0].clientY);
     initialPinchScale = scale;
   }
 }, { passive: true });
-
 canvasEl.addEventListener('touchmove', e => {
   if (isPanning && e.touches.length === 1) {
     canvasTouchMoved = true;
-    panX = e.touches[0].clientX - touchPanStartX;
-    panY = e.touches[0].clientY - touchPanStartY;
-    applyTransform();
+    panX = e.touches[0].clientX - touchPanStartX; panY = e.touches[0].clientY - touchPanStartY; applyTransform();
   } else if (e.touches.length === 2 && initialPinchDist > 0) {
     const t1 = e.touches[0], t2 = e.touches[1];
-    const currentDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-    const midX = (t1.clientX + t2.clientX) / 2;
-    const midY = (t1.clientY + t2.clientY) / 2;
-    const factor = currentDist / initialPinchDist;
-    const newScale = Math.max(0.15, Math.min(3.5, initialPinchScale * factor));
+    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const midX = (t1.clientX + t2.clientX) / 2, midY = (t1.clientY + t2.clientY) / 2;
+    const newScale = Math.max(0.16, Math.min(2.4, initialPinchScale * (dist / initialPinchDist)));
     panX = midX - (midX - panX) * (newScale / scale);
     panY = midY - (midY - panY) * (newScale / scale);
-    scale = newScale;
-    applyTransform();
+    scale = newScale; applyTransform();
   }
 }, { passive: true });
-
 canvasEl.addEventListener('touchend', e => {
   if (e.touches.length === 0) {
-    isPanning = false;
-    initialPinchDist = 0;
+    isPanning = false; initialPinchDist = 0;
     if (!canvasTouchMoved && selectedNode) clearSelection();
   } else if (e.touches.length === 1) {
-    isPanning = true;
-    touchPanStartX = e.touches[0].clientX - panX;
-    touchPanStartY = e.touches[0].clientY - panY;
+    isPanning = true; touchPanStartX = e.touches[0].clientX - panX; touchPanStartY = e.touches[0].clientY - panY;
     initialPinchDist = 0;
   }
 });
 
-// ─── TRANSFORM APPLIER ──────────────────────────────────────────────
 function applyTransform() {
   world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
   drawMinimap();
 }
 
-// ─── BEZIER CONNECTION LINES ────────────────────────────────────────
+// Bezier Connections
 function drawConnections() {
   if (!showConns) { svg.innerHTML = ''; return; }
-
   let html = '<defs>';
   html += '<marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="rgba(148,163,184,0.45)"/></marker>';
-  html += '<marker id="arr-hl" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="rgba(99,102,241,0.95)"/></marker>';
+  html += '<marker id="arr-hl" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#fb7185"/></marker>';
+  html += '<marker id="arr-gold" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#f59e0b"/></marker>';
   html += '</defs>';
 
   connections.forEach(([from, to, label]) => {
-    const hl = selectedNode && (from === selectedNode || to === selectedNode);
-    const opacity = selectedNode ? (hl ? 0.95 : 0.05) : 0.26;
-    const stroke  = hl ? '#6366f1' : '#94a3b8';
-    const sw      = hl ? 2.5 : 1.2;
-    const marker  = hl ? 'url(#arr-hl)' : 'url(#arr)';
-
-    const nf = nodes.find(n => n.id === from);
-    const nt = nodes.find(n => n.id === to);
+    const nf = nodes.find(n => n.id === from), nt = nodes.find(n => n.id === to);
     if (!nf || !nt) return;
+    if (verFilter !== 'all' && nf.ver !== verFilter && nt.ver !== verFilter) return;
+
+    const isCross = nf.ver !== nt.ver;
+    const hl = selectedNode && (from === selectedNode || to === selectedNode);
+    let opacity = selectedNode ? (hl ? 0.96 : 0.05) : (isCross ? 0.42 : 0.24);
+    if (verFilter !== 'all' && (nf.ver !== verFilter || nt.ver !== verFilter)) opacity = hl ? 0.5 : 0.08;
+
+    const stroke = isCross ? '#f59e0b' : (hl ? '#fb7185' : '#94a3b8');
+    const sw     = hl ? 2.6 : (isCross ? 1.7 : 1.2);
+    const dash   = isCross ? ' stroke-dasharray="7 5"' : '';
+    const marker = isCross ? 'url(#arr-gold)' : (hl ? 'url(#arr-hl)' : 'url(#arr)');
+
     const ef = nodeEls[from], et = nodeEls[to];
     const fw = ef.offsetWidth, fh = ef.offsetHeight;
     const tw = et.offsetWidth, th = et.offsetHeight;
-
     const fcx = nf.x + fw / 2, fcy = nf.y + fh / 2;
     const tcx = nt.x + tw / 2, tcy = nt.y + th / 2;
     const ang = Math.atan2(tcy - fcy, tcx - fcx);
@@ -996,211 +1030,150 @@ function drawConnections() {
       tx = tcx + (1 / Math.tan(rAng)) * (Math.sin(rAng) > 0 ? th / 2 : -th / 2);
     }
 
-    const cp1x = fx + (tx - fx) * 0.4, cp1y = fy;
-    const cp2x = fx + (tx - fx) * 0.6, cp2y = ty;
-    html += `<path d="M${fx},${fy} C${cp1x},${cp1y} ${cp2x},${cp2y} ${tx},${ty}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="${opacity}" marker-end="${marker}"/>`;
+    const cp1x = isCross ? fx : fx + (tx - fx) * 0.4;
+    const cp1y = isCross ? fy + (ty - fy) * 0.42 : fy;
+    const cp2x = isCross ? tx : fx + (tx - fx) * 0.6;
+    const cp2y = isCross ? fy + (ty - fy) * 0.58 : ty;
 
+    html += `<path d="M${fx},${fy} C${cp1x},${cp1y} ${cp2x},${cp2y} ${tx},${ty}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="${opacity}"${dash} marker-end="${marker}"/>`;
     if (label && hl) {
-      const lx = (fx + tx) / 2, ly = (fy + ty) / 2 - 8;
-      html += `<text x="${lx}" y="${ly}" fill="#c7d2fe" font-size="10.5" font-weight="600" text-anchor="middle" font-family="Consolas, monospace" opacity="0.98">${label}</text>`;
+      const lx = (fx + tx) / 2, ly = (fy + ty) / 2 - 7;
+      html += `<text x="${lx}" y="${ly}" fill="${isCross ? '#fde68a' : '#fecdd3'}" font-size="10.5" font-weight="700" text-anchor="middle" opacity="0.98">${label}</text>`;
     }
   });
   svg.innerHTML = html;
 }
 
-// ─── MINIMAP ────────────────────────────────────────────────────────
+// Minimap
 const mmCanvas = document.getElementById('minimapCanvas');
 const mctx = mmCanvas.getContext('2d');
-
 function drawMinimap() {
   if (window.innerWidth <= 768) return;
   const dpr = window.devicePixelRatio || 1;
-  mmCanvas.width  = 210 * dpr;
-  mmCanvas.height = 140 * dpr;
+  mmCanvas.width = 210 * dpr; mmCanvas.height = 136 * dpr;
   mctx.scale(dpr, dpr);
-  mctx.clearRect(0, 0, 210, 140);
+  mctx.clearRect(0, 0, 210, 136);
 
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  nodes.forEach(n => {
-    minX = Math.min(minX, n.x);       minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + 270); maxY = Math.max(maxY, n.y + 190);
-  });
-  const pad = 40;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const minX = 0, minY = 0, maxX = 1910, maxY = 1800;
   const sw = maxX - minX, sh = maxY - minY;
-  const ms = Math.min(200 / sw, 130 / sh);
-  const ox = 5 + (200 - sw * ms) / 2;
-  const oy = 5 + (130 - sh * ms) / 2;
-  const catC = { office:'#2563eb', cameras:'#475569', animatronic:'#e11d48', jumpscares:'#ea580c', economy:'#10b981', ui:'#8b5cf6' };
+  const ms = Math.min(200 / sw, 126 / sh);
+  const ox = 5 + (200 - sw * ms) / 2, oy = 5 + (126 - sh * ms) / 2;
 
-  connections.forEach(([from, to]) => {
-    const a = nodes.find(n => n.id === from), b = nodes.find(n => n.id === to);
-    if (!a || !b) return;
-    mctx.beginPath();
-    mctx.moveTo(ox + (a.x - minX + 135) * ms, oy + (a.y - minY + 80) * ms);
-    mctx.lineTo(ox + (b.x - minX + 135) * ms, oy + (b.y - minY + 80) * ms);
-    mctx.strokeStyle = 'rgba(148,163,184,0.14)'; mctx.lineWidth = 0.5; mctx.stroke();
-  });
+  mctx.strokeStyle = 'rgba(245,158,11,0.7)'; mctx.lineWidth = 1;
+  mctx.beginPath();
+  mctx.moveTo(ox, oy + (841 - minY) * ms);
+  mctx.lineTo(ox + sw * ms, oy + (841 - minY) * ms);
+  mctx.stroke();
 
   nodes.forEach(n => {
-    mctx.fillStyle = catC[n.cat] || '#666';
-    mctx.globalAlpha = n.id === selectedNode ? 1 : 0.65;
-    mctx.fillRect(ox + (n.x - minX) * ms, oy + (n.y - minY) * ms, Math.max(8, 260 * ms), Math.max(4, 160 * ms));
+    mctx.fillStyle = n.ver === 'v1' ? '#64748b' : (doneSet.has(n.id) ? '#10b981' : '#f43f5e');
+    mctx.globalAlpha = n.id === selectedNode ? 1 : (verFilter !== 'all' && n.ver !== verFilter ? 0.15 : 0.78);
+    mctx.fillRect(ox + (n.x - minX) * ms, oy + (n.y - minY) * ms, Math.max(7, 250 * ms), Math.max(4, 165 * ms));
   });
   mctx.globalAlpha = 1;
-
-  const vw = window.innerWidth, vh = window.innerHeight;
-  mctx.strokeStyle = 'rgba(99,102,241,0.8)'; mctx.lineWidth = 1.5;
+  mctx.strokeStyle = 'rgba(244,63,94,0.9)'; mctx.lineWidth = 1.5;
   mctx.strokeRect(
-    ox + (-panX / scale - minX) * ms,
-    oy + (-panY / scale - minY) * ms,
-    (vw / scale) * ms,
-    (vh / scale) * ms
+    ox + (-panX / scale - minX) * ms, oy + (-panY / scale - minY) * ms,
+    (window.innerWidth / scale) * ms, (window.innerHeight / scale) * ms
   );
 }
 
-// ─── TOOLBAR CONTROLS ───────────────────────────────────────────────
-function resetView() {
-  const isMobile = window.innerWidth <= 768;
-  scale = isMobile ? 0.42 : 0.78;
-  panX = isMobile ? 12 : 30;
-  panY = isMobile ? 65 : 60;
-  applyTransform();
-  drawConnections();
-}
-
-function fitAll() {
+function fitVisible() {
+  const list = verFilter === 'all' ? nodes : nodes.filter(n => n.ver === verFilter);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  nodes.forEach(n => {
+  list.forEach(n => {
     const el = nodeEls[n.id];
-    minX = Math.min(minX, n.x);      minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + el.offsetWidth);
-    maxY = Math.max(maxY, n.y + el.offsetHeight);
+    minX = Math.min(minX, n.x); minY = Math.min(minY, n.y - 70);
+    maxX = Math.max(maxX, n.x + (el.offsetWidth || 256));
+    maxY = Math.max(maxY, n.y + (el.offsetHeight || 175));
   });
-  const pad = window.innerWidth <= 768 ? 40 : 80;
+  const pad = window.innerWidth <= 768 ? 35 : 65;
   const w = maxX - minX + pad * 2, h = maxY - minY + pad * 2;
   const vw = window.innerWidth, vh = window.innerHeight;
-  scale = Math.min(vw / w, vh / h, 1.2);
+  scale = Math.min(vw / w, (vh - 60) / h, 1.0);
   panX = (vw - w * scale) / 2 - minX * scale + pad * scale;
-  panY = (vh - h * scale) / 2 - minY * scale + pad * scale;
-  applyTransform();
-  drawConnections();
+  panY = 48 + ((vh - 60) - h * scale) / 2 - minY * scale + pad * scale;
+  applyTransform(); drawConnections();
 }
 
 function toggleSpecs() {
   showSpecs = !showSpecs;
   document.body.classList.toggle('hide-specs', !showSpecs);
   document.getElementById('toggleSpecsBtn').textContent = showSpecs ? '⊟ Specs' : '⊞ Specs';
-  drawConnections();
-  drawMinimap();
+  drawConnections(); drawMinimap();
 }
 
 function toggleConnections() {
   showConns = !showConns;
-  document.getElementById('toggleConns').textContent = showConns ? '⊘ Lines' : '⊘ Lines';
+  document.getElementById('toggleConns').style.opacity = showConns ? '1' : '0.5';
   drawConnections();
 }
 
-function togglePhoneModal() {
-  const modal = document.getElementById('phoneModal');
-  modal.classList.toggle('visible');
-  if (modal.classList.contains('visible') && window.location.host && !window.location.host.startsWith('localhost') && !window.location.host.startsWith('127.0.0.1')) {
-    const fullUrl = window.location.href;
-    const txt = document.getElementById('phoneUrlText');
-    if (txt) txt.textContent = fullUrl;
-    const qr = document.getElementById('qrCodeImg');
-    if (qr) qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(fullUrl)}`;
-  }
-}
-
-// ─── SEARCHABLE LIST VIEW ───────────────────────────────────────────
-function toggleViewMode() {
+function toggleListView() {
   isListView = !isListView;
-  const overlay = document.getElementById('listViewOverlay');
-  overlay.classList.toggle('visible', isListView);
-  document.getElementById('viewModeBtn').textContent = isListView ? '📊 Graph' : '📋 List View';
+  document.getElementById('listView').classList.toggle('visible', isListView);
+  document.getElementById('viewModeBtn').textContent = isListView ? '🕸 Graph' : '📋 List';
   if (isListView) renderListView();
 }
 
 function renderListView() {
-  const filter = (document.getElementById('assetSearch').value || '').toLowerCase();
-  const container = document.getElementById('listContent');
+  const q = (document.getElementById('artSearch').value || '').toLowerCase();
+  const matches = n =>
+    n.title.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q) ||
+    n.specs.toLowerCase().includes(q) || n.rules.toLowerCase().includes(q) || n.ver.includes(q);
 
-  const filtered = nodes.filter(n => {
-    return n.title.toLowerCase().includes(filter) ||
-           n.sec.toLowerCase().includes(filter) ||
-           n.desc.toLowerCase().includes(filter) ||
-           n.specs.toLowerCase().includes(filter) ||
-           n.rules.toLowerCase().includes(filter);
-  });
-
-  const catNames = {
-    office: 'Office & Corridors (9)',
-    cameras: 'Surveillance & Camera Rooms (7)',
-    animatronic: 'Animatronics & Blindspots (5)',
-    jumpscares: '2D Jumpscares & Weapons (6)',
-    economy: 'Economy, Shops & Minigames (4)',
-    ui: 'UI, Lore & Core Screens (3)'
-  };
-
-  let html = '';
-  const cats = ['office', 'cameras', 'animatronic', 'jumpscares', 'economy', 'ui'];
-
-  cats.forEach(c => {
-    const list = filtered.filter(n => n.cat === c);
-    if (list.length === 0) return;
-    html += `<div style="font-size:12px; font-weight:800; text-transform:uppercase; color:#94a3b8; letter-spacing:0.8px; margin: 12px 0 6px 4px;">${catNames[c]}</div>`;
-    list.forEach(n => {
-      const connCount = connections.filter(([f, t]) => f === n.id || t === n.id).length;
-      html += `
-        <div class="list-card cat-${n.cat}" onclick="selectFromList('${n.id}')">
-          <div style="display:flex; justify-content:space-between; align-items:start;">
-            <div>
-              <div style="font-size:10px; opacity:0.65; font-family:monospace;">${n.sec} · ${n.tier}</div>
-              <div style="font-size:14px; font-weight:800; font-family:monospace; color:#fff;">${n.title}</div>
-            </div>
-            <span class="node-tier">${n.cat.toUpperCase()}</span>
-          </div>
-          <div style="font-size:11.5px; opacity:0.85; margin: 6px 0;">${n.desc}</div>
-          <div class="node-specs" style="display:block; max-height:none; margin-bottom:6px;">
-            <div style="font-weight:700; opacity:0.7; margin-bottom:2px;">TECH SPECS:</div>
-            ${n.specs.replace(/\n/g, '<br>')}
-          </div>
-          <div style="font-size:10px; opacity:0.75; display:flex; justify-content:space-between;">
-            <span>⇄ ${connCount} Connections</span>
-            <span style="color:#a5b4fc; font-weight:600;">Tap to inspect & focus →</span>
-          </div>
-        </div>
+  const c = document.getElementById('lvContainer');
+  c.innerHTML = '';
+  const groups = [
+    { cls: 'lv-ver-v2', title: 'V2 · Planned 2D & 3D HUB Art Packs', items: nodes.filter(n => n.ver === 'v2' && matches(n)) },
+    { cls: 'lv-ver-v1', title: 'V1 · Shipped 2D Art Baseline', items: nodes.filter(n => n.ver === 'v1' && matches(n)) }
+  ];
+  groups.forEach(g => {
+    if (!g.items.length) return;
+    const b = document.createElement('div');
+    b.className = `lv-ver-banner ${g.cls}`;
+    b.textContent = `${g.title} (${g.items.length})`;
+    c.appendChild(b);
+    const grid = document.createElement('div');
+    grid.className = 'lv-grid';
+    g.items.forEach(n => {
+      const isV2 = n.ver === 'v2';
+      const isD = isV2 && doneSet.has(n.id);
+      const card = document.createElement('div');
+      card.className = `lv-card ${isV2 ? 'v2' : ''} ${isD ? 'done' : ''}`;
+      card.innerHTML = `
+        <h4>${isV2 ? (isD ? '☑ ' : '☐ ') : '✓ '}${n.title.replace(/\n/g, ' ')}${n.is3d ? ' [3D]' : ''}${n.tbd ? ' [TBD]' : ''}</h4>
+        <p>${n.desc}</p>
+        <div class="specs">${n.specs}</div>
       `;
+      card.onclick = () => {
+        if (isV2) {
+          if (doneSet.has(n.id)) doneSet.delete(n.id); else doneSet.add(n.id);
+          saveDone();
+        } else {
+          toggleListView();
+          focusNode(n.id);
+        }
+      };
+      grid.appendChild(card);
     });
+    c.appendChild(grid);
   });
+}
 
-  if (filtered.length === 0) {
-    html = `<div style="text-align:center; padding:30px; color:#64748b;">No assets match "${filter}"</div>`;
+function togglePhoneModal() {
+  const m = document.getElementById('phoneModal');
+  m.classList.toggle('visible');
+  if (m.classList.contains('visible')) {
+    const url = window.location.href;
+    document.getElementById('phoneUrlText').textContent = url;
+    document.getElementById('qrCodeImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(url)}`;
   }
-  container.innerHTML = html;
 }
 
-function selectFromList(id) {
-  toggleViewMode();
-  focusNode(id);
-}
-
-// ─── INITIALIZATION ─────────────────────────────────────────────────
-function init() {
-  const isMobile = window.innerWidth <= 768;
-  scale = isMobile ? 0.42 : 0.78;
-  panX = isMobile ? 12 : 30;
-  panY = isMobile ? 65 : 60;
-  applyTransform();
-  drawConnections();
-}
-
-window.addEventListener('resize', () => {
-  drawConnections();
-  drawMinimap();
-});
-init();
+window.addEventListener('resize', () => { drawConnections(); drawMinimap(); });
+updateProgressUI();
+fitVisible();
 </script>
 </body>
 </html>
